@@ -125,6 +125,53 @@
     box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
   }
 
+  /* 블로그 본문 — 한지·먹 톤 (기본 markdown-body의 인디고 강조를 먹색으로 대체) */
+  .blog-markdown h1, .blog-markdown h2, .blog-markdown h3, .blog-markdown h4 {
+    font-family: var(--font-serif);
+    color: var(--color-ink-900);
+    font-size: 1.125rem;
+    margin-top: 2.5rem;
+    margin-bottom: 0.875rem;
+  }
+  .blog-markdown h1, .blog-markdown h2 { font-size: 1.375rem; }
+  .blog-markdown p { line-height: 1.9; }
+  .blog-markdown strong { color: var(--color-ink-900); }
+  .blog-markdown a {
+    color: var(--color-ink-900);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    text-decoration-color: var(--color-ink-300);
+  }
+  .blog-markdown blockquote {
+    border-left: 2px solid var(--color-brush-gold);
+    font-style: normal;
+    color: var(--color-ink-500);
+    opacity: 1;
+  }
+  .blog-markdown hr {
+    border: 0;
+    border-top: 1px solid rgba(156, 142, 126, 0.3);
+    margin: 2.5rem 0;
+  }
+  .blog-markdown img {
+    border-radius: 1rem;
+    box-shadow: none;
+    border: 1px solid rgba(156, 142, 126, 0.2);
+  }
+  .blog-markdown ol { list-style-type: decimal; }
+  .blog-markdown table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.5rem 0;
+    font-size: 0.875rem;
+  }
+  .blog-markdown th, .blog-markdown td {
+    border-bottom: 1px solid rgba(156, 142, 126, 0.3);
+    padding: 0.625rem 0.75rem;
+    text-align: left;
+  }
+  .blog-markdown th { color: var(--color-ink-900); font-weight: 700; }
+
   .markdown-body .embed-wrap,
   .ProseMirror .embed-wrap {
     position: relative;

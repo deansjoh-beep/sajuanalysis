@@ -1409,8 +1409,6 @@ const App: React.FC = () => {
             <Suspense fallback={<div className="absolute inset-0 flex items-center justify-center text-[13px] text-zinc-500">블로그 화면 불러오는 중...</div>}>
               <LazyBlogTab
                 tabTransition={TAB_TRANSITION}
-                glassTabBgClass={GLASS_TAB_BG_CLASS}
-                glassPanelStrongClass={GLASS_PANEL_STRONG_CLASS}
                 blog={blogTab}
                 isAdmin={isAdmin}
                 allowedAdminEmails={allowedAdminEmails}

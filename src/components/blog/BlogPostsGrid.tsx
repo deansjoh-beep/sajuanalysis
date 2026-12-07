@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Calendar, Edit2, Newspaper, Trash2 } from 'lucide-react';
+import { Edit2, Trash2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { BlogPost } from '../../constants/blog';
 
@@ -14,91 +14,105 @@ interface BlogPostsGridProps {
   onToggleSelect: (postId: string) => void;
 }
 
+const PAPER_CARD_SHADOW = '0 1px 0 rgba(168, 138, 74, 0.1), 0 12px 28px -14px rgba(58, 53, 48, 0.14)';
+
 export const BlogPostsGrid: React.FC<BlogPostsGridProps> = ({ posts, isAdmin, selectedPostIds, stripRichText, onPostClick, onStartEditPost, onDeletePost, onToggleSelect }) => {
   if (posts.length === 0) {
     return (
-      <div className="text-center py-40 opacity-20">
-        <Newspaper className="w-20 h-20 mx-auto mb-6 text-indigo-500" />
-        <p className="text-[16px] font-bold">조건에 맞는 글이 없습니다.</p>
-        <p className="text-[13px] mt-2">검색어, 정렬, 필터를 다시 확인해 보세요.</p>
+      <div className="text-center py-24 space-y-2">
+        <p className="text-[14px] text-ink-700">조건에 맞는 글이 없습니다.</p>
+        <p className="text-[12px] text-ink-500">카테고리나 검색어를 다시 확인해 보세요.</p>
       </div>
     );
   }
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-8">
-      {posts.map((post) => (
-        <motion.div
-          key={post.id}
-          whileHover={{ y: -10 }}
-          className="relative w-full text-left rounded-[2.5rem] overflow-hidden bg-white border border-black/5 shadow-xl flex flex-col group transition-all duration-500 hover:shadow-2xl hover:shadow-indigo-500/10"
-        >
-          <div className="relative h-52 overflow-hidden cursor-pointer" onClick={() => onPostClick(post)}>
-            <img src={post.imageUrl} alt={post.title} className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-110" referrerPolicy="no-referrer" />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-60 group-hover:opacity-80 transition-opacity" />
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
+      {posts.map((post, index) => {
+        const excerpt = post.excerpt?.trim() || stripRichText(post.content).slice(0, 140);
+        const selected = selectedPostIds.has(post.id);
+        return (
+          <motion.article
+            key={post.id}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, delay: Math.min(index, 5) * 0.05, ease: [0.22, 1, 0.36, 1] }}
+            onClick={() => onPostClick(post)}
+            className={`group relative flex flex-col overflow-hidden rounded-3xl border bg-paper-50/70 backdrop-blur-sm cursor-pointer transition-colors hover:bg-paper-50/90 ${
+              selected ? 'border-ink-900/60' : 'border-ink-300/30'
+            }`}
+            style={{ boxShadow: PAPER_CARD_SHADOW }}
+          >
+            <div className="relative aspect-[16/10] overflow-hidden bg-paper-100">
+              <img src={post.imageUrl} alt={post.title} className="w-full h-full object-cover" referrerPolicy="no-referrer" loading="lazy" />
 
-            <div className="absolute top-4 left-4">
-              <span className="px-3 py-1 rounded-full bg-indigo-600/90 text-white text-[11px] font-bold uppercase tracking-wider backdrop-blur-md shadow-lg">{post.category}</span>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleSelect(post.id);
+                  }}
+                  className={`absolute bottom-3 left-3 w-7 h-7 rounded-full border flex items-center justify-center text-[12px] font-bold transition-colors ${
+                    selected
+                      ? 'bg-ink-900 border-ink-900 text-paper-50'
+                      : 'bg-paper-50/95 border-ink-300/50 text-ink-500 hover:border-ink-900'
+                  }`}
+                  aria-label={`게시물 선택 ${post.title}`}
+                  aria-pressed={selected}
+                >
+                  {selected ? '✓' : ''}
+                </button>
+              )}
+
+              {isAdmin && (
+                <div className="absolute top-3 right-3 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onStartEditPost(post);
+                    }}
+                    className="p-2 rounded-full bg-paper-50/95 border border-ink-300/40 text-ink-700 hover:bg-ink-900 hover:text-paper-50 transition-colors"
+                    aria-label="글 수정"
+                  >
+                    <Edit2 className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDeletePost(post.id);
+                    }}
+                    className="p-2 rounded-full bg-paper-50/95 border border-ink-300/40 text-seal hover:bg-seal hover:text-paper-50 transition-colors"
+                    aria-label="글 삭제"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
             </div>
 
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onToggleSelect(post.id);
-                }}
-                className={`absolute bottom-4 left-4 w-7 h-7 rounded-full border-2 flex items-center justify-center text-[11px] font-black transition-all ${
-                  selectedPostIds.has(post.id)
-                    ? 'bg-indigo-600 border-indigo-600 text-white'
-                    : 'bg-white/95 border-white text-zinc-500 hover:border-indigo-300'
-                }`}
-                aria-label={`게시물 선택 ${post.title}`}
-              >
-                {selectedPostIds.has(post.id) ? '✓' : ''}
-              </button>
-            )}
-
-            {isAdmin && (
-              <div className="absolute top-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-all duration-300 translate-y-2 group-hover:translate-y-0">
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onStartEditPost(post);
-                  }}
-                  className="p-2.5 rounded-xl bg-white/90 text-indigo-600 hover:bg-indigo-600 hover:text-white transition-all backdrop-blur-md shadow-lg"
-                >
-                  <Edit2 className="w-4 h-4" />
-                </button>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onDeletePost(post.id);
-                  }}
-                  className="p-2.5 rounded-xl bg-white/90 text-red-500 hover:bg-red-500 hover:text-white transition-all backdrop-blur-md shadow-lg"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+            <div className="p-6 md:p-7 space-y-3 flex-1 flex flex-col">
+              <div className="flex items-center gap-2 text-[12px]">
+                <span className="font-bold text-brush-gold">{post.category}</span>
+                <span className="text-ink-300">·</span>
+                <span className="text-ink-500">{post.date}</span>
+                {post.readTime && (
+                  <>
+                    <span className="text-ink-300">·</span>
+                    <span className="text-ink-500">{post.readTime}</span>
+                  </>
+                )}
               </div>
-            )}
-          </div>
-
-          <div className="p-8 space-y-4 flex-1 flex flex-col">
-            <div className="flex items-center gap-2 text-[11px] text-zinc-500 font-medium">
-              <Calendar className="w-3 h-3" />
-              <span>{post.date}</span>
+              <h3 className="font-serif text-[18px] font-bold leading-snug text-ink-900 line-clamp-2 group-hover:underline underline-offset-4 decoration-ink-300/60">
+                {post.title}
+              </h3>
+              <p className="text-[14px] text-ink-700 leading-[1.85] line-clamp-3">{excerpt}</p>
             </div>
-            <h3 className="font-bold text-[16px] leading-tight line-clamp-2 text-zinc-900 group-hover:text-indigo-600 transition-colors cursor-pointer" onClick={() => onPostClick(post)}>
-              {post.title}
-            </h3>
-            <p className="text-[13px] text-zinc-600 line-clamp-3 leading-relaxed flex-1">{stripRichText(post.content).slice(0, 120)}...</p>
-            <button onClick={() => onPostClick(post)} className="text-[11px] font-bold text-indigo-600 hover:underline flex items-center gap-2 pt-4 group/btn">
-              자세히 읽기
-              <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover/btn:translate-x-1" />
-            </button>
-          </div>
-        </motion.div>
-      ))}
+          </motion.article>
+        );
+      })}
     </div>
   );
 };
