@@ -1,13 +1,13 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { User as FirebaseUser } from 'firebase/auth';
 import { AnimatePresence, motion } from 'motion/react';
-import { Sparkles } from 'lucide-react';
 import { BLOG_POSTS, BlogPost } from '../../constants/blog';
 import { BlogTabController } from '../../hooks/useBlogTabState';
 import { BlogAdminPanel } from '../blog/BlogAdminPanel';
 import { BlogDetailView } from '../blog/BlogDetailView';
 import { BlogPostsGrid } from '../blog/BlogPostsGrid';
-import { BlogSidebar } from '../blog/BlogSidebar';
+import { BlogCategoryBar } from '../blog/BlogCategoryBar';
+import { PaperBackground } from '../welcome/PaperBackground';
 
 const formatDraftSavedTime = (iso: string | null) => {
   if (!iso) return '임시저장 대기 중';
@@ -23,8 +23,6 @@ const formatDraftSavedTime = (iso: string | null) => {
 
 interface BlogTabProps {
   tabTransition: any;
-  glassTabBgClass: string;
-  glassPanelStrongClass: string;
   blog: BlogTabController;
   isAdmin: boolean;
   allowedAdminEmails: string[];
@@ -37,8 +35,6 @@ interface BlogTabProps {
 
 export const BlogTab: React.FC<BlogTabProps> = ({
   tabTransition,
-  glassTabBgClass,
-  glassPanelStrongClass,
   blog,
   isAdmin,
   allowedAdminEmails,
@@ -56,9 +52,14 @@ export const BlogTab: React.FC<BlogTabProps> = ({
   const [bulkCategory, setBulkCategory] = useState('사주기초');
   const [selectedPostIds, setSelectedPostIds] = useState<Set<string>>(new Set());
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+
+  // 글 열기·목록 복귀 시 스크롤을 맨 위로 — 목록 스크롤 위치가 상세 화면에 이어지지 않게
+  useEffect(() => {
+    scrollContainerRef.current?.scrollTo({ top: 0 });
+  }, [blog.selectedBlogPost?.id]);
 
   const allPosts = blog.blogPosts.length > 0 ? blog.blogPosts : BLOG_POSTS;
-  const popularPosts = allPosts.slice(0, 3);
 
   const draftPostIds = useMemo(() => {
     if (typeof window === 'undefined') return new Set<string>();
@@ -156,49 +157,50 @@ export const BlogTab: React.FC<BlogTabProps> = ({
   return (
     <motion.div
       key="blog"
+      ref={scrollContainerRef}
       initial={{ opacity: 0, x: 20 }}
       animate={{ opacity: 1, x: 0 }}
       transition={tabTransition}
-      className={`flex-1 overflow-y-auto p-4 md:p-8 hide-scrollbar ${glassTabBgClass}`}
+      className="absolute inset-0 overflow-y-auto hide-scrollbar bg-paper-50"
+      data-theme="light"
     >
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[320px] overflow-hidden">
-        <div className="absolute -left-10 top-8 h-56 w-56 rounded-full bg-cyan-300/30 blur-3xl" />
-        <div className="absolute right-0 top-16 h-64 w-64 rounded-full bg-indigo-300/25 blur-3xl" />
+      {/* 한지 배경 — sticky로 스크롤 영역 고정 */}
+      <div className="sticky top-0 left-0 w-full h-screen pointer-events-none -mb-[100vh]">
+        <PaperBackground />
       </div>
-      <div className={`relative z-10 mx-auto pb-20 ${blog.selectedBlogPost ? 'max-w-4xl' : 'max-w-7xl'}`}>
-        <AnimatePresence mode="wait">
-          {blog.selectedBlogPost ? (
-            <BlogDetailView
-              post={blog.selectedBlogPost}
-              glassPanelStrongClass={glassPanelStrongClass}
-              onBackToList={() => blog.setSelectedBlogPost(null)}
-            />
-          ) : (
-            <motion.div
-              key="blog-list"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="space-y-12"
-            >
-              <div className="text-center py-16 space-y-4 relative overflow-hidden rounded-[3rem] border border-white/60 bg-gradient-to-br from-cyan-500/75 to-indigo-600/75 backdrop-blur-2xl p-10 shadow-2xl shadow-indigo-300/30">
-                <div className="absolute top-0 right-0 w-64 h-64 opacity-10 pointer-events-none">
-                  <Sparkles className="w-full h-full text-white" />
-                </div>
-                <h2 className="text-4xl md:text-7xl font-handwriting text-white">유아이 사주 블로그</h2>
-                <p className="text-[13px] md:text-[16px] text-indigo-100/70 max-w-2xl mx-auto">깊이 있는 사주 명리학 이야기와 당신의 삶을 위한 지혜를 만나보세요.</p>
-              </div>
 
-              <div className="flex flex-col lg:flex-row gap-12">
-                <BlogSidebar
-                  blogCategory={blog.blogCategory}
-                  popularPosts={popularPosts}
-                  isAdmin={isAdmin}
-                  onBlogCategoryChange={blog.setBlogCategory}
-                  onOpenAddPost={() => blog.setIsAddingPost(true)}
-                  onPostClick={(post) => { void blog.handlePostClick(post); }}
-                />
+      <div className="relative px-4 py-12 md:py-20 md:px-10">
+        <div className={`mx-auto pb-12 ${blog.selectedBlogPost ? 'max-w-3xl' : 'max-w-5xl'}`}>
+          <AnimatePresence mode="wait">
+            {blog.selectedBlogPost ? (
+              <BlogDetailView
+                post={blog.selectedBlogPost}
+                onBackToList={() => blog.setSelectedBlogPost(null)}
+              />
+            ) : (
+              <motion.div
+                key="blog-list"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                className="space-y-10 md:space-y-12"
+              >
+                <header className="text-center space-y-4">
+                  <h2 className="font-serif text-[28px] md:text-[40px] font-bold text-ink-900 leading-tight">
+                    유아이 사주 블로그
+                  </h2>
+                  <p className="text-[14px] text-ink-500 leading-[1.85] max-w-2xl mx-auto">
+                    사주 명리학의 기초부터 생활 속 이야기까지, 천천히 읽어 볼 만한 글을 모았습니다.
+                  </p>
+                </header>
 
-                <div className="flex-1 space-y-10">
+                <div className="space-y-8">
+                  <BlogCategoryBar
+                    blogCategory={blog.blogCategory}
+                    isAdmin={isAdmin}
+                    onBlogCategoryChange={blog.setBlogCategory}
+                    onOpenAddPost={() => blog.setIsAddingPost(true)}
+                  />
+
                   <BlogAdminPanel
                     isAdmin={isAdmin}
                     showAdminGate={blog.showAdminGate}
@@ -265,17 +267,17 @@ export const BlogTab: React.FC<BlogTabProps> = ({
                       <button
                         type="button"
                         onClick={() => setVisibleCount((prev) => prev + LOAD_MORE_SIZE)}
-                        className="px-6 py-3 min-h-[44px] rounded-2xl bg-white/90 border border-white shadow-lg text-[13px] font-bold text-indigo-700 hover:bg-white"
+                        className="px-6 py-3 min-h-[44px] rounded-full border border-ink-300/40 bg-paper-50/70 text-[13px] font-bold text-ink-900 hover:bg-paper-100 transition-colors"
                       >
                         더 보기 ({paginatedPosts.length}/{filteredPosts.length})
                       </button>
                     </div>
                   )}
                 </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
       </div>
     </motion.div>
   );

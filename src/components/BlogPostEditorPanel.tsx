@@ -51,33 +51,33 @@ const BlogPostEditorPanel: React.FC<BlogPostEditorPanelProps> = ({
     <motion.div
       initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1 }}
-      className="p-8 md:p-12 rounded-[3rem] bg-white/60 backdrop-blur-2xl border border-white/60 space-y-8 shadow-2xl shadow-indigo-200/20"
+      className="p-6 md:p-10 rounded-3xl bg-paper-50/80 backdrop-blur-sm border border-ink-300/30 space-y-8"
     >
       <div className="flex items-center justify-between">
         <div className="space-y-1">
-          <h3 className="text-[16px] font-bold">{title}</h3>
-          <p className="text-[11px] text-zinc-500">{subtitle}</p>
+          <h3 className="font-serif text-[18px] font-bold text-ink-900">{title}</h3>
+          <p className="text-[12px] text-ink-500">{subtitle}</p>
         </div>
-        <button onClick={onClose} className="p-3 min-h-[44px] min-w-[44px] hover:bg-white/70 rounded-2xl transition-colors">
+        <button onClick={onClose} className="p-3 min-h-[44px] min-w-[44px] hover:bg-paper-100 rounded-full transition-colors">
           <X className="w-6 h-6" />
         </button>
       </div>
       <div className="space-y-6">
         <div className="space-y-2">
-          <label className="text-[11px] font-bold uppercase tracking-widest opacity-40 ml-2">제목</label>
+          <label className="text-[12px] font-bold text-ink-500 ml-1">제목</label>
           <input
             type="text"
             placeholder="글의 제목을 입력하세요"
-            className="w-full p-5 min-h-[44px] rounded-2xl bg-white/70 backdrop-blur border border-white/65 focus:ring-2 focus:ring-indigo-500 outline-none font-bold text-[16px] transition-all"
+            className="w-full p-5 min-h-[44px] rounded-2xl bg-white/80 border border-ink-300/30 text-ink-900 focus:ring-2 focus:ring-ink-300/50 outline-none font-bold text-[16px] transition-all"
             value={post.title || ''}
             onChange={(e) => onPostChange({ ...post, title: e.target.value })}
           />
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="space-y-2">
-            <label className="text-[11px] font-bold uppercase tracking-widest opacity-40 ml-2">카테고리</label>
+            <label className="text-[12px] font-bold text-ink-500 ml-1">카테고리</label>
             <select
-              className="w-full p-5 min-h-[44px] rounded-2xl bg-white/70 backdrop-blur border border-white/65 focus:ring-2 focus:ring-indigo-500 outline-none font-bold transition-all"
+              className="w-full p-5 min-h-[44px] rounded-2xl bg-white/80 border border-ink-300/30 text-ink-900 focus:ring-2 focus:ring-ink-300/50 outline-none font-bold transition-all"
               value={post.category || '사주기초'}
               onChange={(e) => onPostChange({ ...post, category: e.target.value })}
             >
@@ -87,16 +87,16 @@ const BlogPostEditorPanel: React.FC<BlogPostEditorPanelProps> = ({
             </select>
           </div>
           <div className="space-y-2">
-            <label className="text-[11px] font-bold uppercase tracking-widest opacity-40 ml-2">이미지 (URL 또는 업로드)</label>
+            <label className="text-[12px] font-bold text-ink-500 ml-1">이미지 (URL 또는 업로드)</label>
             <div className="flex gap-3">
               <input
                 type="text"
                 placeholder="https://..."
-                className="flex-1 p-5 min-h-[44px] rounded-2xl bg-white/70 backdrop-blur border border-white/65 focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
+                className="flex-1 p-5 min-h-[44px] rounded-2xl bg-white/80 border border-ink-300/30 text-ink-900 focus:ring-2 focus:ring-ink-300/50 outline-none transition-all"
                 value={post.imageUrl || ''}
                 onChange={(e) => onPostChange({ ...post, imageUrl: e.target.value })}
               />
-              <label className="cursor-pointer px-6 py-5 min-h-[44px] rounded-2xl bg-indigo-500/10 text-indigo-600 font-bold text-[11px] hover:bg-indigo-500/20 transition-all flex items-center gap-2 border border-indigo-500/20 backdrop-blur">
+              <label className="cursor-pointer px-6 py-5 min-h-[44px] rounded-2xl bg-white/80 text-ink-900 font-bold text-[13px] hover:bg-paper-100 transition-all flex items-center gap-2 border border-ink-300/30">
                 <ImageIcon className="w-4 h-4" />
                 {isUploading ? '업로드 중...' : '파일 선택'}
                 <input
@@ -117,7 +117,7 @@ const BlogPostEditorPanel: React.FC<BlogPostEditorPanelProps> = ({
                   referrerPolicy="no-referrer"
                 />
                 <div className="absolute inset-0 bg-black/20 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity">
-                  <span className="text-white text-[11px] font-bold uppercase tracking-widest">이미지 미리보기</span>
+                  <span className="text-white text-[12px] font-bold">이미지 미리보기</span>
                 </div>
               </div>
             )}
@@ -125,21 +125,21 @@ const BlogPostEditorPanel: React.FC<BlogPostEditorPanelProps> = ({
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="space-y-2">
-            <label className="text-[11px] font-bold uppercase tracking-widest opacity-40 ml-2">요약 (Excerpt)</label>
+            <label className="text-[12px] font-bold text-ink-500 ml-1">요약 (Excerpt)</label>
             <input
               type="text"
               placeholder="글의 짧은 요약을 입력하세요"
-              className="w-full p-5 min-h-[44px] rounded-2xl bg-white/70 backdrop-blur border border-white/65 focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
+              className="w-full p-5 min-h-[44px] rounded-2xl bg-white/80 border border-ink-300/30 text-ink-900 focus:ring-2 focus:ring-ink-300/50 outline-none transition-all"
               value={post.excerpt || ''}
               onChange={(e) => onPostChange({ ...post, excerpt: e.target.value })}
             />
           </div>
           <div className="space-y-2">
-            <label className="text-[11px] font-bold uppercase tracking-widest opacity-40 ml-2">읽기 시간 (예: 3분)</label>
+            <label className="text-[12px] font-bold text-ink-500 ml-1">읽기 시간 (예: 3분)</label>
             <input
               type="text"
               placeholder="3분"
-              className="w-full p-5 min-h-[44px] rounded-2xl bg-white/70 backdrop-blur border border-white/65 focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
+              className="w-full p-5 min-h-[44px] rounded-2xl bg-white/80 border border-ink-300/30 text-ink-900 focus:ring-2 focus:ring-ink-300/50 outline-none transition-all"
               value={post.readTime || ''}
               onChange={(e) => onPostChange({ ...post, readTime: e.target.value })}
             />
@@ -147,30 +147,30 @@ const BlogPostEditorPanel: React.FC<BlogPostEditorPanelProps> = ({
         </div>
         <div className="grid grid-cols-1 gap-6">
           <div className="space-y-2">
-            <label className="text-[11px] font-bold uppercase tracking-widest opacity-40 ml-2">SEO 제목 (Meta Title)</label>
+            <label className="text-[12px] font-bold text-ink-500 ml-1">SEO 제목 (Meta Title)</label>
             <input
               type="text"
               placeholder="검색 결과에 표시될 제목"
-              className="w-full p-4 min-h-[44px] rounded-2xl bg-white/70 backdrop-blur border border-white/65 focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
+              className="w-full p-4 min-h-[44px] rounded-2xl bg-white/80 border border-ink-300/30 text-ink-900 focus:ring-2 focus:ring-ink-300/50 outline-none transition-all"
               value={post.seoTitle || ''}
               onChange={(e) => onPostChange({ ...post, seoTitle: e.target.value })}
             />
           </div>
           <div className="space-y-2">
-            <label className="text-[11px] font-bold uppercase tracking-widest opacity-40 ml-2">SEO 설명 (Meta Description)</label>
+            <label className="text-[12px] font-bold text-ink-500 ml-1">SEO 설명 (Meta Description)</label>
             <textarea
               placeholder="검색/공유 미리보기에 표시될 설명"
-              className="w-full p-4 min-h-[88px] rounded-2xl bg-white/70 backdrop-blur border border-white/65 focus:ring-2 focus:ring-indigo-500 outline-none transition-all resize-y"
+              className="w-full p-4 min-h-[88px] rounded-2xl bg-white/80 border border-ink-300/30 text-ink-900 focus:ring-2 focus:ring-ink-300/50 outline-none transition-all resize-y"
               value={post.seoDescription || ''}
               onChange={(e) => onPostChange({ ...post, seoDescription: e.target.value })}
             />
           </div>
           <div className="space-y-2">
-            <label className="text-[11px] font-bold uppercase tracking-widest opacity-40 ml-2">OG 이미지 URL</label>
+            <label className="text-[12px] font-bold text-ink-500 ml-1">OG 이미지 URL</label>
             <input
               type="text"
               placeholder="공유 썸네일 이미지 URL (비우면 대표 이미지 사용)"
-              className="w-full p-4 min-h-[44px] rounded-2xl bg-white/70 backdrop-blur border border-white/65 focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
+              className="w-full p-4 min-h-[44px] rounded-2xl bg-white/80 border border-ink-300/30 text-ink-900 focus:ring-2 focus:ring-ink-300/50 outline-none transition-all"
               value={post.ogImageUrl || ''}
               onChange={(e) => onPostChange({ ...post, ogImageUrl: e.target.value })}
             />
@@ -186,10 +186,10 @@ const BlogPostEditorPanel: React.FC<BlogPostEditorPanelProps> = ({
         />
         <div className="space-y-2">
           <div className="flex items-center justify-between ml-2">
-            <label className="text-[11px] font-bold uppercase tracking-widest opacity-40">내용 (Rich Text / Markdown)</label>
+            <label className="text-[12px] font-bold text-ink-500 ml-1">내용 (Rich Text / Markdown)</label>
           </div>
           <div className="prose-editor">
-            <Suspense fallback={<div className="text-[11px] text-zinc-500 px-3 py-2">에디터 불러오는 중...</div>}>
+            <Suspense fallback={<div className="text-[12px] text-ink-500 px-3 py-2">에디터 불러오는 중...</div>}>
               <LazyBlogRichEditor
                 value={post.content || ''}
                 onChange={(value) => onPostChange({ ...post, content: value })}
@@ -199,19 +199,19 @@ const BlogPostEditorPanel: React.FC<BlogPostEditorPanelProps> = ({
             </Suspense>
           </div>
         </div>
-        <div className="flex items-center justify-between text-[11px] text-zinc-500 px-1">
+        <div className="flex items-center justify-between text-[12px] text-ink-500 px-1">
           <span>{draftSavedLabel}</span>
           <button
             type="button"
             onClick={onClearDraft}
-            className="px-2 py-1 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50"
+            className="px-3 py-1 rounded-full border border-ink-300/30 bg-white hover:bg-paper-50"
           >
             임시저장 삭제
           </button>
         </div>
         <button
           onClick={onSubmit}
-          className="w-full py-5 min-h-[44px] rounded-[1.5rem] bg-indigo-600 text-white font-bold hover:bg-indigo-700 transition-all shadow-xl shadow-indigo-500/20 flex items-center justify-center gap-3 text-[16px] active:scale-[0.98]"
+          className="w-full py-5 min-h-[44px] rounded-full bg-ink-900 text-paper-50 font-bold hover:bg-ink-700 transition-colors flex items-center justify-center gap-3 text-[14px]"
         >
           <Save className="w-6 h-6" />
           {submitLabel}
