@@ -21,6 +21,7 @@
     "diary-batch": "tsx scripts/diary-batch.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
     "@google/genai": "^1.45.0",
     "@sparticuz/chromium-min": "^143.0.4",
     "@tailwindcss/vite": "^4.1.14",
@@ -51,6 +52,7 @@
     "firebase-admin": "^13.7.0",
     "i18next": "^25.10.9",
     "jspdf": "^4.2.0",
+    "korean-lunar-calendar": "^0.4.0",
     "lucide-react": "^0.546.0",
     "lunar-javascript": "^1.7.7",
     "luxon": "^3.7.2",
