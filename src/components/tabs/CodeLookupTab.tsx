@@ -17,6 +17,11 @@ import { DEFAULT_USER_DATA, type UserData } from '../../types/app';
 import { isValidBirthDate } from '../../utils/birthDate';
 import { getSeoulTodayParts } from '../../lib/seoulDateGanji';
 import type { ReviewSource } from '../ReviewModal';
+import { DiaryStatusCard } from '../diary/DiaryStatusCard';
+
+/** 운세 다이어리 — 리포트 생성 파이프가 아니라 밤 배치로 만들어지는 상품. 생성·복구 대상에서 뺀다. */
+// 주문 대장으로 처리하는 PDF 상품(다이어리·운세 캘린더) — 리포트 자동 생성 대상이 아니다.
+const isDiaryProduct = (product: string) => product === 'diary2027' || product === 'calendar2027';
 
 // 생성 파이프(무거운 프롬프트·LLM 코드)는 필요 시에만 로드한다.
 const LazyReportGenerationProgress = lazy(() => import('../report/ReportGenerationProgress'));
@@ -69,6 +74,8 @@ const PRODUCT_LABEL: Record<string, string> = {
   yearly2026: '2026 일년운세 리포트',
   jobCareer: '직업·재물운 리포트',
   loveMarriage: '연애·결혼운 리포트',
+  diary2027: '2027 운세 다이어리',
+  calendar2027: '2027 운세 캘린더',
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -563,7 +570,7 @@ export default function CodeLookupTab({
     const data = await lookup(code);
     if (!data) return;
     const hasReport = (product: string) => data.reports.some((r) => r.product === product);
-    const target = data.orders.find((o) => o.status !== 'refunded' && !hasReport(o.product));
+    const target = data.orders.find((o) => o.status !== 'refunded' && !isDiaryProduct(o.product) && !hasReport(o.product));
     if (target) {
       setPendingGen({ birth, orderId: target.orderId, product: target.product as ProductType });
     }
@@ -582,13 +589,15 @@ export default function CodeLookupTab({
     lookup(normalized);
   };
 
+  const hasDiaryOrder = Boolean(result?.orders.some((o) => isDiaryProduct(o.product) && o.status !== 'refunded'));
+
   // 결제 완료(paid) 상태로 남아 있는데 리포트가 없는 주문 = 생성 중 이탈로 미생성.
   // regenerable(generated 후 만료)과 구분되는 무료 복구 대상.
   const recoverTarget = useMemo(() => {
     if (!result || result.giftPending || !result.myeongsik) return null;
     return (
       result.orders.find(
-        (o) => o.status === 'paid' && !result.reports.some((r) => r.product === o.product),
+        (o) => o.status === 'paid' && !isDiaryProduct(o.product) && !result.reports.some((r) => r.product === o.product),
       ) ?? null
     );
   }, [result]);
@@ -801,7 +810,10 @@ export default function CodeLookupTab({
             </section>
           )}
 
-          {result && !result.codeExpired && result.giftPending && <GiftRedeemForm code={code} onRedeemed={handleRedeemed} />}
+          {/* 운세 다이어리 주문 — 진행 상태·내려받기. 정보 대기(명식 없음) 주문도 선물 등록 폼 대신 이 카드를 본다. */}
+          {result && !result.codeExpired && hasDiaryOrder && <DiaryStatusCard code={code} />}
+
+          {result && !result.codeExpired && result.giftPending && !hasDiaryOrder && <GiftRedeemForm code={code} onRedeemed={handleRedeemed} />}
 
           {pendingGen && (
             <Suspense
@@ -844,7 +856,9 @@ export default function CodeLookupTab({
                       <div>
                         <p className="text-[14px] text-ink-900">{PRODUCT_LABEL[o.product] ?? o.product}</p>
                         <p className="text-[12px] text-ink-500">
-                          {STATUS_LABEL[o.status] ?? o.status} · 후속 질문 {o.followupRemaining}회 남음
+                          {isDiaryProduct(o.product)
+                            ? (STATUS_LABEL[o.status] ?? o.status)
+                            : `${STATUS_LABEL[o.status] ?? o.status} · 후속 질문 ${o.followupRemaining}회 남음`}
                         </p>
                       </div>
                       <p className="text-[12px] text-ink-500">{new Date(o.createdAt).toLocaleDateString('ko-KR')}</p>

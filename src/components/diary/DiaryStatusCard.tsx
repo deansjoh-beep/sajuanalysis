@@ -1,0 +1,126 @@
+import { useEffect, useState } from 'react';
+import { FORTUNE_PRODUCTS, type FortuneKind } from '../../lib/diary/products';
+
+/**
+ * 사주 코드 페이지의 운세 다이어리·운세 캘린더 진행 상태 — 접수됨 → 만드는 중 → 내려받기.
+ * 서버(/api/code/diary-status)는 개인정보 없이 단계와 15분짜리 서명 URL 만 돌려준다.
+ */
+
+const PAPER_CARD = 'rounded-3xl border border-ink-300/30 bg-white shadow-sm';
+
+type Stage = 'waitingInfo' | 'received' | 'generating' | 'ready' | 'problem';
+
+interface StatusResponse {
+  found: boolean;
+  kind?: FortuneKind;
+  stage?: Stage;
+  paidDate?: string;
+  files?: Array<{ edition: string; label: string; url: string }>;
+}
+
+const STEPS: Array<{ key: Stage; label: string }> = [
+  { key: 'received', label: '접수됨' },
+  { key: 'generating', label: '만드는 중' },
+  { key: 'ready', label: '내려받기' },
+];
+
+const stageText = (kind: FortuneKind): Record<Stage, string> => {
+  const noun = FORTUNE_PRODUCTS[kind].noun;
+  return {
+  waitingInfo: `${noun}를 만들려면 태어난 날짜와 시각이 필요해요. 메일로 보내 드린 입력 링크에서 정보를 넣어 주세요.`,
+  received: '주문이 접수됐어요. 오늘 밤 9시에 만들기 시작해서 내일 아침까지 메일로 알려 드릴게요.',
+  generating: `지금 ${noun}를 만들고 있어요. 끝나면 메일로 알려 드릴게요.`,
+  ready:
+    kind === 'CAL'
+      ? '운세 캘린더가 완성됐어요. 아래에서 내려받으세요. A4 가로로 인쇄하면 돼요.'
+      : '다이어리가 완성됐어요. 아래에서 다섯 권을 내려받으세요. A5 크기로 양면 인쇄하면 돼요.',
+  problem: `${noun}를 만드는 중에 확인이 필요한 부분이 생겼어요. 확인한 뒤 다시 만들어 메일로 알려 드릴게요.`,
+  };
+};
+
+export function DiaryStatusCard({ code }: { code: string }) {
+  const [data, setData] = useState<StatusResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const load = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/code/diary-status?code=${encodeURIComponent(code)}`);
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body?.message || '다이어리 상태를 불러오지 못했어요.');
+      setData(body as StatusResponse);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '다이어리 상태를 불러오지 못했어요.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code]);
+
+  const stage = data?.stage;
+  const kind: FortuneKind = data?.kind ?? 'PDF';
+  const stepIdx = stage ? STEPS.findIndex((s) => s.key === stage) : -1;
+
+  return (
+    <section className={`${PAPER_CARD} p-6 space-y-4`}>
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="font-serif text-[18px] font-bold text-ink-900">{FORTUNE_PRODUCTS[kind].name}</h3>
+        <button onClick={() => void load()} disabled={loading} className="text-[12px] text-ink-500 underline disabled:opacity-40">
+          {loading ? '확인 중...' : '새로고침'}
+        </button>
+      </div>
+
+      {error && <p className="text-[12px] text-red-600">{error}</p>}
+      {data && !data.found && (
+        <p className="text-[14px] text-ink-500 leading-relaxed">
+          주문 정보를 아직 찾지 못했어요. 결제 직후라면 잠시 뒤 새로고침해 주세요.
+        </p>
+      )}
+
+      {stage && (
+        <>
+          {stepIdx >= 0 && (
+            <ol className="grid grid-cols-3 gap-2">
+              {STEPS.map((s, i) => (
+                <li
+                  key={s.key}
+                  className={`rounded-xl border px-3 py-2 text-center text-[12px] font-bold ${
+                    i <= stepIdx ? 'border-ink-900 text-ink-900' : 'border-ink-300/40 text-ink-300'
+                  }`}
+                >
+                  {s.label}
+                </li>
+              ))}
+            </ol>
+          )}
+          <p className="text-[14px] text-ink-700 leading-relaxed">{stageText(kind)[stage]}</p>
+          {stage === 'ready' && data?.files && (
+            <div className="space-y-2">
+              {data.files.map((f) => (
+                <a
+                  key={f.edition}
+                  href={f.url}
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-between rounded-xl border border-ink-300/40 px-4 py-3 text-[14px] text-ink-900 hover:border-ink-900/40"
+                >
+                  <span>{f.label}</span>
+                  <span className="text-[12px] text-ink-500">PDF 내려받기</span>
+                </a>
+              ))}
+              <p className="text-[12px] text-ink-500 leading-relaxed">
+                내려받기 링크는 15분 동안만 열려요. 시간이 지나면 새로고침을 눌러 주세요. 파일은 완성된 날로부터
+                90일 동안 보관된 뒤 자동으로 지워지니, 그 전에 내려받아 두세요.
+              </p>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

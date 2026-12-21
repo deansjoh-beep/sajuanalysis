@@ -1,0 +1,222 @@
+import { describe, expect, it } from 'vitest';
+import type { SheetTab } from '../../api/_lib/diary/googleSheets.ts';
+import { LEDGER_COLUMNS } from '../../api/_lib/diary/ledger.ts';
+import type { DiaryMailParams } from '../../api/_lib/diary/email.ts';
+import { DIARY_EDITIONS } from '../../api/_lib/diary/storage.ts';
+import type { FortuneKind } from '../../src/lib/diary/products.ts';
+import {
+  countPdfPages,
+  EngineNotReadyError,
+  qualityIssues,
+  runBatch,
+  summaryRows,
+  type BatchDeps,
+  type DiaryJob,
+  type GeneratedFiles,
+} from './batchCore.ts';
+import { generateFortune, myeongsikFromJob } from './generate.ts';
+
+type Row = Partial<Record<(typeof LEDGER_COLUMNS)[number], string>>;
+
+function memoryLedger(rows: Row[]) {
+  const data: string[][] = [[...LEDGER_COLUMNS], ...rows.map((r) => LEDGER_COLUMNS.map((c) => r[c] ?? ''))];
+  const tab: SheetTab = {
+    async readAll() {
+      return data.map((r) => [...r]);
+    },
+    async append(row) {
+      data.push([...row]);
+    },
+    async updateCells(rowNumber, cells) {
+      for (const [i, v] of Object.entries(cells)) data[rowNumber - 1][Number(i)] = v;
+    },
+    async overwrite() {},
+  };
+  const get = (rowIdx: number, col: (typeof LEDGER_COLUMNS)[number]) => data[rowIdx + 1][LEDGER_COLUMNS.indexOf(col)];
+  return { tab, get };
+}
+
+const base: Row = {
+  주문ID: 'UI-20261221-0001',
+  채널: '유아이',
+  상품: 'PDF',
+  사주코드: 'AB-CDEFGH',
+  이름: '홍길동',
+  성별: '여',
+  생년월일: '1990-05-17',
+  양력음력: '양력',
+  태어난시각: '07:30',
+  이메일: 'buyer@example.com',
+  상태: '접수',
+  상태변경일시: '2026-12-21T14:00:00+09:00',
+  실패횟수: '0',
+};
+const calRow: Row = { ...base, 주문ID: 'SS-20261221-0001', 채널: '스마트스토어', 상품: 'CAL', 사주코드: 'CD-EFGHJK' };
+
+/** 페이지 객체 n개짜리 가짜 PDF */
+const fakePdf = (pages: number) => Buffer.from(`%PDF-1.4\n<< /Type /Pages /Count ${pages} >>\n${'<< /Type /Page >>\n'.repeat(pages)}%%EOF`);
+const diaryOut = (pages = 32): GeneratedFiles => ({ files: Object.fromEntries(DIARY_EDITIONS.map((e) => [e, fakePdf(pages)])), issues: [] });
+const calOut = (pages = 14): GeneratedFiles => ({ files: { calendar: fakePdf(pages) }, issues: [] });
+
+function deps(tab: SheetTab, over: Partial<BatchDeps> = {}) {
+  const mails: Array<{ kind: string; to: string; p: DiaryMailParams }> = [];
+  const logs: string[] = [];
+  const generateCalls: FortuneKind[][] = [];
+  const d: BatchDeps = {
+    tab,
+    generate: async (_person, kinds) => {
+      generateCalls.push(kinds);
+      return Object.fromEntries(kinds.map((k) => [k, k === 'PDF' ? diaryOut() : calOut()]));
+    },
+    upload: async (_kind, code, orderId) => `gs://bucket/diary/${code}/${orderId}/`,
+    sendMail: async (kind, to, p) => {
+      mails.push({ kind, to, p });
+      return true;
+    },
+    siteUrl: 'https://yuai.kr',
+    now: () => new Date('2026-12-21T12:00:00Z'), // KST 21:00
+    log: (l) => logs.push(l),
+    ...over,
+  };
+  return { d, mails, logs, generateCalls };
+}
+
+describe('diary-batch runBatch', () => {
+  it('접수 → 생성 → 업로드 → 도착 메일 → 전달 완료', async () => {
+    const { tab, get } = memoryLedger([base]);
+    const { d, mails, logs } = deps(tab);
+    const s = await runBatch(d);
+    expect(s.delivered).toBe(1);
+    expect(get(0, '상태')).toBe('전달 완료');
+    expect(get(0, 'PDF링크')).toBe('gs://bucket/diary/AB-CDEFGH/UI-20261221-0001/');
+    expect(mails.map((m) => [m.kind, m.to])).toEqual([['delivered', 'buyer@example.com']]);
+    expect(logs.join('\n')).not.toContain('홍길동'); // 로그에 개인정보 없음
+  });
+
+  it('운세 캘린더(CAL) 주문도 같은 배치로 14쪽 → 전달 완료', async () => {
+    const { tab, get } = memoryLedger([calRow]);
+    const { d, mails } = deps(tab);
+    await runBatch(d);
+    expect(get(0, '상태')).toBe('전달 완료');
+    expect(mails[0].p.items).toEqual([{ product: 'CAL', code: 'CD-EFGHJK' }]);
+  });
+
+  it('같은 사람이 PDF·CAL 을 같이 사면 생성 한 번, 메일 한 통에 두 상품', async () => {
+    const { tab, get } = memoryLedger([base, calRow]);
+    const { d, mails, generateCalls } = deps(tab);
+    const s = await runBatch(d);
+    expect(generateCalls).toEqual([['PDF', 'CAL']]);
+    expect(mails).toHaveLength(1);
+    expect(mails[0].p.items).toEqual([
+      { product: 'PDF', code: 'AB-CDEFGH' },
+      { product: 'CAL', code: 'CD-EFGHJK' },
+    ]);
+    expect(s.delivered).toBe(2);
+    expect([get(0, '상태'), get(1, '상태')]).toEqual(['전달 완료', '전달 완료']);
+  });
+
+  it('다른 사람은 따로 만든다', async () => {
+    const { tab } = memoryLedger([base, { ...calRow, 이름: '김철수', 이메일: 'other@example.com' }]);
+    const { d, mails, generateCalls } = deps(tab);
+    await runBatch(d);
+    expect(generateCalls).toEqual([['PDF'], ['CAL']]);
+    expect(mails).toHaveLength(2);
+  });
+
+  it('캘린더가 14쪽이 아니면 그 주문만 실패, 다이어리는 전달', async () => {
+    const { tab, get } = memoryLedger([base, calRow]);
+    const { d, mails } = deps(tab, { generate: async () => ({ PDF: diaryOut(), CAL: calOut(13) }) });
+    await runBatch(d);
+    expect(get(0, '상태')).toBe('전달 완료');
+    expect(get(1, '상태')).toBe('접수');
+    expect(get(1, '메모')).toContain('13쪽');
+    expect(mails[0].p.items).toEqual([{ product: 'PDF', code: 'AB-CDEFGH' }]);
+  });
+
+  it('생성 실패 1회 → 접수로 되돌림·실패횟수 1, 2회째 → 예외', async () => {
+    const { tab, get } = memoryLedger([base]);
+    const failing = deps(tab, { generate: async () => { throw new Error('렌더 오류'); } }).d;
+    await runBatch(failing);
+    expect(get(0, '상태')).toBe('접수');
+    expect(get(0, '실패횟수')).toBe('1');
+    expect(get(0, '메모')).toContain('렌더 오류');
+    const s = await runBatch(failing);
+    expect(get(0, '상태')).toBe('예외');
+    expect(get(0, '실패횟수')).toBe('2');
+    expect(s.exceptions).toBe(1);
+  });
+
+  it('자동 검사 실패도 생성 실패로 센다', async () => {
+    const { tab, get } = memoryLedger([base]);
+    await runBatch(deps(tab, { generate: async () => ({ PDF: { ...diaryOut(), issues: ['q2 37쪽 넘침'] } }) }).d);
+    expect(get(0, '메모')).toContain('넘침');
+    expect(get(0, '실패횟수')).toBe('1');
+  });
+
+  it('엔진 준비 전이면 실패로 세지 않고 접수로 남긴다', async () => {
+    const { tab, get } = memoryLedger([base]);
+    const s = await runBatch(deps(tab, { generate: async () => { throw new EngineNotReadyError(); } }).d);
+    expect(get(0, '상태')).toBe('접수');
+    expect(get(0, '실패횟수')).toBe('0');
+    expect(s.skippedEngineNotReady).toBe(1);
+  });
+
+  it('정보 대기 48시간 경과 → 입력 요청 1회 재발송(상품 문구), 그 뒤로는 안 보냄', async () => {
+    const { tab, get } = memoryLedger([
+      { ...calRow, 상태: '정보 대기', 상태변경일시: '2026-12-19T10:00:00+09:00' }, // 59시간 전
+      { ...base, 주문ID: 'UI-20261221-0002', 상태: '정보 대기', 상태변경일시: '2026-12-21T10:00:00+09:00' }, // 11시간 전
+    ]);
+    const { d, mails } = deps(tab);
+    const s = await runBatch(d);
+    expect(mails.map((m) => [m.kind, m.p.product])).toEqual([['infoRequest', 'CAL']]);
+    expect(get(0, '메모')).toContain('[입력요청 재발송]');
+    expect(s.waitingInfo).toBe(2);
+    await runBatch(d);
+    expect(mails).toHaveLength(1);
+  });
+
+  it('실물·알 수 없는 상품은 이 배치에서 건드리지 않는다', async () => {
+    const { tab, get } = memoryLedger([{ ...base, 상품: '실물' }]);
+    const { d, generateCalls } = deps(tab);
+    await runBatch(d);
+    expect(generateCalls).toHaveLength(0);
+    expect(get(0, '상태')).toBe('접수');
+  });
+
+  it('요약 탭 행', () => {
+    const rows = summaryRows({ startedAt: 'x', delivered: 1, failed: 0, exceptions: 0, waitingInfo: 2, infoResent: 0, skippedEngineNotReady: 0, purgedFiles: 0 });
+    expect(rows[0]).toEqual(['항목', '값']);
+    expect(rows.find((r) => r[0] === '정보 대기(전체)')?.[1]).toBe('2');
+  });
+});
+
+describe('자동 검사(쪽수)', () => {
+  it('쪽수를 센다', () => {
+    expect(countPdfPages(fakePdf(14))).toBe(14);
+  });
+  it('다이어리 4의 배수 / 캘린더 정확히 14쪽', () => {
+    expect(qualityIssues('PDF', diaryOut(32))).toEqual([]);
+    expect(qualityIssues('PDF', diaryOut(30))[0]).toContain('4의 배수');
+    expect(qualityIssues('CAL', calOut(14))).toEqual([]);
+    expect(qualityIssues('CAL', calOut(16))[0]).toContain('16쪽');
+    expect(qualityIssues('CAL', { files: {}, issues: [] })[0]).toContain('파일 없음');
+  });
+});
+
+describe('generate — 입력 검증(엔진 연결 전)', () => {
+  const job: DiaryJob = { orderId: 'UI-1', code: 'AB-CDEFGH', product: 'PDF', name: 'x', gender: '여', birthDate: '1990-05-17', calendar: '양력', birthTime: '07:30' };
+
+  it('정상 입력은 명식까지 계산하고 엔진 준비 전으로 멈춘다', async () => {
+    expect(myeongsikFromJob(job).pillars.day).toBe('壬午');
+    await expect(generateFortune(job, ['PDF', 'CAL'])).rejects.toBeInstanceOf(EngineNotReadyError);
+  });
+
+  it('시각 모름이면 시주 없이', () => {
+    expect(myeongsikFromJob({ ...job, birthTime: '모름' }).pillars.hour).toBeNull();
+  });
+
+  it('깨진 입력은 일반 오류(실패로 셈)', async () => {
+    await expect(generateFortune({ ...job, birthDate: '1990-02-30' }, ['CAL'])).rejects.toThrow('존재하지 않는 날짜');
+    await expect(generateFortune({ ...job, birthTime: '' }, ['PDF'])).rejects.toThrow('태어난시각');
+  });
+});

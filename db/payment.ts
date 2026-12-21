@@ -12,6 +12,7 @@ import type { TossClient } from '../api/_lib/toss.js';
 import type { Db } from './client.js';
 import { issueCode, isUniqueViolation, type IssueCodeOptions } from './code.js';
 import { codes, orders, type MyeongsikParams } from './schema.js';
+import { REGULAR_CAL_PRICE, REGULAR_PDF_PRICE } from '../src/lib/diary/pricing.js';
 
 /**
  * OWNER 확정 가격 (2026-07-09). 서버가 항상 이 표 기준으로 결제 금액을 검증한다
@@ -22,8 +23,13 @@ export const PRODUCT_PRICES = {
   yearly2026: 4900,
   jobCareer: 4900,
   loveMarriage: 4900,
-  // 2027 신년운세 — 2026 일년운세와 동일가(OWNER 별도 확정 전 잠정, 2026-10-12 론치 준비).
-  yearly2027: 4900,
+  // 2027 신년운세 — 운세(일진) 캘린더 PDF 12p 함께 제공, 4,900 → 6,900원 (OWNER 2026-12-21).
+  yearly2027: 6900,
+  // 2027 운세 다이어리 — 날짜별 가격(출시 기념가 → 정가)은 src/lib/diary/pricing.ts 가 단일 소스.
+  // 실제 승인 금액은 주문 생성 때 고정한 금액(api/_lib/diary/intent.ts → expectedAmount)으로 검증한다.
+  diary2027: REGULAR_PDF_PRICE,
+  // 2027 운세 캘린더(A4 가로 14쪽) — 다이어리와 같은 방식(pricing.ts CAL_PRICE_SCHEDULE, 주문 생성 때 금액 고정).
+  calendar2027: REGULAR_CAL_PRICE,
 } as const;
 
 export type PaidProduct = keyof typeof PRODUCT_PRICES;
@@ -59,6 +65,13 @@ export interface ConfirmPaymentInput {
   product: PaidProduct;
   /** null이면 선물 코드 상품 — 미사용 코드를 발급하고 수령자가 나중에 명식을 채운다 */
   myeongsik: MyeongsikParams | null;
+  /**
+   * 주문 기록 직후 같은 트랜잭션 의미로 실행할 후속 기록(예: 다이어리 주문 대장 행 추가).
+   * 실패하면 승인 후 영속 실패와 똑같이 토스 자동 취소 + 주문 refunded 처리 후 오류를 전파한다.
+   */
+  afterPersist?: (issued: { code: string; orderId: string }) => Promise<void>;
+  /** 주문 생성 때 고정한 금액(다이어리 기간 가격). 있으면 PRODUCT_PRICES 대신 이 값과 비교한다. */
+  expectedAmount?: number;
 }
 
 export interface ConfirmPaymentResult {
@@ -82,10 +95,10 @@ export async function confirmPaymentAndPersist(
 ): Promise<ConfirmPaymentResult> {
   const { orderNo, paymentKey, amount, product, myeongsik } = input;
 
-  const expected = PRODUCT_PRICES[product];
+  const expected = input.expectedAmount ?? PRODUCT_PRICES[product];
   if (amount !== expected) {
     throw new PaymentValidationError(
-      `결제 금액이 상품 가격과 다릅니다 (요청 ${amount}원 / 정가 ${expected}원).`,
+      `결제 금액이 주문 금액과 다릅니다 (요청 ${amount}원 / 주문 ${expected}원).`,
     );
   }
 
@@ -100,18 +113,21 @@ export async function confirmPaymentAndPersist(
 
   await toss.confirmPayment({ paymentKey, orderId: orderNo, amount });
 
+  let insertedOrderId: string | null = null;
   try {
     const issued = await issueCode(db, myeongsik, codeOptions);
     const [orderRow] = await db
       .insert(orders)
       .values({ orderNo, paymentKey, codeId: issued.id, product, status: 'paid', amount })
       .returning();
+    insertedOrderId = orderRow.id;
+    if (input.afterPersist) await input.afterPersist({ code: issued.code, orderId: orderRow.id });
     return { alreadyProcessed: false, code: issued.code, orderId: orderRow.id };
   } catch (error) {
     // 동시 중복 confirm 레이스: 다른 요청이 이미 같은 order_no로 주문을 기록해
     // unique 위반이 난 경우 — 여기서 취소하면 방금 성공한 정상 결제를 취소하게 되므로,
     // 기존 주문을 재조회해 멱등 응답한다(취소 금지).
-    if (isUniqueViolation(error)) {
+    if (!insertedOrderId && isUniqueViolation(error)) {
       const [dup] = await db
         .select({ orderId: orders.id, code: codes.code })
         .from(orders)
@@ -124,6 +140,10 @@ export async function confirmPaymentAndPersist(
     try {
       await toss.cancelPayment(paymentKey, '시스템 오류로 인한 자동 취소');
       console.error(`[payment] 자동 취소 완료 (orderNo=${orderNo})`);
+      // 주문 행까지 기록된 뒤 후속 기록(afterPersist)이 실패한 경우 — 주문을 환불 상태로 맞춘다.
+      if (insertedOrderId) {
+        await db.update(orders).set({ status: 'refunded' }).where(eq(orders.id, insertedOrderId)).catch(() => {});
+      }
     } catch (cancelError) {
       // 자동 취소까지 실패 — 수동 정산 필요, 반드시 로그로 남긴다
       console.error(`[payment] ⚠️ 자동 취소 실패 — 수동 정산 필요 (orderNo=${orderNo}, paymentKey=${paymentKey}):`, cancelError);

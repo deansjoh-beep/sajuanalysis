@@ -31,6 +31,9 @@ export const productEnum = pgEnum('product', [
   'jobCareer',
   'loveMarriage',
   'yearly2027',
+  // 2027 운세 다이어리 — 연간판 1권 + 분기판 4권 PDF 세트 (2026-12-21 추가)
+  'diary2027',
+  'calendar2027',
 ]);
 
 /** 주문 상태 — paid(결제승인) → generated(리포트 생성됨) / refunded(환불) */

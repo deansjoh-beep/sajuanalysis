@@ -78,6 +78,7 @@ const FiveElementsPieChart = React.lazy(() => import("./components/FiveElementsP
 const LazyBlogTab = React.lazy(() => import("./components/tabs/BlogTab").then((mod) => ({ default: mod.BlogTab })));
 const LazyCodeLookupTab = React.lazy(() => import("./components/tabs/CodeLookupTab"));
 const LazyCheckoutTab = React.lazy(() => import("./components/tabs/CheckoutTab"));
+const LazyDiaryTab = React.lazy(() => import("./components/tabs/DiaryTab"));
 
 // 리포트 구매·조회 탭 정식 오픈(무료 개방). 상품별 개방 여부는 db/productAccess.ts가 관리한다.
 // 전체를 다시 "준비 중"으로 닫으려면 true로 되돌린다.
@@ -126,9 +127,14 @@ const App: React.FC = () => {
   const [showReportMakerPage] = useState(isReportMakerRoute);
 
   // Navigation
-  const [activeTab, setActiveTab] = useState<"welcome" | "dashboard" | "taekil" | "chat" | "report" | "guide" | "blog" | "daily" | "lookup" | "checkout">(
+  const [activeTab, setActiveTab] = useState<"welcome" | "dashboard" | "taekil" | "chat" | "report" | "guide" | "blog" | "daily" | "lookup" | "checkout" | "diary" | "calendar">(
     // 토스 결제 후 successUrl/failUrl로 복귀하면 결제 탭에서 승인 처리를 이어받는다.
-    typeof window !== "undefined" && /[?&]checkout=(return|fail)/.test(window.location.search) ? "checkout" : "welcome"
+    typeof window !== "undefined" && /[?&]checkout=(return|fail)/.test(window.location.search) ? "checkout"
+      // 운세 캘린더 상품 페이지(/calendar) — 결제 복귀·정보 입력 링크도 같은 경로(/calendar?diary=…, /calendar#info=)
+      : typeof window !== "undefined" && /^\/calendar(\/|$)/.test(window.location.pathname) ? "calendar"
+      // 운세 다이어리 상품 페이지(/diary) · 결제 복귀(?diary=return|fail) · 정보 입력 링크(/diary#info=)
+      : typeof window !== "undefined" && (/^\/diary(\/|$)/.test(window.location.pathname) || /[?&]diary=(return|fail)/.test(window.location.search)) ? "diary"
+      : "welcome"
   );
   // 랜딩 상품 카드에서 고른 상품 — "사용자가 명시적으로 고른 것"만 담는다(1회성).
   // ⚠️ 기본값을 특정 상품으로 두면 안 된다. 그러면 아무것도 고르지 않고 네비 '리포트 구매'로
@@ -319,9 +325,16 @@ const App: React.FC = () => {
       // 'daily'(오늘의 운세)는 탭 미배선 상태 — 렌더 분기가 생기기 전까지 허용하면 빈 화면이 되므로 제외.
       // (과거 푸시의 ?tab=daily 링크는 기본 탭인 랜딩으로 폴백된다)
       const tab = params.get('tab');
-      const allowed = ['welcome', 'dashboard', 'chat', 'report', 'guide', 'blog', 'checkout', 'lookup', 'taekil'];
+      const allowed = ['welcome', 'dashboard', 'chat', 'report', 'guide', 'blog', 'checkout', 'lookup', 'taekil', 'diary', 'calendar'];
       if (tab && allowed.includes(tab)) {
         setActiveTab(tab as any);
+      }
+      // 다이어리 안내 메일의 사주 코드 링크(?tab=lookup#code=XX-XXXXXX) — 코드는 fragment 로만 받아
+      // 서버 로그·Referer 에 남지 않게 하고, 읽은 즉시 주소창에서 지운다.
+      const hashCode = new URLSearchParams(window.location.hash.replace(/^#/, '')).get('code');
+      if (tab === 'lookup' && hashCode && /^[A-Za-z0-9]{2}-[A-Za-z0-9]{6}$/.test(hashCode)) {
+        setLookupAutoCode(hashCode.toUpperCase());
+        window.history.replaceState({}, '', window.location.pathname + window.location.search);
       }
     } catch {
       // 무시
@@ -1313,9 +1326,27 @@ const App: React.FC = () => {
                     setActiveTab('guide');
                   }}
                   memberUid={user?.uid ?? null}
+                  onOpenDiary={(kind) => setActiveTab(kind === 'CAL' ? 'calendar' : 'diary')}
                 />
               </Suspense>
             )
+          )}
+
+          {(activeTab === "diary" || activeTab === "calendar") && (
+            <Suspense fallback={<div className="absolute inset-0 flex items-center justify-center bg-paper-50 text-ink-500 text-[14px]">불러오는 중...</div>}>
+              <LazyDiaryTab
+                key={activeTab}
+                kind={activeTab === "calendar" ? "CAL" : "PDF"}
+                userData={userData}
+                setUserData={setUserData}
+                currentSeoulYear={currentSeoulYear}
+                onOpenPrivacy={() => {
+                  setGuideSubPage('privacy');
+                  setActiveTab('guide');
+                }}
+                onOpenLookup={handleReportReady}
+              />
+            </Suspense>
           )}
 
           {activeTab === "taekil" && (

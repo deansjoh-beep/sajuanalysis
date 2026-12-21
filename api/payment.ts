@@ -25,6 +25,7 @@ import { getAdminStats } from '../db/admin.js';
 import { getFeedbackStats } from '../db/feedback.js';
 import { isAdminRequest } from './code.js';
 import { resolveSiteUrl, sendCodeEmail } from './_lib/code-email.js';
+import { isLedgerDbProduct, handleDiaryConfirm, handleDiaryIntent } from './_lib/diary/handlers.js';
 
 /**
  * 결제 통합 엔드포인트 (함수 12개 한도 대응 — vercel.json rewrite가
@@ -116,12 +117,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       message: '결제 모듈이 아직 활성화되지 않았습니다 (TOSS_SECRET_KEY 미설정 — 테스트 키로 선행 개발 가능).',
     });
   }
+  // 운세 다이어리 주문 생성 — 지금 가격으로 금액을 고정한 orderId (승인 때 이 금액으로 검증)
+  if (action === 'diary-intent') {
+    const out = handleDiaryIntent((req.body || {}).kind);
+    return res.status(out.status).json(out.body);
+  }
   try {
     const db = await getDb();
     const toss = createTossClient();
 
+    // 운세 다이어리 — 승인 + 주문 대장(구글 시트) 기록 + 접수 메일. 대장 실패 시 자동 취소.
+    if (action === 'diary-confirm') {
+      const out = await handleDiaryConfirm(req.body, { db, toss, siteUrl: resolveSiteUrl(req.headers) });
+      return res.status(out.status).json(out.body);
+    }
+
     if (action === 'confirm') {
       const body = (req.body || {}) as Record<string, unknown>;
+      // 다이어리는 주문 대장 기록이 필수 — 일반 승인 경로로 들어오면 거부(대장 없는 주문 방지).
+      if (isLedgerDbProduct(String(body.product || ''))) {
+        return res.status(400).json({ error: 'USE_DIARY_CONFIRM', message: '다이어리 주문은 전용 승인 경로를 사용해야 합니다.' });
+      }
       const paymentKey = String(body.paymentKey || '').trim();
       const orderNo = String(body.orderId || '').trim();
       const amount = Number(body.amount);
