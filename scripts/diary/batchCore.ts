@@ -1,0 +1,271 @@
+/**
+ * diary-batch 핵심 로직 — 의존성(대장·생성기·저장소·메일·시계)을 주입받아 테스트할 수 있게 분리했다.
+ * 순서(HANDOFF_PHASE2 3-E): ① 정보 대기 재발송 ② 접수 → 생성 중 잠금 ③ 생성 ④ 자동 검사 ⑤ 업로드
+ * ⑥ PDF 도착 메일 ⑦ 전달 완료. 실패하면 실패횟수 +1·메모 한 줄·접수로 되돌림, 2회째면 예외.
+ *
+ * 상품(9절): 다이어리(PDF, A5 5권)·운세 캘린더(CAL, A4 가로 정확히 14쪽). 채널(유아이·스마트스토어)과 상관없이
+ * `접수` 주문을 처리한다. 같은 사람(이름·성별·생년월일·양력음력·시각·이메일)이 같은 밤에 두 상품을 받으면
+ * 생성기를 한 번만 부르고(profile·용신 판단 한 번) 도착 메일도 한 통으로 합친다.
+ *
+ * 로그·요약에는 주문ID만 쓴다(이름·생년월일·연락처는 남기지 않는다).
+ */
+import type { SheetTab } from '../../api/_lib/diary/googleSheets.ts';
+import { DIARY_STATUS, Ledger, kstNowIso, type LedgerRow } from '../../api/_lib/diary/ledger.ts';
+import type { DiaryMailKind, DiaryMailParams } from '../../api/_lib/diary/email.ts';
+import { FILES_BY_KIND, type FortuneFile } from '../../api/_lib/diary/storage.ts';
+import { isFortuneKind, type FortuneKind } from '../../src/lib/diary/products.ts';
+
+/** 생성기에 넘기는 주문 정보 — 대장 행에서 읽는다. */
+export interface DiaryJob {
+  orderId: string;
+  code: string;
+  product: FortuneKind;
+  name: string;
+  gender: string;
+  birthDate: string;
+  calendar: string;
+  birthTime: string;
+}
+
+export interface GeneratedFiles {
+  files: Partial<Record<FortuneFile, Buffer>>;
+  /** 생성기 자체 검사(넘침·금지어·render --check 누락) 결과 — 비어 있어야 통과 */
+  issues: string[];
+}
+/** @deprecated 이름 호환 */
+export type GeneratedDiary = GeneratedFiles;
+
+/** 엔진(PDF 렌더)이 아직 준비되지 않음 — 실패로 세지 않고 접수 상태로 남긴다. */
+export class EngineNotReadyError extends Error {
+  constructor(detail = 'PDF 엔진 준비 전') {
+    super(detail);
+    this.name = 'EngineNotReadyError';
+  }
+}
+
+export interface BatchDeps {
+  tab: SheetTab;
+  /** 한 사람의 상품들을 한 번에 — profile·용신 판단은 한 번만 */
+  generate: (person: DiaryJob, kinds: FortuneKind[]) => Promise<Partial<Record<FortuneKind, GeneratedFiles>>>;
+  upload: (
+    kind: FortuneKind,
+    code: string,
+    orderId: string,
+    files: Partial<Record<FortuneFile, Buffer>>,
+    name: string,
+  ) => Promise<string>;
+  sendMail: (kind: DiaryMailKind, to: string, p: DiaryMailParams) => Promise<boolean>;
+  /** 전달 완료 후 Postgres 주문을 generated 로(환불 정책 판단용). 없으면 생략. */
+  markGenerated?: (code: string, kind: FortuneKind) => Promise<void>;
+  /** 90일 지난 PDF 삭제. 없으면 생략. */
+  purgeOld?: () => Promise<number>;
+  siteUrl: string;
+  now?: () => Date;
+  log: (line: string) => void;
+}
+
+export interface BatchSummary {
+  startedAt: string;
+  delivered: number;
+  failed: number;
+  exceptions: number;
+  waitingInfo: number;
+  infoResent: number;
+  skippedEngineNotReady: number;
+  purgedFiles: number;
+}
+
+const RESEND_AFTER_MS = 48 * 3_600_000;
+const RESEND_MARK = '[입력요청 재발송]';
+const MAX_FAILURES = 2;
+/** 운세 캘린더는 정확히 14쪽(9절) */
+export const CALENDAR_PAGES = 14;
+
+const oneLine = (e: unknown) =>
+  (e instanceof Error ? `${e.name}: ${e.message}` : String(e)).replace(/\s+/g, ' ').slice(0, 200);
+
+const kindOfRow = (r: LedgerRow): FortuneKind | null => {
+  const v = r.get('상품');
+  return isFortuneKind(v) ? v : null;
+};
+
+function jobOf(r: LedgerRow, product: FortuneKind): DiaryJob {
+  return {
+    orderId: r.get('주문ID'),
+    code: r.get('사주코드'),
+    product,
+    name: r.get('이름'),
+    gender: r.get('성별'),
+    birthDate: r.get('생년월일'),
+    calendar: r.get('양력음력'),
+    birthTime: r.get('태어난시각'),
+  };
+}
+
+const personKey = (r: LedgerRow) =>
+  (['이름', '성별', '생년월일', '양력음력', '태어난시각', '이메일'] as const).map((c) => r.get(c).trim()).join('|');
+
+/** PDF 쪽수 — 페이지 객체(/Type /Page) 개수. 못 세면 0. */
+export function countPdfPages(buf: Buffer): number {
+  const text = buf.toString('latin1');
+  return (text.match(/\/Type\s*\/Page(?![a-zA-Z])/g) || []).length;
+}
+
+/** 자동 검사(④) — 파일 빠짐, 쪽수(다이어리 4의 배수 / 캘린더 정확히 14쪽) */
+export function qualityIssues(kind: FortuneKind, out: GeneratedFiles): string[] {
+  const issues = [...out.issues];
+  for (const file of FILES_BY_KIND[kind]) {
+    const buf = out.files[file];
+    if (!buf) {
+      issues.push(`${file} 파일 없음`);
+      continue;
+    }
+    const pages = countPdfPages(buf);
+    if (kind === 'CAL' && pages !== CALENDAR_PAGES) issues.push(`${file} ${pages}쪽(정확히 ${CALENDAR_PAGES}쪽이어야 함)`);
+    if (kind === 'PDF' && (pages === 0 || pages % 4 !== 0)) issues.push(`${file} ${pages}쪽(4의 배수가 아님)`);
+  }
+  return issues;
+}
+
+export async function runBatch(deps: BatchDeps): Promise<BatchSummary> {
+  const now = deps.now ?? (() => new Date());
+  const summary: BatchSummary = {
+    startedAt: kstNowIso(now()),
+    delivered: 0,
+    failed: 0,
+    exceptions: 0,
+    waitingInfo: 0,
+    infoResent: 0,
+    skippedEngineNotReady: 0,
+    purgedFiles: 0,
+  };
+  const ledger = await Ledger.load(deps.tab);
+
+  // ① 정보 대기 재발송 — 상태가 바뀐 지 48시간 지났고 아직 재발송하지 않은 주문(첫 메일 + 재발송 1회 = 최대 2회)
+  for (const r of ledger.all().filter((x) => x.get('상태') === DIARY_STATUS.waitingInfo)) {
+    const since = Date.parse(r.get('상태변경일시'));
+    const memo = r.get('메모');
+    if (memo.includes(RESEND_MARK) || !Number.isFinite(since) || now().getTime() - since < RESEND_AFTER_MS) continue;
+    const to = r.get('이메일');
+    const sent = to
+      ? await deps.sendMail('infoRequest', to, {
+          name: r.get('이름') || '고객',
+          code: r.get('사주코드'),
+          siteUrl: deps.siteUrl,
+          product: kindOfRow(r) ?? 'PDF',
+        })
+      : false;
+    await ledger.update(r, { 메모: `${memo ? `${memo} ` : ''}${RESEND_MARK} ${kstNowIso(now()).slice(0, 16)}${sent ? '' : ' 발송실패'}` });
+    deps.log(`[정보대기] ${r.get('주문ID')} 입력 요청 재발송 ${sent ? '성공' : '실패'}`);
+    if (sent) summary.infoResent++;
+  }
+
+  const fail = async (r: LedgerRow, error: unknown) => {
+    const failures = (Number(r.get('실패횟수')) || 0) + 1;
+    const next = failures >= MAX_FAILURES ? DIARY_STATUS.exception : DIARY_STATUS.received;
+    await ledger.setStatus(r, next, { 실패횟수: String(failures), 메모: oneLine(error) }, now());
+    summary.failed++;
+    deps.log(`[실패] ${r.get('주문ID')} ${failures}회째 → ${next}: ${oneLine(error)}`);
+  };
+
+  // ②~⑦ 접수 주문 처리 — 사람 단위로 묶어 잠그고(접수 → 생성 중) 작업한다.
+  const queue = ledger.all().filter((x) => x.get('상태') === DIARY_STATUS.received);
+  const groups = new Map<string, LedgerRow[]>();
+  for (const r of queue) {
+    if (!kindOfRow(r)) {
+      // 실물·알 수 없는 상품은 이 배치가 만들지 않는다(5단계·듀엣 처리)
+      deps.log(`[건너뜀] ${r.get('주문ID')} 상품 '${r.get('상품')}'은 PDF 배치 대상 아님`);
+      continue;
+    }
+    const key = personKey(r);
+    groups.set(key, [...(groups.get(key) ?? []), r]);
+  }
+
+  for (const rows of groups.values()) {
+    for (const r of rows) await ledger.setStatus(r, DIARY_STATUS.generating, {}, now());
+    const ids = rows.map((r) => r.get('주문ID')).join(', ');
+    const kinds = [...new Set(rows.map((r) => kindOfRow(r)!))];
+    deps.log(`[생성] ${ids} 시작 (${kinds.join('+')})`);
+
+    let generated: Partial<Record<FortuneKind, GeneratedFiles>>;
+    try {
+      generated = await deps.generate(jobOf(rows[0], kinds[0]), kinds);
+    } catch (error) {
+      if (error instanceof EngineNotReadyError) {
+        for (const r of rows) await ledger.setStatus(r, DIARY_STATUS.received, { 메모: `${error.message} — 대기 중` }, now());
+        summary.skippedEngineNotReady += rows.length;
+        deps.log(`[대기] ${ids} ${error.message} — 접수 상태로 되돌림(실패로 세지 않음)`);
+        continue;
+      }
+      for (const r of rows) await fail(r, error);
+      continue;
+    }
+
+    // 상품별 검사·업로드 — 한 상품이 실패해도 다른 상품은 보낸다
+    const done: Array<{ row: LedgerRow; kind: FortuneKind; link: string }> = [];
+    for (const r of rows) {
+      const kind = kindOfRow(r)!;
+      try {
+        const out = generated[kind];
+        if (!out) throw new Error(`생성 결과 없음(${kind})`);
+        const issues = qualityIssues(kind, out);
+        if (issues.length) throw new Error(`자동 검사 실패 — ${issues.slice(0, 3).join(' / ')}`);
+        const link = await deps.upload(kind, r.get('사주코드'), r.get('주문ID'), out.files, r.get('이름'));
+        done.push({ row: r, kind, link });
+      } catch (error) {
+        await fail(r, error);
+      }
+    }
+    if (!done.length) continue;
+
+    // ⑥ 도착 메일 한 통 → ⑦ 전달 완료
+    const first = done[0].row;
+    const to = first.get('이메일');
+    const mailed = to
+      ? await deps.sendMail('delivered', to, {
+          name: first.get('이름') || '고객',
+          code: first.get('사주코드'),
+          siteUrl: deps.siteUrl,
+          product: done[0].kind,
+          items: done.map((d) => ({ product: d.kind, code: d.row.get('사주코드') })),
+        })
+      : false;
+    for (const d of done) {
+      await ledger.setStatus(d.row, DIARY_STATUS.delivered, { PDF링크: d.link, 메모: mailed ? '' : '도착 메일 발송 실패 — 확인 필요' }, now());
+      if (deps.markGenerated) {
+        await deps.markGenerated(d.row.get('사주코드'), d.kind).catch((e) => deps.log(`[경고] ${d.row.get('주문ID')} 주문 상태 갱신 실패: ${oneLine(e)}`));
+      }
+      summary.delivered++;
+    }
+    deps.log(`[생성] ${done.map((d) => d.row.get('주문ID')).join(', ')} 전달 완료${mailed ? '' : ' (메일 실패)'}${done.length > 1 ? ' — 메일 한 통' : ''}`);
+  }
+
+  // 90일 지난 파일 삭제
+  if (deps.purgeOld) {
+    try {
+      summary.purgedFiles = await deps.purgeOld();
+      if (summary.purgedFiles) deps.log(`[정리] 90일 지난 PDF ${summary.purgedFiles}개 삭제`);
+    } catch (e) {
+      deps.log(`[경고] 오래된 PDF 정리 실패: ${oneLine(e)}`);
+    }
+  }
+
+  summary.waitingInfo = ledger.all().filter((x) => x.get('상태') === DIARY_STATUS.waitingInfo).length;
+  summary.exceptions = ledger.all().filter((x) => x.get('상태') === DIARY_STATUS.exception).length;
+  return summary;
+}
+
+/** '오늘' 요약 탭 내용(F) — 듀엣이 하루 보고를 만들 때 읽는다. */
+export function summaryRows(s: BatchSummary): string[][] {
+  return [
+    ['항목', '값'],
+    ['마지막 실행', s.startedAt],
+    ['전달 완료', String(s.delivered)],
+    ['생성 실패(이번 실행)', String(s.failed)],
+    ['엔진 준비 전 대기', String(s.skippedEngineNotReady)],
+    ['정보 대기(전체)', String(s.waitingInfo)],
+    ['입력 요청 재발송', String(s.infoResent)],
+    ['예외(전체)', String(s.exceptions)],
+    ['삭제한 오래된 PDF', String(s.purgedFiles)],
+  ];
+}

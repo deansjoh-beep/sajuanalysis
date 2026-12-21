@@ -76,7 +76,7 @@ export function HeroSection({
               className="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border border-ink-900/20 bg-paper-50/80 px-4 py-2 text-[13px] text-ink-700 hover:border-ink-900 hover:text-ink-900 transition-colors"
             >
               <span className="font-bold text-ink-900">2027 신년운세 리포트</span>
-              <span className="text-ink-500">새로 나왔습니다 · 열두 달 일진 캘린더 PDF(12p) 포함 · 4,900원</span>
+              <span className="text-ink-500">새로 나왔습니다 · 열두 달 일진 캘린더 PDF(12p) 포함 · 6,900원</span>
               <span aria-hidden="true">→</span>
             </button>
           </motion.div>

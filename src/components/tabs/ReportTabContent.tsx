@@ -84,7 +84,7 @@ export function ReportTabContent({
         '연간 체크리스트 — 무엇을 거두고 무엇을 정리할 것인가',
         '대운과 세운이 만나는 핵심 길흉 포인트',
       ],
-      price: '4,900원',
+      price: '6,900원',
       cta: '신년운세 2027 주문하기',
       icon: Calendar,
       onClick: onGoToYearlyOrder,

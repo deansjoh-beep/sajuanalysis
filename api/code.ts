@@ -8,6 +8,7 @@ import { sampleReportsForReview, saveReview } from '../db/admin.js';
 import { submitFeedback } from '../db/feedback.js';
 import { isPaidProduct } from '../db/payment.js';
 import { PersonalDataError, type MyeongsikParams } from '../db/schema.js';
+import { handleDiaryInfo, handleDiaryStatus } from './_lib/diary/handlers.js';
 
 /**
  * 사주 코드 통합 엔드포인트 (Hobby 함수 12개 한도 — 코드 생애주기 전체를 한 함수로).
@@ -75,6 +76,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (!CODE_PATTERN.test(code)) {
         return res.status(400).json({ error: 'CODE_INVALID', message: '코드 형식이 올바르지 않습니다. (예: HW-3F9K2A)' });
       }
+      // 운세 다이어리 진행 상태(주문 대장) — 개인정보 없이 단계·내려받기 링크만
+      if (action === 'diary-status') {
+        const out = await handleDiaryStatus(code);
+        return res.status(out.status).json(out.body);
+      }
       const db = await getDb();
       const result = await lookupCode(db, code);
       if (!result.found) {
@@ -112,6 +118,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(400).json({ error: 'CODE_INVALID', message: '코드 형식이 올바르지 않습니다. (예: HW-3F9K2A)' });
       }
       const db = await getDb();
+
+      // 운세 다이어리 '정보 대기' 주문의 태어난 정보 입력
+      if (action === 'diary-info') {
+        const out = await handleDiaryInfo({ ...body, code }, db);
+        return res.status(out.status).json(out.body);
+      }
 
       if (action === 'redeem') {
         const myeongsik = body.myeongsik as MyeongsikParams | undefined;

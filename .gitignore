@@ -13,3 +13,6 @@ resend.txt
 .claude/settings.local.json
 .vercel/
 .pglite/
+
+# 실제 고객 사주가 담긴 골든 데이터 — 공개 저장소에 올리지 않는다
+fixtures-private/

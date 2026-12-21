@@ -12,6 +12,8 @@ import { isValidBirthDate } from '../../utils/birthDate';
 import type { UserData } from '../../types/app';
 import { PRODUCT_ACCESS, FREE_OPEN } from '@/db/productAccess';
 import { TossTestModeNotice, isTossTestMode } from '../TossTestModeNotice';
+import { currentCalPrice, currentPdfPrice, priceDisplay } from '../../lib/diary/pricing';
+import { FORTUNE_PRODUCTS, kindOfDbProduct, type FortuneKind } from '../../lib/diary/products';
 
 const LazyReportGenerationProgress = lazy(() => import('../report/ReportGenerationProgress'));
 
@@ -24,12 +26,16 @@ const PAPER_CARD = 'rounded-3xl border border-ink-300/30 bg-white shadow-sm';
 // ⚠️ 가격은 서버 db/payment.ts PRODUCT_PRICES와 반드시 동기화(OWNER 확정 2026-07-09). 개방 상태는
 //    db/productAccess.ts PRODUCT_ACCESS와 동기화. 무료 개방 중에는 가격 대신 '무료'로 표기한다.
 const PRODUCT_CATALOG: Array<{ id: ProductType; label: string; price: number; desc: string }> = [
-  { id: 'yearly2027', label: '2027 신년운세 리포트', price: 4900, desc: '2027년 정미년 열두 달의 흐름과 시기별 조언 + 2027년 열두 달 일진 캘린더 PDF(12p)' },
+  { id: 'yearly2027', label: '2027 신년운세 리포트', price: 6900, desc: '2027년 정미년 열두 달의 흐름과 시기별 조언 + 2027년 열두 달 일진 캘린더 PDF(12p)' },
   // 2026 일년운세 — 판매 종료(PRODUCT_ACCESS 'closed'). 재열람·결제 복귀 라벨용으로만 유지한다.
   { id: 'yearly2026', label: '2026 일년운세 리포트', price: 4900, desc: '2026년 열두 달의 흐름과 시기별 조언' },
   { id: 'premium', label: '평생 사주 리포트', price: 9900, desc: '대운 전체를 관통하는 평생 인생 네비게이션' },
   { id: 'jobCareer', label: '직업·재물운 리포트', price: 4900, desc: '적성·전직·재물의 때를 짚는 진로 가이드' },
   { id: 'loveMarriage', label: '연애·결혼운 리포트', price: 4900, desc: '인연의 결과 시기, 3년 흐름을 담은 가이드' },
+  // 2027 운세 다이어리 — PRODUCT_ACCESS 'soon'(준비중) 동안은 카드만 노출되고, 누르면 다이어리 전용 페이지(DiaryTab)로 간다.
+  // 가격은 날짜로 정해진다(출시 기념가 → 정가, src/lib/diary/pricing.ts) — getter 라 볼 때마다 현재가.
+  { id: 'diary2027', label: '2027 운세 다이어리', get price() { return currentPdfPrice(); }, desc: '연간판 1권 + 분기판 4권, 날짜마다 좋은 날·조심할 날을 담은 A5 인쇄용 PDF 세트' },
+  { id: 'calendar2027', label: '2027 운세 캘린더', get price() { return currentCalPrice(); }, desc: '한 해 총정리와 열두 달 일진 달력을 담은 A4 가로 14쪽 PDF' },
 ];
 
 const SESSION_KEY = 'sj_checkout_pending';
@@ -257,6 +263,9 @@ interface CheckoutTabProps {
   onOpenPrivacy?: () => void;
   /** 로그인한 회원의 uid — 코드 보관(옵트인) 기능 노출 조건 */
   memberUid?: string | null;
+  /** 운세 다이어리 카드 — 리포트와 주문 흐름이 달라(밤 배치 제작) 전용 페이지로 보낸다. */
+  /** 다이어리·운세 캘린더 상품 페이지로 */
+  onOpenDiary?: (kind: FortuneKind) => void;
 }
 
 export default function CheckoutTab({
@@ -269,6 +278,7 @@ export default function CheckoutTab({
   onReportReady,
   onOpenPrivacy,
   memberUid,
+  onOpenDiary,
 }: CheckoutTabProps) {
   const clientKey = import.meta.env.VITE_TOSS_CLIENT_KEY as string | undefined;
 
@@ -297,6 +307,11 @@ export default function CheckoutTab({
   const emailInvalid = trimmedEmail !== '' && !isValidEmail(trimmedEmail);
 
   const selectProduct = (id: ProductType) => {
+    const ledgerKind = kindOfDbProduct(id);
+    if (ledgerKind) {
+      onOpenDiary?.(ledgerKind);
+      return;
+    }
     if (!isOpen(id)) return; // 준비중 상품은 진행 불가
     setError(null);
     setProduct(id);
@@ -504,14 +519,17 @@ export default function CheckoutTab({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {PRODUCT_CATALOG.filter((p) => PRODUCT_ACCESS[p.id] !== 'closed').map((p) => {
                 const open = isOpen(p.id);
+                // 다이어리는 준비중이어도 상품 안내 페이지는 볼 수 있게 누를 수 있다.
+                const ledgerKind = kindOfDbProduct(p.id);
+                const clickable = open || (Boolean(ledgerKind) && Boolean(onOpenDiary));
                 return (
                   <button
                     key={p.id}
                     onClick={() => selectProduct(p.id)}
-                    disabled={!open}
-                    aria-disabled={!open}
+                    disabled={!clickable}
+                    aria-disabled={!clickable}
                     className={`${PAPER_CARD} p-5 text-left transition-colors ${
-                      open ? 'hover:border-ink-900/40' : 'opacity-60 cursor-not-allowed'
+                      open ? 'hover:border-ink-900/40' : clickable ? 'opacity-60 hover:opacity-80' : 'opacity-60 cursor-not-allowed'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -530,7 +548,10 @@ export default function CheckoutTab({
                     </div>
                     <p className="text-[12px] text-ink-500 mt-1 leading-relaxed">{p.desc}</p>
                     <p className="text-[14px] font-bold text-ink-900 mt-3">
-                      {open && FREE_OPEN ? (
+                      {ledgerKind ? (
+                        // 다이어리·캘린더는 무료 오픈 대상이 아니며 취소선·할인율 없이 실제 가격만 보인다.
+                        open ? priceDisplay(FORTUNE_PRODUCTS[ledgerKind].schedule).headline : <span className="text-[12px] font-normal text-ink-500">곧 순차적으로 열립니다</span>
+                      ) : open && FREE_OPEN ? (
                         <>
                           무료 <span className="text-[12px] font-normal text-ink-500 line-through ml-1">{won(p.price)}</span>
                         </>

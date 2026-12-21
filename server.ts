@@ -34,6 +34,7 @@ import { assertNoPersonalKeys, PersonalDataError, type MyeongsikParams } from ".
 import { serializeTimestamps } from "./api/_lib/serialize.ts";
 import { safeEqual } from "./api/_lib/safe-compare.ts";
 import { resolveSiteUrl, sendCodeEmail } from "./api/_lib/code-email.ts";
+import { isLedgerDbProduct, handleDiaryConfirm, handleDiaryInfo, handleDiaryIntent, handleDiaryStatus } from "./api/_lib/diary/handlers.ts";
 import { generateDailyFortuneForSaju } from "./api/_lib/dailyFortune.ts";
 import { claudeStreamAggregate } from "./api/_lib/claude-stream.ts";
 import { getSeoulTodayYmd } from "./src/lib/seoulDateGanji.ts";
@@ -567,6 +568,37 @@ async function startServer() {
     }
   });
 
+  // 운세 다이어리 진행 상태 / 정보 입력 — api/code.ts `diary-status`·`diary-info`와 동일(공유 핸들러).
+  app.get("/api/code/diary-status", expressRateLimit(codeLookupLimiter), async (req, res) => {
+    try {
+      const code = normalizeCode(String(req.query.code || ''));
+      if (!CODE_PATTERN.test(code)) {
+        return res.status(400).json({ error: 'CODE_INVALID', message: '코드 형식이 올바르지 않습니다. (예: HW-3F9K2A)' });
+      }
+      const out = await handleDiaryStatus(code);
+      return res.status(out.status).json(out.body);
+    } catch (error: any) {
+      console.error('[code:diary-status] failed:', error?.message || error);
+      return res.status(500).json({ error: 'CODE_API_FAILED', message: '상태를 불러오지 못했어요.' });
+    }
+  });
+
+  app.post("/api/code/diary-info", expressRateLimit(codeLookupLimiter), async (req, res) => {
+    try {
+      if (!isDbConfigured()) return res.status(503).json({ error: 'DB_NOT_CONFIGURED' });
+      const code = normalizeCode(String((req.body || {}).code || ''));
+      if (!CODE_PATTERN.test(code)) {
+        return res.status(400).json({ error: 'CODE_INVALID', message: '코드 형식이 올바르지 않습니다. (예: HW-3F9K2A)' });
+      }
+      const db = await getDb();
+      const out = await handleDiaryInfo({ ...(req.body || {}), code }, db);
+      return res.status(out.status).json(out.body);
+    } catch (error: any) {
+      console.error('[code:diary-info] failed:', error?.message || error);
+      return res.status(500).json({ error: 'CODE_API_FAILED', message: '정보를 저장하지 못했어요.' });
+    }
+  });
+
   app.get("/api/code", expressRateLimit(codeLookupLimiter, (req) => !String((req as any).query?.code || '').trim()), async (req, res) => {
     try {
       if (!isDbConfigured()) {
@@ -824,10 +856,32 @@ async function startServer() {
     }
   });
 
+  // 운세 다이어리 주문 생성(금액 고정) — api/payment.ts `diary-intent`와 동일.
+  app.post("/api/payment/diary-intent", expressRateLimit(paymentLimiter), (req, res) => {
+    if (!requirePaymentReady(res)) return;
+    const out = handleDiaryIntent((req.body || {}).kind);
+    return res.status(out.status).json(out.body);
+  });
+
+  // 운세 다이어리 승인 + 주문 대장 기록 — api/payment.ts `diary-confirm`과 동일(공유 핸들러).
+  app.post("/api/payment/diary-confirm", expressRateLimit(paymentLimiter), async (req, res) => {
+    if (!requirePaymentReady(res)) return;
+    try {
+      const db = await getDb();
+      const out = await handleDiaryConfirm(req.body, { db, toss: createTossClient(), siteUrl: resolveSiteUrl(req.headers) });
+      return res.status(out.status).json(out.body);
+    } catch (error) {
+      return handlePaymentError(res, 'diary-confirm', error);
+    }
+  });
+
   app.post("/api/payment/confirm", expressRateLimit(paymentLimiter), async (req, res) => {
     if (!requirePaymentReady(res)) return;
     try {
       const body = (req.body || {}) as Record<string, unknown>;
+      if (isLedgerDbProduct(String(body.product || ''))) {
+        return res.status(400).json({ error: 'USE_DIARY_CONFIRM', message: '다이어리 주문은 전용 승인 경로를 사용해야 합니다.' });
+      }
       const paymentKey = String(body.paymentKey || '').trim();
       const orderNo = String(body.orderId || '').trim();
       const amount = Number(body.amount);
