@@ -23,6 +23,7 @@ import { purgeOldDiaryPdfs, uploadDiaryPdfs } from '../api/_lib/diary/storage.ts
 import { DIARY_STATUS, Ledger } from '../api/_lib/diary/ledger.ts';
 import { runBatch, summaryRows } from './diary/batchCore.ts';
 import { generateFortune } from './diary/generate.ts';
+import { SUMMARY_PREFIX } from './smartstore/syncCore.ts';
 import { FORTUNE_PRODUCTS, type FortuneKind } from '../src/lib/diary/products.ts';
 
 dotenv.config();
@@ -111,7 +112,10 @@ async function main() {
       siteUrl,
       log,
     });
-    await (await summaryTab()).overwrite(summaryRows(summary));
+    // 스마트스토어 서버가 붙인 요약 줄("스마트스토어 …")은 남긴다
+    const sumTab = await summaryTab();
+    const serverRows = (await sumTab.readAll()).filter((r) => (r[0] ?? '').startsWith(SUMMARY_PREFIX));
+    await sumTab.overwrite([...summaryRows(summary), ...serverRows]);
     log(
       `[끝] 전달 ${summary.delivered} · 실패 ${summary.failed} · 엔진대기 ${summary.skippedEngineNotReady} · 정보 대기 ${summary.waitingInfo} · 예외 ${summary.exceptions}`,
     );
