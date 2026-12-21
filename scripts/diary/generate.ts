@@ -7,14 +7,16 @@
  *   → engine/index.ts renderDiaryBooks(input).
  *   LLM 작가(writer/, 4단계) → content.json — 이름은 표지에만 쓰고 작가 모델에는 보내지 않는다.
  * 다이어리(PDF)는 시험 생성 3건·사람 표본 점검을 마쳐 ENGINE_READY.PDF = true (2026-12-21).
+ * 운세 캘린더(CAL)도 시험 3건(14쪽·넘침 0)·PDF 점검을 마쳐 ENGINE_READY.CAL = true (2026-12-21).
  */
 import { buildMyeongsikFromBirth, type MyeongsikParams } from '../../src/lib/buildMyeongsik.ts';
 import { isValidBirthDate } from '../../src/utils/birthDate.ts';
 import { EngineNotReadyError, type DiaryJob, type GeneratedFiles } from './batchCore.ts';
 import { FORTUNE_PRODUCTS, type FortuneKind } from '../../src/lib/diary/products.ts';
 import { planDiary, type DiaryPlan } from './engine/plan.ts';
-import { renderDiaryBooks } from './engine/index.ts';
+import { renderCalendar, renderDiaryBooks } from './engine/index.ts';
 import { writeContent, type Llm } from './writer/index.ts';
+import type { CalendarInput, DiaryContent } from './engine/index.ts';
 import { anthropicWriter } from './writer/anthropic.ts';
 
 /** 다이어리·캘린더 대상 해 — 상품 이름(diary2027·calendar2027)과 같다 */
@@ -31,12 +33,11 @@ export function planFromJob(job: DiaryJob, year = FORTUNE_YEAR): DiaryPlan {
 /**
  * 상품별 엔진 준비 여부.
  * - PDF(다이어리): HANDOFF.md 2~4단계 — 렌더·profile·LLM 작가.
- * - CAL(운세 캘린더, 9절): reference/calendar_engine/ (annual-saju-calendar 스킬 사본)의 sajucal.py + render.py
- *   (profile.json + content.json → A4 가로 14쪽). 다이어리와 같은 profile 을 쓰고, writer 프롬프트에 스킬 SKILL.md
- *   4단계 문장 원칙을 넣는다. 품질 검사는 render --check 누락 0건 + 정확히 14쪽(batchCore.qualityIssues).
- *   ⚠️ 엔진 사본이 아직 저장소에 없다.
+ * - CAL(운세 캘린더, 9절): engine/calendar.ts — annual-saju-calendar 스킬 render.py 이식(A4 가로 14쪽).
+ *   다이어리와 같은 profile·날짜 등급·작가 글(DiaryContent)을 쓴다 — 두 상품을 함께 사면 글은 한 번만 쓴다.
+ *   품질 검사는 해설 누락 0건 + 넘침 0건 + 정확히 14쪽(batchCore.qualityIssues).
  */
-export const ENGINE_READY: Record<FortuneKind, boolean> = { PDF: true, CAL: false };
+export const ENGINE_READY: Record<FortuneKind, boolean> = { PDF: true, CAL: true };
 
 /** 대장 값 → 명식. 입력이 깨져 있으면 사람이 알아볼 수 있는 오류(실패횟수로 셈). */
 export function myeongsikFromJob(job: DiaryJob): MyeongsikParams {
@@ -73,15 +74,31 @@ export async function generateFortune(person: DiaryJob, kinds: FortuneKind[], op
     );
   }
   const out: Partial<Record<FortuneKind, GeneratedFiles>> = {};
-  if (kinds.includes('PDF')) out.PDF = await diaryBooks(person, plan, opts.llm ?? anthropicWriter());
-  if (kinds.includes('CAL')) throw new EngineNotReadyError('캘린더 PDF 엔진 준비 전');
+  // 글은 한 번만 쓴다 — 다이어리와 캘린더가 같은 content 를 쓴다. 글 검사에 남은 문제는 두 상품 모두의 issues 가 된다.
+  const w = await writeContent(plan, FORTUNE_YEAR, { name: person.name }, opts.llm ?? anthropicWriter());
+  if (kinds.includes('PDF')) {
+    const r = await renderDiaryBooks(diaryInput(plan, w.content));
+    out.PDF = { files: r.files, issues: [...w.issues, ...r.issues] };
+  }
+  if (kinds.includes('CAL')) {
+    const r = await renderCalendar(calendarInput(plan, w.content));
+    out.CAL = { files: r.files, issues: [...w.issues, ...r.issues] };
+  }
   return out;
+}
+
+function diaryInput(plan: DiaryPlan, content: DiaryContent, year = FORTUNE_YEAR) {
+  return { year, content, days: plan.days, natal: plan.natal, birth: plan.birth, daeunChange: plan.daeunChange, daeun: plan.daeun };
+}
+
+export function calendarInput(plan: DiaryPlan, content: DiaryContent, year = FORTUNE_YEAR): CalendarInput {
+  return { year, content, days: plan.days, natal: plan.natal, birth: plan.birth, daeunList: plan.profile.daeun, jeolOverride: plan.profile.jeol_override };
 }
 
 /** 다이어리 5권 — 작가 글(검사 포함) → 렌더·PDF(넘침·글꼴 검사). 글 검사에 남은 문제도 issues 로 넘겨 실패 처리한다. */
 export async function diaryBooks(person: Pick<DiaryJob, 'name'>, plan: DiaryPlan, llm: Llm, year = FORTUNE_YEAR): Promise<GeneratedFiles> {
   const w = await writeContent(plan, year, { name: person.name }, llm);
-  const r = await renderDiaryBooks({ year, content: w.content, days: plan.days, natal: plan.natal, birth: plan.birth, daeunChange: plan.daeunChange, daeun: plan.daeun });
+  const r = await renderDiaryBooks(diaryInput(plan, w.content, year));
   return { files: r.files, issues: [...w.issues, ...r.issues] };
 }
 
