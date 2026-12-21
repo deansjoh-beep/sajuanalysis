@@ -6,7 +6,7 @@
  *   연간판·분기판 렌더(engine/ — 원본 파이썬과 HTML 동일, 골든) + 크롬 PDF + 넘침·글꼴 검사
  *   → engine/index.ts renderDiaryBooks(input).
  *   LLM 작가(writer/, 4단계) → content.json — 이름은 표지에만 쓰고 작가 모델에는 보내지 않는다.
- * 시험 생성·사람 표본 점검이 끝나면 ENGINE_READY.PDF 를 true 로 바꾼다.
+ * 다이어리(PDF)는 시험 생성 3건·사람 표본 점검을 마쳐 ENGINE_READY.PDF = true (2026-12-21).
  */
 import { buildMyeongsikFromBirth, type MyeongsikParams } from '../../src/lib/buildMyeongsik.ts';
 import { isValidBirthDate } from '../../src/utils/birthDate.ts';
@@ -36,7 +36,7 @@ export function planFromJob(job: DiaryJob, year = FORTUNE_YEAR): DiaryPlan {
  *   4단계 문장 원칙을 넣는다. 품질 검사는 render --check 누락 0건 + 정확히 14쪽(batchCore.qualityIssues).
  *   ⚠️ 엔진 사본이 아직 저장소에 없다.
  */
-export const ENGINE_READY: Record<FortuneKind, boolean> = { PDF: false, CAL: false };
+export const ENGINE_READY: Record<FortuneKind, boolean> = { PDF: true, CAL: false };
 
 /** 대장 값 → 명식. 입력이 깨져 있으면 사람이 알아볼 수 있는 오류(실패횟수로 셈). */
 export function myeongsikFromJob(job: DiaryJob): MyeongsikParams {
