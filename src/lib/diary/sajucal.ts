@@ -214,7 +214,7 @@ export type Rating = '◎◎' | '◎' | '○' | '△' | '▲' | '▲▲';
 
 /** profile.json — spec/profile_mapping.md 참고. 이름 등 식별 정보는 점수에 쓰지 않는다. */
 export interface DiaryProfile {
-  natal: { year: string; month: string; day: string; hour: string };
+  natal: { year: string; month: string; day: string; hour: string | null };
   /** [[시작일 YYYY-MM-DD, 간지], ...] */
   daeun: Array<[string, string]>;
   weights: Record<Element, number>;
@@ -291,7 +291,8 @@ function analyze(d: string, P: ScoreProfile, Y: SajuYear): Omit<DayResult, 'rati
   const mp = Y.monthPillar(d);
   const yp = Y.yearPillar(d);
   const dp = P.daeun(d);
-  const nat = [P.p.natal.year, P.p.natal.month, P.p.natal.day, P.p.natal.hour];
+  // 태어난 시각을 모르면 시주 없이 본다
+  const nat = [P.p.natal.year, P.p.natal.month, P.p.natal.day, P.p.natal.hour].filter((x): x is string => !!x);
   const tags: Array<[number, string, number]> = [];
   const add = (pri: number, txt: string, delta: number) => tags.push([pri, txt, delta]);
   let score = P.elStem(s) + P.elBranch(b);
