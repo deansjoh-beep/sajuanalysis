@@ -38,8 +38,9 @@ export const PRODUCT_ACCESS: Record<CommerceProduct, ProductAccess> = {
   // 3차 오픈 (2026-10-14). 직업·재물운·연애·결혼운 동시 개방 — 4종 전부 판매.
   jobCareer: 'open',
   loveMarriage: 'open',
-  // 2027 운세 다이어리(5권 세트) — 생성 파이프라인(엔진·LLM 작가·PDF 렌더) 완성 전까지 준비중.
-  diary2027: 'soon',
+  // 2027 운세 다이어리(5권 세트) — 판매 오픈 (2026-12-21). 엔진·LLM 작가·밤 배치·주문 대장 연결 완료.
+  // 운세 캘린더는 PDF 엔진이 없어 준비중 유지.
+  diary2027: 'open',
   calendar2027: 'soon',
 };
 
