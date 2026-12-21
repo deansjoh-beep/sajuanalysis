@@ -1,4 +1,4 @@
-import { CAL_PRICE_SCHEDULE, PDF_PRICE_SCHEDULE, type PriceTier } from './pricing';
+import { CAL_PRICE_SCHEDULE, PDF_PRICE_SCHEDULE, type PriceTier } from './pricing.js';
 
 /**
  * 주문 대장으로 처리하는 운세 PDF 상품 — 다이어리(PDF)·운세 캘린더(CAL) (HANDOFF_PHASE2 9절).
