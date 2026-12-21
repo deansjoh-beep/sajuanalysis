@@ -5,14 +5,16 @@
 #
 # - 놓친 실행(노트북이 꺼져 있었음)은 켜진 뒤 바로 실행한다(StartWhenAvailable).
 # - 로그인한 사용자 권한으로 돈다. 노트북이 잠자기 상태면 깨워서 실행한다(WakeToRun).
-# - 실행 기록: %USERPROFILE%\diary-batch\logs\YYYY-MM-DD.log
+# - 실행 기록: %USERPROFILE%\diary-batch\logs\YYYY-MM-DD.log (npm 출력 전체는 scheduler.log)
+# - cmd /c 는 명령이 따옴표로 시작하면 맨 앞·뒤 따옴표를 지운다 → 명령 전체를 따옴표로 한 번 더 감싼다
+#   ("C:\Program Files\..." 경로가 깨지지 않게).
 
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $npm = (Get-Command npm.cmd).Source
 
 $action = New-ScheduledTaskAction -Execute 'cmd.exe' `
-  -Argument "/c `"$npm`" run diary-batch -- run >> `"%USERPROFILE%\diary-batch\logs\scheduler.log`" 2>&1" `
+  -Argument "/c `"`"$npm`" run diary-batch -- run >> `"%USERPROFILE%\diary-batch\logs\scheduler.log`" 2>&1`"" `
   -WorkingDirectory $repo
 $trigger = New-ScheduledTaskTrigger -Daily -At '21:00'
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -WakeToRun -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
