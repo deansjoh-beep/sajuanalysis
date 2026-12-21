@@ -8,6 +8,7 @@ import type { DiaryContent } from './content.ts';
 import type { DiaryInput } from './input.ts';
 import { renderAnnualPages } from './annual.ts';
 import { renderQuarterPages } from './quarter.ts';
+import { calendarIssues, monthFoot, renderCalendarHtml, type CalendarInput } from './calendar.ts';
 
 const PROFILE: DiaryProfile = {
   natal: { year: '甲子', month: '丙寅', day: '庚午', hour: '壬午' },
@@ -107,5 +108,50 @@ describe('다이어리 렌더러 — 일반화 갈래', () => {
   it('2027년 설날은 한국 음력(2/7 = 음 1.1)', () => {
     const q1 = renderQuarterPages(inp, 1).join('');
     expect(q1).toMatch(/설날<\/span><span class="wd-l">음 1\.1<\/span>/);
+  });
+});
+
+describe('운세 캘린더(CAL) — 14쪽', () => {
+  const base = input();
+  const cal = (over: Partial<CalendarInput> = {}): CalendarInput => ({
+    year: base.year, content: base.content, days: base.days, natal: base.natal, birth: base.birth,
+    daeunList: PROFILE.daeun, ...over,
+  });
+
+  it('총정리 1 + 월별 요약 1 + 달력 12 = 14쪽', () => {
+    const html = renderCalendarHtml(cal());
+    expect(html.match(/<section class="page">/g)).toHaveLength(14);
+    expect(html).toContain('한 해 운세 총정리');
+    expect(html).toContain('2027년 월별 운세 요약');
+    for (let m = 1; m <= 12; m++) expect(html).toContain(`2027년 ${m}월 `);
+  });
+
+  it('해설이 모두 있으면 검사 통과, 빠지면 그 날을 알려 준다', () => {
+    expect(calendarIssues(cal())).toEqual([]);
+    const [first] = Object.keys(base.content.notes);
+    const notes = { ...base.content.notes };
+    delete notes[first];
+    const issues = calendarIssues(cal({ content: { ...base.content, notes } }));
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toContain(`해설 누락: ${first}`);
+  });
+
+  it('이름·글은 이스케이프하고 **굵게**만 살린다', () => {
+    const html = renderCalendarHtml(cal());
+    expect(html).not.toContain('<script>');
+    expect(html).toContain('&lt;script&gt;홍길동 님');
+    expect(html).toContain('나는 <b>굵게</b> 쓴 &amp; 사람');
+  });
+
+  it('태어난 시각 모름 — 시주 칸은 ?, 생일 줄은 "태어난 시각 모름"', () => {
+    const html = renderCalendarHtml(cal());
+    expect(html).toContain('?<br>?');
+    expect(html).toContain('1984년 3월 5일(양력) 태어난 시각 모름 · 경오일주(庚午日柱)');
+  });
+
+  it('달력 아래 줄 — 테마 | 좋은 날 | 조심할 날 | 조언', () => {
+    const foot = monthFoot(base.content, 2027, base.days, 1);
+    expect(foot.startsWith('테마 — ')).toBe(true);
+    expect(foot.split(' | ').length).toBeGreaterThanOrEqual(2);
   });
 });

@@ -65,7 +65,16 @@ export interface PdfResult {
 /** 인쇄 본문 폭 148mm − 안쪽 18mm − 바깥 12mm */
 const CONTENT_WIDTH_PX = Math.round((118 / 25.4) * 96);
 
-export async function htmlToPdf(browser: Browser, html: string): Promise<PdfResult> {
+export interface PdfOptions {
+  /** 넘침 검사 화면 폭(mm) — 기본은 다이어리 A5 본문 118mm. 캘린더(A4 가로)는 273mm */
+  contentWidthMm?: number;
+  /** 불러왔는지 확인할 글꼴 — 기본 고딕·명조 둘 다 */
+  families?: string[];
+}
+
+export async function htmlToPdf(browser: Browser, html: string, opts: PdfOptions = {}): Promise<PdfResult> {
+  const widthPx = opts.contentWidthMm ? Math.round((opts.contentWidthMm / 25.4) * 96) : CONTENT_WIDTH_PX;
+  const families = opts.families ?? ['Noto Sans CJK KR', 'Noto Serif CJK KR'];
   const dir = mkdtempSync(path.join(os.tmpdir(), 'diary-'));
   const file = path.join(dir, 'book.html');
   const withFonts = html.replace('<head><meta charset="utf-8">', `<head><meta charset="utf-8"><style>${fontCss()}</style>`);
@@ -73,12 +82,12 @@ export async function htmlToPdf(browser: Browser, html: string): Promise<PdfResu
   const page = await browser.newPage();
   try {
     await page.emulateMediaType('print');
-    await page.setViewport({ width: CONTENT_WIDTH_PX, height: 800 });
+    await page.setViewport({ width: widthPx, height: 800 });
     await page.goto(pathToFileURL(file).href, { waitUntil: 'load' });
-    const check = await page.evaluate(async () => {
+    const check = await page.evaluate(async (fams: string[]) => {
       await document.fonts.ready;
       const issues: string[] = [];
-      for (const fam of ['Noto Sans CJK KR', 'Noto Serif CJK KR']) {
+      for (const fam of fams) {
         if (![...document.fonts].some((f) => f.family.replace(/["']/g, '') === fam && f.status === 'loaded')) issues.push(`글꼴 불러오기 실패: ${fam}`);
       }
       const secs = [...document.querySelectorAll('section.page')] as HTMLElement[];
@@ -97,7 +106,7 @@ export async function htmlToPdf(browser: Browser, html: string): Promise<PdfResu
         }
       });
       return { issues, sections: secs.length };
-    });
+    }, families);
     const pdf = Buffer.from(await page.pdf({ preferCSSPageSize: true, printBackground: true }));
     return { pdf, issues: check.issues, sections: check.sections };
   } finally {

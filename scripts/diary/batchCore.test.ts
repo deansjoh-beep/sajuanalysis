@@ -203,12 +203,16 @@ describe('자동 검사(쪽수)', () => {
   });
 });
 
-describe('generate — 입력 검증(엔진 연결 전)', () => {
+describe('generate — 입력 검증', () => {
   const job: DiaryJob = { orderId: 'UI-1', code: 'AB-CDEFGH', product: 'PDF', name: 'x', gender: '여', birthDate: '1990-05-17', calendar: '양력', birthTime: '07:30' };
 
-  it('정상 입력은 명식까지 계산하고 엔진 준비 전으로 멈춘다', async () => {
+  it('정상 입력은 명식까지 계산하고, 두 상품 모두 엔진이 준비돼 작가 단계까지 간다', async () => {
     expect(myeongsikFromJob(job).pillars.day).toBe('壬午');
-    await expect(generateFortune(job, ['PDF', 'CAL'])).rejects.toBeInstanceOf(EngineNotReadyError);
+    // 실제 API 를 부르지 않도록 작가 자리에 멈춤 표시를 넣는다 — 여기까지 오면 엔진 준비 검사를 통과한 것
+    const stop = async () => { throw new Error('작가 호출됨'); };
+    const err = await generateFortune(job, ['PDF', 'CAL'], { llm: stop }).catch((e) => e);
+    expect(err).not.toBeInstanceOf(EngineNotReadyError);
+    expect(String(err)).toContain('작가 호출됨');
   });
 
   it('시각 모름이면 시주 없이', () => {
