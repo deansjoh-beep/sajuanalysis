@@ -39,9 +39,9 @@ export const PRODUCT_ACCESS: Record<CommerceProduct, ProductAccess> = {
   jobCareer: 'open',
   loveMarriage: 'open',
   // 2027 운세 다이어리(5권 세트) — 판매 오픈 (2026-12-21). 엔진·LLM 작가·밤 배치·주문 대장 연결 완료.
-  // 운세 캘린더는 PDF 엔진이 없어 준비중 유지.
   diary2027: 'open',
-  calendar2027: 'soon',
+  // 2027 운세 캘린더(A4 가로 14쪽) — 판매 오픈 (2026-12-22). 다이어리와 같은 엔진·작가 글(engine/calendar.ts).
+  calendar2027: 'open',
 };
 
 /** 판매 중(개방된) 상품인지. 서버 무료 발급 경로에서 직접 게이트로 사용한다. */
