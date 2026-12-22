@@ -24,7 +24,9 @@ type ActiveTab =
   | 'blog'
   | 'daily'
   | 'lookup'
-  | 'checkout';
+  | 'checkout'
+  | 'diary'
+  | 'calendar';
 
 interface UserData {
   name: string;
@@ -81,7 +83,7 @@ export default function WelcomeTab({
   // 첫 섹션 다음으로 스크롤할 때 사용
   const philosophyRef = useRef<HTMLDivElement>(null);
   const productsRef = useRef<HTMLDivElement>(null);
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const teaserRef = useRef<HTMLDivElement>(null);
 
   const handleScrollDown = () => {
     philosophyRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -99,8 +101,8 @@ export default function WelcomeTab({
     setActiveTab('checkout');
   };
 
-  const scrollToHero = () => {
-    scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  const scrollToTeaser = () => {
+    teaserRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   return (
@@ -114,7 +116,6 @@ export default function WelcomeTab({
       data-theme="light"
     >
       <div
-        ref={scrollContainerRef}
         className="flex-1 overflow-y-auto hide-scrollbar relative bg-paper-50"
       >
         {/* 화선지 배경 — sticky로 뷰포트 고정처럼 동작 (스크롤해도 항상 보임) */}
@@ -132,7 +133,11 @@ export default function WelcomeTab({
               onOpenCheckout={handleOpenCheckout}
               onOpenPrivacy={() => onOpenPolicy('privacy')}
               onWriteReview={() => openReviewModal('welcome-teaser')}
+              teaserRef={teaserRef}
+              onStartFree={scrollToTeaser}
               onOpenYearly2027={() => handleProductClick('yearly2027')}
+              onOpenDiary={() => setActiveTab('diary')}
+              onOpenCalendar={() => setActiveTab('calendar')}
             />
 
             {/* 첫 화면 바로 아래 — 생년월일시 입력 직후에 무료 제공 혜택을 먼저 알린다. */}
@@ -162,7 +167,7 @@ export default function WelcomeTab({
             </section>
 
             <FinalCTASection
-              onStartFree={scrollToHero}
+              onStartFree={scrollToTeaser}
               onStartPremium={() => handleProductClick('premium')}
             />
 
