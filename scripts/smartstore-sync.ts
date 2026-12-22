@@ -1,16 +1,16 @@
 /**
- * smartstore-sync — 스마트스토어 주문 수집·발주 확인·발송 처리 (HANDOFF_PHASE3). 고정 IP 서버에서 10분마다 실행.
+ * smartstore-sync — 스마트스토어 주문 수집·발주 확인·발송 처리 (HANDOFF_PHASE3). 노트북에서 10분마다 + 밤 배치 앞뒤로 실행.
+ *   설정은 한 번: powershell -ExecutionPolicy Bypass -File scripts\smartstore\setup-windows.ps1
  *
  *   npm run smartstore-sync -- probe        # 연결 점검: 토큰 + 최근 24시간 변경 주문 수 + 상세 응답의 칸 이름(값은 안 보여 줌)
  *   npm run smartstore-sync -- run --dry    # 무엇을 할지 출력만(대장·API 쓰기 없음, 조회 위치도 그대로)
  *   npm run smartstore-sync -- run          # 실제 실행 (cron 으로 10분마다)
  *
  * 필요한 환경변수(.env.local, 저장소에 커밋 금지):
- *   NAVER_COMMERCE_CLIENT_ID, NAVER_COMMERCE_CLIENT_SECRET   — 커머스API센터 내스토어 애플리케이션(이 서버 IP 등록)
+ *   NAVER_COMMERCE_CLIENT_ID, NAVER_COMMERCE_CLIENT_SECRET   — 커머스API센터 내스토어 애플리케이션(이 컴퓨터의 인터넷 IP 등록)
  *   SS_PRODUCT_ID_DIARY, SS_PRODUCT_ID_CAL                   — 상품 번호 → 대장 상품 열
  *   GOOGLE_SA_JSON, DIARY_SHEET_ID                           — 주문 대장
- *   DATABASE_URL                                             — 사주 코드 발급(운영 Neon)
- *   APP_URL                                                  — 정보 입력 링크
+ *   APP_URL, ADMIN_ACCESS_TOKEN                              — 사이트 관리자 API 로 사주 코드 발급, 정보 입력 링크
  *   SS_DELIVERY_METHOD (선택, 기본 DIRECT_DELIVERY)          — 발송 처리 배송 방법
  *   SS_STATE_FILE (선택, 기본 ~/smartstore-sync/state.json)  — 마지막 조회 시각
  * 문자 안내(정보 대기)는 문자 서비스가 정해지면 deps.sms 에 붙인다 — 지금은 대장 메모에 "문자 미발송"만 남긴다.
@@ -23,8 +23,9 @@ import { dirname, join } from 'node:path';
 import { isDiarySheetConfigured, orderTab, summaryTab } from '../api/_lib/diary/googleSheets.ts';
 import { FORTUNE_PRODUCTS } from '../src/lib/diary/products.ts';
 import { buildMyeongsikFromBirth } from '../src/lib/buildMyeongsik.ts';
-import { createCommerceApi } from './smartstore/commerceApi.ts';
-import { mergeSummary, runSync, type IssueRequest, type SyncState } from './smartstore/syncCore.ts';
+import { CommerceApiError, createCommerceApi } from './smartstore/commerceApi.ts';
+import { siteAdmin } from './smartstore/siteAdmin.ts';
+import { SUMMARY_PREFIX, mergeSummary, runSync, type IssueRequest, type SyncState } from './smartstore/syncCore.ts';
 import { splitOptionText } from './smartstore/options.ts';
 
 dotenv.config();
@@ -54,16 +55,8 @@ function api() {
   return createCommerceApi({ clientId, clientSecret });
 }
 
-/** 같은 상품주문번호면 같은 코드 — orders.order_no = ss-{상품주문번호} */
-async function issueCodeInDb(req: IssueRequest): Promise<string> {
-  const { getDb } = await import('../db/client.ts');
-  const { codes, orders } = await import('../db/schema.ts');
-  const { issueCode } = await import('../db/code.ts');
-  const { eq } = await import('drizzle-orm');
-  const db = await getDb();
-  const orderNo = `ss-${req.productOrderId}`;
-  const [existing] = await db.select({ code: codes.code }).from(orders).innerJoin(codes, eq(orders.codeId, codes.id)).where(eq(orders.orderNo, orderNo));
-  if (existing) return existing.code;
+/** 사주 코드 발급은 사이트 관리자 API 로 — 같은 상품주문번호면 같은 코드(orders.order_no = ss-{상품주문번호}) */
+async function issueCodeViaSite(req: IssueRequest): Promise<string> {
   const i = req.info;
   const myeongsik = i
     ? buildMyeongsikFromBirth({
@@ -75,11 +68,17 @@ async function issueCodeInDb(req: IssueRequest): Promise<string> {
         unknownTime: i.birthTime === '모름',
       })
     : null;
-  const issued = await issueCode(db, myeongsik);
-  await db.insert(orders).values({
-    orderNo, paymentKey: 'smartstore', codeId: issued.id, product: FORTUNE_PRODUCTS[req.kind].dbProduct, status: 'paid', amount: req.amount,
-  });
-  return issued.code;
+  const out = await siteAdmin('ss-issue', { productOrderId: req.productOrderId, product: FORTUNE_PRODUCTS[req.kind].dbProduct, amount: req.amount, myeongsik });
+  if (typeof out.code !== 'string' || !out.code) throw new Error('사이트 ss-issue 응답에 코드가 없음');
+  return out.code;
+}
+
+/** 실패 이유 한 줄. 네이버가 거절했으면 지금 인터넷 주소(IP)를 붙인다 — 집 IP 가 바뀌면 커머스API센터에 다시 등록해야 한다. */
+async function explain(e: unknown): Promise<string> {
+  const base = (e instanceof Error ? `${e.name}: ${e.message}` : String(e)).replace(/\s+/g, ' ').slice(0, 200);
+  if (!(e instanceof CommerceApiError) || !(e.status === 401 || e.status === 403 || /IP/.test(`${e.code} ${e.message}`))) return base;
+  const ip = await fetch('https://api.ipify.org', { signal: AbortSignal.timeout(5000) }).then((r) => r.text()).catch(() => '확인 실패');
+  return `${base} (${e.code}) — 지금 IP ${ip} 가 커머스API센터 허용 IP 와 같은지 확인`;
 }
 
 async function loadState(): Promise<SyncState> {
@@ -128,7 +127,7 @@ async function main() {
   if (!isDiarySheetConfigured()) { log('[중단] GOOGLE_SA_JSON / DIARY_SHEET_ID 미설정'); process.exit(1); }
   const siteUrl = (process.env.APP_URL || '').trim().replace(/\/+$/, '');
   if (!siteUrl) { log('[중단] APP_URL 미설정'); process.exit(1); }
-  if (!dry && !(process.env.DATABASE_URL || process.env.POSTGRES_URL)) { log('[중단] DATABASE_URL 미설정 — 사주 코드를 발급할 수 없음'); process.exit(1); }
+  if (!dry && !(process.env.ADMIN_ACCESS_TOKEN || '').trim()) { log('[중단] ADMIN_ACCESS_TOKEN 미설정 — 사주 코드를 발급할 수 없음'); process.exit(1); }
   if (!process.env.SS_PRODUCT_ID_DIARY || !process.env.SS_PRODUCT_ID_CAL) log('[주의] SS_PRODUCT_ID_DIARY / SS_PRODUCT_ID_CAL 중 비어 있는 값 — 그 상품 주문은 예외로 들어감');
 
   mkdirSync(HOME, { recursive: true });
@@ -136,21 +135,29 @@ async function main() {
   if (existsSync(LOCK) && Date.now() - statSync(LOCK).mtimeMs < 30 * 60_000) { log('[건너뜀] 앞 회차 실행 중'); return; }
   writeFileSync(LOCK, String(process.pid));
   try {
-    const summary = await runSync({ api: api(), tab: await orderTab(), issueCode: issueCodeInDb, siteUrl, loadState, saveState, log, dry });
+    const summary = await runSync({ api: api(), tab: await orderTab(), issueCode: issueCodeViaSite, siteUrl, loadState, saveState, log, dry });
     log(`[끝] 변경 ${summary.changes} · 새 주문 ${summary.recorded} · 정보 대기 ${summary.waitingInfo} · 발주 확인 ${summary.confirmed} · 발송 처리 ${summary.dispatched} · 취소 요청 ${summary.cancelRequests}`);
     if (!dry) {
       const tab = await summaryTab();
       await tab.overwrite(mergeSummary(await tab.readAll(), summary));
     }
   } catch (e) {
-    log(`[실패] ${(e instanceof Error ? `${e.name}: ${e.message}` : String(e)).replace(/\s+/g, ' ').slice(0, 200)}`);
+    const reason = await explain(e);
+    log(`[실패] ${reason}`);
+    // 시트 '오늘' 탭에도 남긴다 — 다음 성공 회차가 지운다
+    if (!dry) {
+      const label = `${SUMMARY_PREFIX}오류`;
+      await summaryTab()
+        .then(async (tab) => tab.overwrite([...(await tab.readAll()).filter((r) => r[0] !== label), [label, `${kstNow().slice(0, 16).replace('T', ' ')} ${reason}`]]))
+        .catch(() => log('[주의] 요약 탭에 오류를 적지 못함'));
+    }
     process.exitCode = 1;
   } finally {
     rmSync(LOCK, { force: true });
   }
 }
 
-main().then(() => process.exit(process.exitCode ?? 0)).catch((e) => {
-  console.error(e instanceof Error ? e.message : e);
+main().then(() => process.exit(process.exitCode ?? 0)).catch(async (e) => {
+  console.error(await explain(e));
   process.exit(1);
 });

@@ -35,6 +35,7 @@ import { serializeTimestamps } from "./api/_lib/serialize.ts";
 import { safeEqual } from "./api/_lib/safe-compare.ts";
 import { resolveSiteUrl, sendCodeEmail } from "./api/_lib/code-email.ts";
 import { isLedgerDbProduct, handleDiaryConfirm, handleDiaryInfo, handleDiaryIntent, handleDiaryStatus } from "./api/_lib/diary/handlers.ts";
+import { FORTUNE_ADMIN_ACTIONS, handleFortuneAdmin } from "./api/_lib/diary/adminActions.ts";
 import { generateDailyFortuneForSaju } from "./api/_lib/dailyFortune.ts";
 import { claudeStreamAggregate } from "./api/_lib/claude-stream.ts";
 import { getSeoulTodayYmd } from "./src/lib/seoulDateGanji.ts";
@@ -567,6 +568,22 @@ async function startServer() {
       return res.status(500).json({ error: 'CODE_API_FAILED', message: error?.message || 'review failed' });
     }
   });
+
+  // 노트북 수집기·밤 배치용 관리자 작업 — api/code.ts `ss-issue`·`mark-generated`와 동일(공유 핸들러).
+  for (const action of FORTUNE_ADMIN_ACTIONS) {
+    app.post(`/api/code/${action}`, async (req, res) => {
+      try {
+        if (!isDbConfigured()) return res.status(503).json({ error: 'DB_NOT_CONFIGURED' });
+        if (!isAdminReq(req)) return res.status(401).json({ error: 'UNAUTHORIZED', message: '관리자 토큰이 필요합니다.' });
+        const out = await handleFortuneAdmin(action, req.body || {}, await getDb());
+        return res.status(out.status).json(out.body);
+      } catch (error: any) {
+        if (error instanceof PersonalDataError) return res.status(400).json({ error: 'FORBIDDEN_PERSONAL_DATA', message: error.message });
+        console.error(`[code:${action}] failed:`, error?.message || error);
+        return res.status(500).json({ error: 'CODE_API_FAILED', message: 'request failed' });
+      }
+    });
+  }
 
   // 운세 다이어리 진행 상태 / 정보 입력 — api/code.ts `diary-status`·`diary-info`와 동일(공유 핸들러).
   app.get("/api/code/diary-status", expressRateLimit(codeLookupLimiter), async (req, res) => {

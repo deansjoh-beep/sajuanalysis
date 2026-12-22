@@ -8,12 +8,14 @@
  *   GOOGLE_SA_JSON, DIARY_SHEET_ID, (DIARY_SHEET_TAB)  — 주문 대장
  *   FIREBASE_SERVICE_ACCOUNT_JSON 또는 저장소 루트 service-account.json — PDF 저장소
  *   RESEND_API_KEY, FROM_EMAIL, APP_URL                — 안내 메일
- *   DATABASE_URL (선택)                                — 전달 완료 주문을 Postgres 에서 generated 로
+ *   ADMIN_ACCESS_TOKEN (선택)                          — 전달 완료 주문을 사이트 DB 에서 generated 로
+ *   NAVER_COMMERCE_CLIENT_ID / _SECRET (선택)          — 있으면 배치 앞뒤로 스마트스토어 수집
  *
  * 기록: ~/diary-batch/logs/YYYY-MM-DD.log (주문ID만, 개인정보 없음) + 시트 '오늘' 탭 요약.
  * 작업 폴더(os.tmpdir()/diary-batch/<주문ID>)는 업로드 뒤 지운다.
  */
 import dotenv from 'dotenv';
+import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -24,6 +26,7 @@ import { DIARY_STATUS, Ledger } from '../api/_lib/diary/ledger.ts';
 import { runBatch, summaryRows } from './diary/batchCore.ts';
 import { generateFortune } from './diary/generate.ts';
 import { SUMMARY_PREFIX } from './smartstore/syncCore.ts';
+import { siteAdmin } from './smartstore/siteAdmin.ts';
 import { FORTUNE_PRODUCTS, type FortuneKind } from '../src/lib/diary/products.ts';
 
 dotenv.config();
@@ -48,17 +51,15 @@ function makeLogger() {
 }
 
 async function markGenerated(code: string, kind: FortuneKind): Promise<void> {
-  if (!(process.env.DATABASE_URL || process.env.POSTGRES_URL)) return; // 로컬 PGlite 를 잘못 건드리지 않게
-  const { getDb } = await import('../db/client.ts');
-  const { codes, orders } = await import('../db/schema.ts');
-  const { and, eq, inArray } = await import('drizzle-orm');
-  const db = await getDb();
-  const ids = (await db.select({ id: codes.id }).from(codes).where(eq(codes.code, code))).map((r) => r.id);
-  if (!ids.length) return;
-  await db
-    .update(orders)
-    .set({ status: 'generated' })
-    .where(and(inArray(orders.codeId, ids), eq(orders.product, FORTUNE_PRODUCTS[kind].dbProduct), eq(orders.status, 'paid')));
+  if (!(process.env.ADMIN_ACCESS_TOKEN || '').trim()) return;
+  await siteAdmin('mark-generated', { code, product: FORTUNE_PRODUCTS[kind].dbProduct });
+}
+
+/** 스마트스토어 수집 한 회차 — 배치 앞(새 주문 받기)과 뒤(발송 처리). 네이버 키가 없으면 건너뛰고, 실패해도 배치는 계속한다. */
+function syncSmartstore(log: (line: string) => void): void {
+  if (!process.env.NAVER_COMMERCE_CLIENT_ID || !process.env.NAVER_COMMERCE_CLIENT_SECRET) return;
+  const r = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/smartstore-sync.ts', 'run'], { stdio: 'ignore', timeout: 10 * 60_000, windowsHide: true });
+  if (r.status !== 0) log('[주의] 스마트스토어 수집 실패 — ~/smartstore-sync/logs 확인');
 }
 
 async function main() {
@@ -94,6 +95,7 @@ async function main() {
   writeFileSync(LOCK, String(process.pid));
   log('[시작] diary-batch run');
   try {
+    syncSmartstore(log);
     const summary = await runBatch({
       tab: await orderTab(),
       generate: async (job, kinds) => {
@@ -119,6 +121,7 @@ async function main() {
     log(
       `[끝] 전달 ${summary.delivered} · 실패 ${summary.failed} · 엔진대기 ${summary.skippedEngineNotReady} · 정보 대기 ${summary.waitingInfo} · 예외 ${summary.exceptions}`,
     );
+    syncSmartstore(log);
   } catch (error) {
     log(`[오류] ${error instanceof Error ? error.message : String(error)}`);
     process.exitCode = 1;

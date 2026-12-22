@@ -50,7 +50,7 @@ ask NAVER_COMMERCE_CLIENT_ID "커머스API센터 애플리케이션 ID" hidden
 ask NAVER_COMMERCE_CLIENT_SECRET "애플리케이션 시크릿" hidden
 ask GOOGLE_SA_JSON "주문 대장 서비스 계정 키(base64 한 줄)" hidden
 ask DIARY_SHEET_ID "주문 대장 시트 ID" plain
-ask DATABASE_URL "운영 DB 주소(Neon)" hidden
+ask ADMIN_ACCESS_TOKEN "사이트 관리자 토큰" hidden
 ask APP_URL "사이트 주소, 예: https://sajuanalysis.vercel.app" plain
 ask SS_PRODUCT_ID_DIARY "다이어리 상품 번호" plain
 ask SS_PRODUCT_ID_CAL "캘린더 상품 번호" plain
