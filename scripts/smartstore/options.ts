@@ -42,15 +42,17 @@ function fieldOf(label: string): Field | null {
   return null;
 }
 
-/** 날짜 + 양력/음력. "1985-03-15", "1985.3.15", "85년 3월 15일", "19850315", "음력 1985.3.15" … */
+/** 날짜 + 양력/음력. "1985-03-15", "1985.3.15", "85년 3월 15일", "19850315", "850315", "음력 1985.3.15" … */
 export function parseBirth(raw: string, now = new Date()): { date: string; calendar: string; note?: string } | null {
   const s = raw.trim();
   const calendar = /윤/.test(s) ? '음력(윤달)' : /음력|陰/.test(s) ? '음력' : /양력|陽/.test(s) ? '양력' : '';
   let y: number; let m: number; let d: number;
   const ymd = /(\d{2,4})\s*(?:년|[.\-/])\s*(\d{1,2})\s*(?:월|[.\-/])\s*(\d{1,2})\s*일?/.exec(s);
   const compact = /(?<!\d)(\d{4})(\d{2})(\d{2})(?!\d)/.exec(s);
+  const short = /(?<!\d)(\d{2})(\d{2})(\d{2})(?!\d)/.exec(s);
   if (ymd) [y, m, d] = [Number(ymd[1]), Number(ymd[2]), Number(ymd[3])];
   else if (compact) [y, m, d] = [Number(compact[1]), Number(compact[2]), Number(compact[3])];
+  else if (short) [y, m, d] = [Number(short[1]), Number(short[2]), Number(short[3])];
   else return null;
   if (y < 100) {
     const yy = now.getFullYear() % 100;

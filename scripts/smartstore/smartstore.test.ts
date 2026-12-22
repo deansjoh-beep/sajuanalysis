@@ -35,7 +35,7 @@ function fakeApi(opts: { changes: ChangedStatus[]; details: Record<string, Parti
       calls.details.push(ids);
       return ids.filter((id) => opts.details[id]).map((id) => ({
         productOrderId: id, productId: '13967114144', productOrderStatus: 'PAYED', productOption: OPTION, totalPaymentAmount: 9900,
-        paymentDate: '2026-12-22T11:00:00.000+09:00', ordererTel: '010-1234-5678', claimType: '', raw: {}, ...opts.details[id],
+        paymentDate: '2026-12-22T11:00:00.000+09:00', ordererTel: '010-1234-5678', claimType: '', confirmed: false, deliveryMethod: 'NOTHING', raw: {}, ...opts.details[id],
       }));
     },
     async confirm(ids) {
@@ -116,6 +116,8 @@ describe('옵션 글 해석', () => {
     expect(parseBirth('1985.3.15', NOW)).toMatchObject({ date: '1985-03-15', calendar: '양력', note: expect.stringContaining('양력으로 봄') });
     expect(parseBirth('85년 3월 15일 음력', NOW)).toEqual({ date: '1985-03-15', calendar: '음력' });
     expect(parseBirth('19850315', NOW)?.date).toBe('1985-03-15');
+    expect(parseBirth('850315 양력', NOW)).toEqual({ date: '1985-03-15', calendar: '양력' });
+    expect(parseBirth('851315 양력', NOW)).toBeNull();
     expect(parseBirth('05.1.2', NOW)?.date).toBe('2005-01-02');
     expect(parseBirth('1985.2.30', NOW)).toBeNull();
     expect(parseBirth('삼월 십오일', NOW)).toBeNull();
@@ -228,6 +230,15 @@ describe('수집 한 회차', () => {
     expect(t.getState()).toEqual({});
   });
 
+  it('네이버에서 이미 발주 확인된 주문은 다시 확인하지 않는다', async () => {
+    const m = memoryTab();
+    const { api, calls } = fakeApi({ changes: [{ productOrderId: 'P1', lastChangedType: 'PAYED' }], details: { P1: { confirmed: true } } });
+    await runSync(deps(api, m.tab).d);
+    expect(m.get(0, '상태')).toBe('접수');
+    expect(m.get(0, '메모')).toContain(MARK.confirmed);
+    expect(calls.confirm).toHaveLength(0);
+  });
+
   it('취소 요청은 상태를 그대로 두고 메모만', async () => {
     const m = memoryTab();
     const first = fakeApi({ changes: [{ productOrderId: 'P7', lastChangedType: 'PAYED' }], details: { P7: {} } });
@@ -248,7 +259,7 @@ describe('수집 한 회차', () => {
     m.rows[1][LEDGER_COLUMNS.indexOf('상태')] = '전달 완료';
     const ok = fakeApi({ changes: [], details: {} });
     await runSync({ ...t.d, api: ok.api });
-    expect(ok.calls.dispatch[0][0]).toMatchObject({ productOrderId: 'P8', deliveryMethod: 'DIRECT_DELIVERY' });
+    expect(ok.calls.dispatch[0][0]).toMatchObject({ productOrderId: 'P8', deliveryMethod: 'NOTHING' });
     expect(m.get(0, '메모')).toContain(MARK.dispatched);
     await runSync({ ...t.d, api: ok.api });
     expect(ok.calls.dispatch).toHaveLength(1); // 이미 처리한 주문은 다시 하지 않는다

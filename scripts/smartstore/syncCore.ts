@@ -91,7 +91,7 @@ export function infoSmsText(kind: FortuneKind, link: string): string {
 export async function runSync(deps: SyncDeps): Promise<SyncSummary> {
   const now = deps.now ?? (() => new Date());
   const env = deps.env ?? process.env;
-  const deliveryMethod = (env.SS_DELIVERY_METHOD || 'DIRECT_DELIVERY').trim();
+  const forcedDelivery = (env.SS_DELIVERY_METHOD || '').trim();
   const end = now();
   const state = await deps.loadState();
   const last = state.lastChangedTo ? new Date(state.lastChangedTo) : null;
@@ -142,7 +142,7 @@ export async function runSync(deps: SyncDeps): Promise<SyncSummary> {
       code,
       info: parsed.info,
       missing: parsed.missing,
-      notes: parsed.notes,
+      notes: d.confirmed ? [...parsed.notes, `${MARK.confirmed}(네이버에서 이미 확인됨)`] : parsed.notes,
     }, env);
     if (!r.created) continue;
     s.recorded++;
@@ -204,7 +204,9 @@ export async function runSync(deps: SyncDeps): Promise<SyncSummary> {
   if (toDispatch.length) {
     if (deps.dry) deps.log(`[dry] 발송 처리 예정 ${toDispatch.length}건`);
     else {
-      const res = await deps.api.dispatch(toDispatch.map((r) => ({ productOrderId: r.get('채널주문번호'), deliveryMethod, dispatchDate: kstIsoMs(now()) })));
+      const methods = new Map((forcedDelivery ? [] : await deps.api.details(toDispatch.map((r) => r.get('채널주문번호')))).map((d) => [d.productOrderId, d.deliveryMethod]));
+      const methodOf = (id: string) => forcedDelivery || methods.get(id) || 'NOTHING';
+      const res = await deps.api.dispatch(toDispatch.map((r) => ({ productOrderId: r.get('채널주문번호'), deliveryMethod: methodOf(r.get('채널주문번호')), dispatchDate: kstIsoMs(now()) })));
       for (const r of toDispatch) {
         const id = r.get('채널주문번호');
         if (res.ok.includes(id)) {
