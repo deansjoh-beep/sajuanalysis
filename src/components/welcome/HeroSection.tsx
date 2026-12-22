@@ -1,11 +1,12 @@
+import type { RefObject } from 'react';
 import { motion } from 'motion/react';
 import { ChevronDown } from 'lucide-react';
 import { BrushText } from './BrushText';
 import { InkRevealText } from './InkRevealText';
+import { HeroMenu } from './HeroMenu';
 import { HeroSajuTeaser } from './HeroSajuTeaser';
 import type { TeaserInput } from '../../lib/landingTeaser';
 import type { UserData } from '../../types/app';
-import { PRODUCT_ACCESS } from '@/db/productAccess';
 
 interface HeroSectionProps {
   onScrollClick: () => void;
@@ -16,8 +17,13 @@ interface HeroSectionProps {
   onOpenCheckout: (input: TeaserInput) => void;
   onOpenPrivacy: () => void;
   onWriteReview: () => void;
-  /** 첫 화면 2027 신년운세 안내 → 체크아웃(상품 선택 상태로) */
+  /** 무료사주 입력 폼 위치 — 바로가기·하단 CTA가 여기로 스크롤한다 */
+  teaserRef: RefObject<HTMLDivElement | null>;
+  onStartFree: () => void;
+  /** 2027 신년운세 → 체크아웃(상품 선택 상태로) */
   onOpenYearly2027: () => void;
+  onOpenDiary: () => void;
+  onOpenCalendar: () => void;
 }
 
 export function HeroSection({
@@ -29,19 +35,23 @@ export function HeroSection({
   onOpenCheckout,
   onOpenPrivacy,
   onWriteReview,
+  teaserRef,
+  onStartFree,
   onOpenYearly2027,
+  onOpenDiary,
+  onOpenCalendar,
 }: HeroSectionProps) {
   return (
-    <section className="relative min-h-[88vh] flex flex-col items-center justify-center px-4 py-16 md:py-24">
-      {/* 메인 헤드라인 — 붓글씨 stroke 애니메이션 (티저가 전환점이므로 타이밍 단축) */}
-      <div className="w-full max-w-4xl mx-auto text-center space-y-3 md:space-y-5">
-        <div className="flex flex-col items-center gap-2 md:gap-3">
-          <div className="w-full max-w-[680px]">
+    <section className="relative flex flex-col items-center px-4 pt-8 pb-16 md:pt-12 md:pb-24">
+      {/* 메인 헤드라인 — 붓글씨 stroke 애니메이션 (바로가기 4종이 첫 화면에 들어오도록 크기를 줄임) */}
+      <div className="w-full max-w-5xl mx-auto text-center">
+        <div className="flex flex-col items-center gap-1 md:gap-2">
+          <div className="w-full max-w-[520px]">
             <BrushText fontSize={72} delay={0.2} duration={1.2} fillColor="#1a1a1a" strokeColor="#1a1a1a">
               만세력은 AI가 읽고,
             </BrushText>
           </div>
-          <div className="w-full max-w-[680px]">
+          <div className="w-full max-w-[520px]">
             <BrushText fontSize={72} delay={1.0} duration={1.3} fillColor="#3a3530" strokeColor="#1a1a1a">
               풀이는 정통 명리로 씁니다.
             </BrushText>
@@ -49,10 +59,10 @@ export function HeroSection({
         </div>
 
         {/* 서브카피 — 글자 단위 잉크 번짐 */}
-        <div className="pt-4 md:pt-6">
+        <div className="pt-3 md:pt-4">
           <InkRevealText
             as="p"
-            className="text-[15px] md:text-[17px] text-ink-700 leading-relaxed font-medium"
+            className="text-[13px] md:text-[14px] text-ink-700 leading-relaxed font-medium"
             delay={2.0}
             staggerDelay={0.02}
             triggerOnView={false}
@@ -61,34 +71,18 @@ export function HeroSection({
           </InkRevealText>
         </div>
 
-        {/* 2027 신년운세 출시 안내 — 스크롤 없이 첫 화면에서 보이도록 입력창 위에 둔다.
-            판매 종료(PRODUCT_ACCESS) 시 자동 숨김. ⚠️ 가격은 db/payment.ts PRODUCT_PRICES·PremiumProductsSection과 동기화 */}
-        {PRODUCT_ACCESS.yearly2027 === 'open' && (
-          <motion.div
-            className="pt-5 md:pt-6"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 2.3, ease: [0.22, 1, 0.36, 1] }}
-          >
-            <button
-              type="button"
-              onClick={onOpenYearly2027}
-              className="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border border-ink-900/20 bg-paper-50/80 px-4 py-2 text-[13px] text-ink-700 hover:border-ink-900 hover:text-ink-900 transition-colors"
-            >
-              <span className="font-bold text-ink-900">2027 신년운세 리포트</span>
-              <span className="text-ink-500">새로 나왔습니다 · 열두 달 일진 캘린더 PDF(12p) 포함 · 6,900원</span>
-              <span aria-hidden="true">→</span>
-            </button>
-          </motion.div>
-        )}
+        {/* 바로가기 4종 — 애니메이션을 기다리지 않고 바로 보이게 한다 */}
+        <div className="pt-6 md:pt-8">
+          <HeroMenu
+            onStartFree={onStartFree}
+            onOpenYearly2027={onOpenYearly2027}
+            onOpenDiary={onOpenDiary}
+            onOpenCalendar={onOpenCalendar}
+          />
+        </div>
 
-        {/* 무료 사주 요약 티저 — 첫 화면 전환점 */}
-        <motion.div
-          className="pt-6 md:pt-8 flex flex-col items-center gap-4"
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, delay: 2.6, ease: [0.22, 1, 0.36, 1] }}
-        >
+        {/* 무료 사주 요약 티저 — '간단 무료사주 보기'가 여기로 내려온다 */}
+        <div ref={teaserRef} className="pt-6 md:pt-8 flex flex-col items-center gap-4">
           <HeroSajuTeaser
             currentSeoulYear={currentSeoulYear}
             initialBirth={initialBirth}
@@ -111,7 +105,7 @@ export function HeroSection({
               <ChevronDown className="w-4 h-4" />
             </motion.span>
           </button>
-        </motion.div>
+        </div>
       </div>
     </section>
   );
