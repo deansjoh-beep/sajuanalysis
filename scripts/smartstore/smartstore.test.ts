@@ -219,6 +219,15 @@ describe('수집 한 회차', () => {
     expect(m.count()).toBe(0);
   });
 
+  it('상세 응답에 빠진 주문이 있으면 조회 위치를 옮기지 않는다', async () => {
+    const m = memoryTab();
+    const { api } = fakeApi({ changes: [{ productOrderId: 'P1', lastChangedType: 'PAYED' }, { productOrderId: 'P2', lastChangedType: 'PAYED' }], details: { P1: {} } });
+    const t = deps(api, m.tab);
+    await runSync(t.d);
+    expect(m.count()).toBe(1);
+    expect(t.getState()).toEqual({});
+  });
+
   it('취소 요청은 상태를 그대로 두고 메모만', async () => {
     const m = memoryTab();
     const first = fakeApi({ changes: [{ productOrderId: 'P7', lastChangedType: 'PAYED' }], details: { P7: {} } });

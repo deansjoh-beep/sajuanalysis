@@ -117,6 +117,9 @@ export async function runSync(deps: SyncDeps): Promise<SyncSummary> {
   // ② 대장 기록
   const newIds = paidIds.filter((id) => !rowOf(id));
   const details = newIds.length ? await deps.api.details(newIds) : [];
+  // 상세가 안 온 주문은 놓치지 않게 이번 조회 위치를 저장하지 않고 다음 회차에 다시 본다
+  const lost = newIds.filter((id) => !details.some((d) => d.productOrderId === id));
+  if (lost.length) deps.log(`[주의] 상세 응답에 없는 주문 ${lost.length}건 — 다음 회차에 다시 조회: ${lost.join(', ')}`);
   for (const d of details) {
     if (d.productOrderStatus && d.productOrderStatus !== 'PAYED') {
       deps.log(`[건너뜀] ${d.productOrderId} 상태 ${d.productOrderStatus}`);
@@ -220,7 +223,7 @@ export async function runSync(deps: SyncDeps): Promise<SyncSummary> {
     }
   }
 
-  if (!deps.dry) await deps.saveState({ lastChangedTo: end.toISOString() });
+  if (!deps.dry && !lost.length) await deps.saveState({ lastChangedTo: end.toISOString() });
   return s;
 }
 

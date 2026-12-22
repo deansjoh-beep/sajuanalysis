@@ -9,6 +9,7 @@ import { submitFeedback } from '../db/feedback.js';
 import { isPaidProduct } from '../db/payment.js';
 import { PersonalDataError, type MyeongsikParams } from '../db/schema.js';
 import { handleDiaryInfo, handleDiaryStatus } from './_lib/diary/handlers.js';
+import { handleFortuneAdmin, isFortuneAdminAction } from './_lib/diary/adminActions.js';
 
 /**
  * 사주 코드 통합 엔드포인트 (Hobby 함수 12개 한도 — 코드 생애주기 전체를 한 함수로).
@@ -22,6 +23,8 @@ import { handleDiaryInfo, handleDiaryStatus } from './_lib/diary/handlers.js';
  * - POST   /api/code/feedback            → 베타 피드백 제출 (code + product + rating + answers + comment).
  * - GET    /api/code?adminSample=1       → [관리자] 오늘 생성분 미검수 무작위 10건 (x-admin-token).
  * - POST   /api/code/review              → [관리자] 검수 판정 저장 (reportId + verdict + tags + note).
+ * - POST   /api/code/ss-issue            → [관리자] 스마트스토어 주문 코드 발급 (노트북 수집기).
+ * - POST   /api/code/mark-generated      → [관리자] 다이어리·캘린더 전달 완료 표시 (밤 배치).
  * - DELETE /api/code?code=               → 즉시 파기 (구 /api/purge — rewrite로 경로 보존, 복구 불가).
  *   · Hobby 크론은 1일 1회 정밀도 → 읽기 경로에서도 expires_at 검사 필수(72h 논리 보장).
  */
@@ -110,6 +113,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           return res.status(404).json({ error: 'REPORT_NOT_FOUND', message: '해당 리포트를 찾을 수 없습니다 (만료·파기됐을 수 있습니다).' });
         }
         return res.status(200).json({ ok: true });
+      }
+
+      // [관리자] 노트북 수집기·밤 배치 — 토큰 인증
+      if (isFortuneAdminAction(action)) {
+        if (!isAdminRequest(req.headers)) {
+          return res.status(401).json({ error: 'UNAUTHORIZED', message: '관리자 토큰이 필요합니다.' });
+        }
+        const out = await handleFortuneAdmin(action, body, await getDb());
+        return res.status(out.status).json(out.body);
       }
 
       if (!checkVercelRateLimit(req, res, codeLookupLimiter)) return;
