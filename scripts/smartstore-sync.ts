@@ -11,7 +11,7 @@
  *   SS_PRODUCT_ID_DIARY, SS_PRODUCT_ID_CAL                   — 상품 번호 → 대장 상품 열
  *   GOOGLE_SA_JSON, DIARY_SHEET_ID                           — 주문 대장
  *   APP_URL, ADMIN_ACCESS_TOKEN                              — 사이트 관리자 API 로 사주 코드 발급, 정보 입력 링크
- *   SS_DELIVERY_METHOD (선택, 기본 DIRECT_DELIVERY)          — 발송 처리 배송 방법
+ *   SS_DELIVERY_METHOD (선택)                                — 발송 처리 배송 방법을 강제(기본은 주문에 적힌 방법)
  *   SS_STATE_FILE (선택, 기본 ~/smartstore-sync/state.json)  — 마지막 조회 시각
  * 문자 안내(정보 대기)는 문자 서비스가 정해지면 deps.sms 에 붙인다 — 지금은 대장 메모에 "문자 미발송"만 남긴다.
  * 기록: ~/smartstore-sync/logs/YYYY-MM-DD.log (주문ID·상품주문번호만, 개인정보 없음) + 시트 '오늘' 탭 요약 줄.

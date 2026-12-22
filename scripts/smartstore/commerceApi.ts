@@ -5,8 +5,8 @@
  *    토큰 발급 POST /external/v1/oauth2/token — 값은 모두 쿼리 문자열.
  *    client_secret_sign = base64(bcrypt(`${client_id}_${timestamp}`, client_secret)), timestamp 는 밀리초(5분 유효).
  *    토큰 유효 3시간. 날짜는 `yyyy-MM-dd'T'HH:mm:ss.SSS+09:00`. 429 = GW.RATE_LIMIT.
- * ⚠️ 주문 API(아래 ORDER_PATHS·응답 필드)는 문서 사이트(apicenter)를 읽지 못해 알려진 형식으로 썼다.
- *    서버에서 처음 돌릴 때 `npm run smartstore-sync -- probe` 로 실제 응답 모양을 확인하고, 다르면 이 파일만 고친다.
+ * ✅ 변경 주문 조회·상세의 경로와 응답 칸은 첫 실제 주문(2026-12-22)으로 확인했다.
+ * ⚠️ 발주 확인·발송 처리 응답은 문서 사이트(apicenter)를 읽지 못해 알려진 형식으로 썼다. 다르면 이 파일만 고친다.
  *
  * 키(NAVER_COMMERCE_CLIENT_ID / _SECRET)는 환경변수로만 받는다. 로그에 키·토큰·고객 정보를 남기지 않는다.
  */
@@ -70,12 +70,16 @@ export interface ProductOrderDetail {
   paymentDate: string;
   ordererTel: string;
   claimType: string;
+  /** 발주 확인이 이미 됨(placeOrderStatus OK) — 자동 발주 확인 상품 등 */
+  confirmed: boolean;
+  /** 구매 때 정해진 배송 방법. 디지털 상품은 NOTHING(배송 없음) */
+  deliveryMethod: string;
   raw: unknown;
 }
 
 export interface DispatchItem {
   productOrderId: string;
-  /** 디지털 상품 — 상품 등록 때 정한 방식(기본 DIRECT_DELIVERY, SS_DELIVERY_METHOD 로 변경) */
+  /** 주문의 배송 방법 그대로(디지털 상품은 NOTHING). SS_DELIVERY_METHOD 로 덮어쓸 수 있다 */
   deliveryMethod: string;
   dispatchDate: string;
 }
@@ -106,6 +110,8 @@ export function toDetail(item: unknown): ProductOrderDetail {
     paymentDate: str(order.paymentDate ?? po.paymentDate),
     ordererTel: str(order.ordererTel ?? po.shippingAddress?.tel1),
     claimType: str(po.claimType),
+    confirmed: str(po.placeOrderStatus) === 'OK',
+    deliveryMethod: str(po.expectedDeliveryMethod),
     raw: item,
   };
 }
