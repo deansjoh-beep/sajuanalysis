@@ -24,8 +24,19 @@ function Save-EnvKey([string]$name, [string]$value) {
   [IO.File]::WriteAllText($envFile, (($lines + "$name='$value'") -join "`n") + "`n", $utf8)
 }
 
-$has = (Test-Path $envFile) -and ((Get-Content $envFile -Encoding UTF8) -match '^NAVER_COMMERCE_CLIENT_SECRET=.+')
-if (-not $has -or (Read-Host '네이버 키가 이미 있어요. 다시 넣을까요? (y/N)') -eq 'y') {
+function Get-EnvKey([string]$name) {
+  if (-not (Test-Path $envFile)) { return '' }
+  $m = [regex]::Matches([IO.File]::ReadAllText($envFile, $utf8), "(?m)^\s*$name\s*=\s*'?([^'\r\n]*)'?")
+  if ($m.Count) { $m[$m.Count - 1].Groups[1].Value.Trim() } else { '' }
+}
+# 네이버 시크릿은 bcrypt salt 모양($2a$04$ + 22자). 가려진 ●●● 를 복사한 실수를 여기서 잡는다.
+$secretPattern = '^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{22}$'
+$idPattern = '^[A-Za-z0-9_-]{8,}$'
+
+$hasId = (Get-EnvKey 'NAVER_COMMERCE_CLIENT_ID') -match $idPattern
+$hasSecret = (Get-EnvKey 'NAVER_COMMERCE_CLIENT_SECRET') -match $secretPattern
+if ($hasId -and $hasSecret -and (Read-Host '네이버 키가 이미 있어요. 다시 넣을까요? (y/N)') -eq 'y') { $hasId = $false; $hasSecret = $false }
+if (-not $hasId) {
   $ip = (Invoke-RestMethod 'https://api.ipify.org' -TimeoutSec 10).Trim()
   Set-Clipboard $ip
   Write-Host ''
@@ -33,13 +44,21 @@ if (-not $has -or (Read-Host '네이버 키가 이미 있어요. 다시 넣을�
   Write-Host '열리는 커머스API센터에서 내스토어 애플리케이션을 등록하고, API 호출 IP 에 위 주소를, API 그룹에 주문 판매자를 넣으세요.'
   Start-Process 'https://apicenter.commerce.naver.com'
   Write-Host ''
-  $id = Read-Hidden '애플리케이션 ID 붙여넣기 (화면에 안 보여요)'
-  $secret = Read-Hidden '애플리케이션 시크릿 붙여넣기 (화면에 안 보여요)'
-  if (-not $id -or -not $secret) { throw 'ID 와 시크릿이 모두 필요해요.' }
-  if ("$id$secret" -match "['\s]") { throw '값에 따옴표나 공백이 섞였어요. 다시 복사해 주세요.' }
+  while ($true) {
+    $id = Read-Hidden '애플리케이션 ID 붙여넣기 (화면에 안 보여요)'
+    if ($id -match $idPattern) { break }
+    Write-Host 'ID 모양이 아니에요. 다시 복사해서 붙여넣어 주세요. (그만두려면 Ctrl+C)' -ForegroundColor Red
+  }
   Save-EnvKey 'NAVER_COMMERCE_CLIENT_ID' $id
+}
+if (-not $hasSecret) {
+  while ($true) {
+    $secret = Read-Hidden '애플리케이션 시크릿 붙여넣기 (화면에 안 보여요)'
+    if ($secret -match $secretPattern) { break }
+    Write-Host '시크릿 모양이 아니에요. 화면에서 [보기]나 [복사]를 눌러 $2a$ 로 시작하는 값을 복사해 주세요. (그만두려면 Ctrl+C)' -ForegroundColor Red
+  }
   Save-EnvKey 'NAVER_COMMERCE_CLIENT_SECRET' $secret
-  $id = $null; $secret = $null
+  $secret = $null
 }
 
 Write-Host '연결 점검 중...'

@@ -157,7 +157,8 @@ async function main() {
   }
 }
 
-main().then(() => process.exit(process.exitCode ?? 0)).catch(async (e) => {
+// process.exit() 를 부르지 않는다 — 윈도우에서 fetch 연결이 닫히는 중에 끝내면 Node 가 비정상 종료(UV_HANDLE_CLOSING)한다.
+main().catch(async (e) => {
   console.error(await explain(e));
-  process.exit(1);
+  process.exitCode = 1;
 });
