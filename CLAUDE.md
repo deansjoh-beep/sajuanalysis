@@ -105,7 +105,7 @@ These are treated as product content, not code comments. Edits to tone, section 
 **HTTP headers** — `vercel.json` applies these globally via `"source": "/(.*)"`:
 - `Strict-Transport-Security` (max-age=31536000, includeSubDomains, preload)
 - `Content-Security-Policy` — allowlist-based; covers Gemini, Firebase, GA4, AdSense, Google Fonts, Naver/Pretendard fonts, YouTube embeds. Update the CSP when adding new external origins.
-- `X-Frame-Options: SAMEORIGIN` + CSP `frame-ancestors 'self'` (double-coverage for click-jacking)
+- `X-Frame-Options: SAMEORIGIN` + CSP `frame-ancestors 'self' https://ui-consulting-hub.replit.app` (click-jacking 방지; 회사 홈페이지의 iframe 삽입만 예외 허용 — 최신 브라우저는 `frame-ancestors`를 `X-Frame-Options`보다 우선한다)
 - `X-Content-Type-Options`, `Referrer-Policy`
 
 **Redirects** — `vercel.json` `redirects` (processed before the SPA catch-all rewrite) return 302 for:
