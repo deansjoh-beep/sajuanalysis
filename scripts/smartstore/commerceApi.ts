@@ -2,7 +2,8 @@
  * 네이버 커머스 API 클라이언트 — 스마트스토어 주문 수집(HANDOFF_PHASE3).
  *
  * ✅ 공식 사양(github.com/commerce-api-naver/commerce-api docs/2.0.0-RC.js)으로 확인한 것:
- *    토큰 발급 POST /external/v1/oauth2/token — 값은 모두 쿼리 문자열.
+ *    토큰 발급 POST /external/v1/oauth2/token — 값은 모두 요청 본문(x-www-form-urlencoded), type=SELF 면 account_id 없이.
+ *    주소(쿼리 문자열)에 한 번이라도 넣으면 모든 API 가 시간당 1회로 제한된다(GW.QUOTA_LIMIT, 공지 discussions/3751).
  *    client_secret_sign = base64(bcrypt(`${client_id}_${timestamp}`, client_secret)), timestamp 는 밀리초(5분 유효).
  *    토큰 유효 3시간. 날짜는 `yyyy-MM-dd'T'HH:mm:ss.SSS+09:00`. 429 = GW.RATE_LIMIT.
  * ✅ 변경 주문 조회·상세의 경로와 응답 칸은 첫 실제 주문(2026-12-22)으로 확인했다.
@@ -125,22 +126,39 @@ function successFail(data: any, ids: string[]): { ok: string[]; failed: Array<{ 
   return { ok, failed };
 }
 
-export function createCommerceApi(opts: { clientId: string; clientSecret: string; fetch?: Fetch; now?: () => number }): CommerceApi {
-  const doFetch: Fetch = opts.fetch ?? ((url, init) => fetch(url, init));
+/** 시간당 호출 제한 — 몇 초 쉬어서는 풀리지 않는다 */
+export const QUOTA_LIMIT = 'GW.QUOTA_LIMIT';
+
+/** 429(순간 요청량 초과)면 이만큼 쉬고 다시 — 토큰·주문 호출 모두. 시간당 제한(QUOTA_LIMIT)은 다시 부르지 않는다 */
+const RATE_LIMIT_WAITS_MS = [1000, 2000, 4000, 8000];
+
+export function createCommerceApi(opts: { clientId: string; clientSecret: string; fetch?: Fetch; now?: () => number; sleep?: (ms: number) => Promise<void> }): CommerceApi {
+  const rawFetch: Fetch = opts.fetch ?? ((url, init) => fetch(url, init));
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const doFetch: Fetch = async (url, init) => {
+    for (const wait of RATE_LIMIT_WAITS_MS) {
+      const res = await rawFetch(url, init);
+      if (res.status !== 429) return res;
+      const text = await res.text();
+      if (text.includes(QUOTA_LIMIT)) return { ok: false, status: 429, text: async () => text };
+      await sleep(wait);
+    }
+    return rawFetch(url, init);
+  };
   const now = opts.now ?? (() => Date.now());
   let token: { value: string; expiresAt: number } | null = null;
 
   async function getToken(): Promise<string> {
     if (token && token.expiresAt - now() > 10 * 60_000) return token.value;
     const timestamp = now();
-    const q = new URLSearchParams({
+    const form = new URLSearchParams({
       client_id: opts.clientId,
       timestamp: String(timestamp),
       client_secret_sign: clientSecretSign(opts.clientId, opts.clientSecret, timestamp),
       grant_type: 'client_credentials',
       type: 'SELF',
     });
-    const res = await doFetch(`${COMMERCE_BASE}/v1/oauth2/token?${q}`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' } });
+    const res = await doFetch(`${COMMERCE_BASE}/v1/oauth2/token`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: form.toString() });
     const body = await parse(res);
     if (!body?.access_token) throw new CommerceApiError(res.status, 'NO_TOKEN', '토큰 응답에 access_token 이 없어요');
     token = { value: String(body.access_token), expiresAt: now() + Number(body.expires_in ?? 10_800) * 1000 };
@@ -166,10 +184,6 @@ export function createCommerceApi(opts: { clientId: string; clientSecret: string
         headers: { authorization: `Bearer ${await getToken()}`, 'content-type': 'application/json' },
         body: init.body === undefined ? undefined : JSON.stringify(init.body),
       });
-      if (res.status === 429 && attempt < 3) {
-        await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
-        continue;
-      }
       if (res.status === 401 && attempt < 1) {
         token = null;
         continue;

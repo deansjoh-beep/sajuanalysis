@@ -115,6 +115,12 @@ describe('diary-batch runBatch', () => {
     expect([get(0, '상태'), get(1, '상태')]).toEqual(['전달 완료', '전달 완료']);
   });
 
+  it('전달 완료 때 스마트스토어 표시는 남기고 지난 오류 메모는 지운다', async () => {
+    const { tab, get } = memoryLedger([{ ...calRow, 메모: '발주확인 완료 2026-12-22 / 렌더 오류 / 취소 요청 2026-12-22' }]);
+    await runBatch(deps(tab).d);
+    expect(get(0, '메모')).toBe('발주확인 완료 2026-12-22 / 취소 요청 2026-12-22');
+  });
+
   it('다른 사람은 따로 만든다', async () => {
     const { tab } = memoryLedger([base, { ...calRow, 이름: '김철수', 이메일: 'other@example.com' }]);
     const { d, mails, generateCalls } = deps(tab);

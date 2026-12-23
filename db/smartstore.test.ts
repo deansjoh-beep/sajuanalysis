@@ -6,6 +6,7 @@ import { migrate } from 'drizzle-orm/pglite/migrator';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from './schema.js';
 import { codes, orders } from './schema.js';
+import { lookupCode } from './code.js';
 import { handleFortuneAdmin, isFortuneAdminAction } from '../api/_lib/diary/adminActions.js';
 
 describe('노트북용 관리자 작업', () => {
@@ -42,6 +43,16 @@ describe('노트북용 관리자 작업', () => {
     }
     expect(await db.select().from(codes)).toHaveLength(0);
     expect(isFortuneAdminAction('redeem')).toBe(false);
+  });
+
+  it('전달 완료된 다이어리·캘린더는 72시간 만료 안내(regenerable) 대상이 아니다', async () => {
+    for (const [i, product] of ['diary2027', 'calendar2027'].entries()) {
+      const { body } = await handleFortuneAdmin('ss-issue', { ...req, productOrderId: `TEST-${i}`, product }, db);
+      await handleFortuneAdmin('mark-generated', { code: body.code, product }, db);
+      const found = await lookupCode(db, String(body.code));
+      expect(found.orders[0].status).toBe('generated');
+      expect(found.regenerable).toEqual([]);
+    }
   });
 
   it('전달 완료 — 그 상품 주문만 generated', async () => {

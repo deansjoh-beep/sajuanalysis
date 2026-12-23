@@ -9,6 +9,7 @@
  *
  * 로그·요약에는 주문ID만 쓴다(이름·생년월일·연락처는 남기지 않는다).
  */
+import { MARK } from '../smartstore/syncCore.ts';
 import type { SheetTab } from '../../api/_lib/diary/googleSheets.ts';
 import { DIARY_STATUS, Ledger, kstNowIso, type LedgerRow } from '../../api/_lib/diary/ledger.ts';
 import type { DiaryMailKind, DiaryMailParams } from '../../api/_lib/diary/email.ts';
@@ -80,6 +81,12 @@ const RESEND_MARK = '[입력요청 재발송]';
 const MAX_FAILURES = 2;
 /** 운세 캘린더는 정확히 14쪽(9절) */
 export const CALENDAR_PAGES = 14;
+
+/** 메모를 새로 쓸 때도 남기는 스마트스토어 표시(발주 확인·취소 요청·발송 처리) + 새 글 */
+function withMarks(memo: string, text: string): string {
+  const kept = memo.split(' / ').filter((p) => [MARK.confirmed, MARK.cancelRequested, MARK.dispatched].some((m) => p.startsWith(m)));
+  return [...kept, text].filter(Boolean).join(' / ');
+}
 
 const oneLine = (e: unknown) =>
   (e instanceof Error ? `${e.name}: ${e.message}` : String(e)).replace(/\s+/g, ' ').slice(0, 200);
@@ -163,7 +170,7 @@ export async function runBatch(deps: BatchDeps): Promise<BatchSummary> {
   const fail = async (r: LedgerRow, error: unknown) => {
     const failures = (Number(r.get('실패횟수')) || 0) + 1;
     const next = failures >= MAX_FAILURES ? DIARY_STATUS.exception : DIARY_STATUS.received;
-    await ledger.setStatus(r, next, { 실패횟수: String(failures), 메모: oneLine(error) }, now());
+    await ledger.setStatus(r, next, { 실패횟수: String(failures), 메모: withMarks(r.get('메모'), oneLine(error)) }, now());
     summary.failed++;
     deps.log(`[실패] ${r.get('주문ID')} ${failures}회째 → ${next}: ${oneLine(error)}`);
   };
@@ -192,7 +199,7 @@ export async function runBatch(deps: BatchDeps): Promise<BatchSummary> {
       generated = await deps.generate(jobOf(rows[0], kinds[0]), kinds);
     } catch (error) {
       if (error instanceof EngineNotReadyError) {
-        for (const r of rows) await ledger.setStatus(r, DIARY_STATUS.received, { 메모: `${error.message} — 대기 중` }, now());
+        for (const r of rows) await ledger.setStatus(r, DIARY_STATUS.received, { 메모: withMarks(r.get('메모'), `${error.message} — 대기 중`) }, now());
         summary.skippedEngineNotReady += rows.length;
         deps.log(`[대기] ${ids} ${error.message} — 접수 상태로 되돌림(실패로 세지 않음)`);
         continue;
@@ -231,7 +238,7 @@ export async function runBatch(deps: BatchDeps): Promise<BatchSummary> {
         })
       : false;
     for (const d of done) {
-      await ledger.setStatus(d.row, DIARY_STATUS.delivered, { PDF링크: d.link, 메모: mailed ? '' : '도착 메일 발송 실패 — 확인 필요' }, now());
+      await ledger.setStatus(d.row, DIARY_STATUS.delivered, { PDF링크: d.link, 메모: withMarks(d.row.get('메모'), mailed ? '' : '도착 메일 발송 실패 — 확인 필요') }, now());
       if (deps.markGenerated) {
         await deps.markGenerated(d.row.get('사주코드'), d.kind).catch((e) => deps.log(`[경고] ${d.row.get('주문ID')} 주문 상태 갱신 실패: ${oneLine(e)}`));
       }
