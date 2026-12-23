@@ -100,6 +100,7 @@ import {
 } from "./lib/adminAuth";
 import { handleFirestoreError } from "./lib/firestoreErrors";
 import { stripRichText, createDefaultNewPost } from "./lib/blogHelpers";
+import { parseBlogPath } from "./lib/blogRoutes";
 import type {
   Guidelines,
   UserData,
@@ -134,6 +135,8 @@ const App: React.FC = () => {
       : typeof window !== "undefined" && /^\/calendar(\/|$)/.test(window.location.pathname) ? "calendar"
       // 운세 다이어리 상품 페이지(/diary) · 결제 복귀(?diary=return|fail) · 정보 입력 링크(/diary#info=)
       : typeof window !== "undefined" && (/^\/diary(\/|$)/.test(window.location.pathname) || /[?&]diary=(return|fail)/.test(window.location.search)) ? "diary"
+      // 블로그 목록·글(/blog, /blog/:id) — 글 선택은 useBlogTabState 가 주소를 보고 한다
+      : typeof window !== "undefined" && parseBlogPath(window.location.pathname).isBlog ? "blog"
       : "welcome"
   );
   // 랜딩 상품 카드에서 고른 상품 — "사용자가 명시적으로 고른 것"만 담는다(1회성).

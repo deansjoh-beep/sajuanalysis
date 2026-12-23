@@ -87,6 +87,22 @@
       "destination": "/api/code?action=:action"
     },
     {
+      "source": "/api/blog/:action",
+      "destination": "/api/blog?action=:action"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/blog?action=sitemap"
+    },
+    {
+      "source": "/blog",
+      "destination": "/api/blog?action=page"
+    },
+    {
+      "source": "/blog/:id",
+      "destination": "/api/blog?action=page&id=:id"
+    },
+    {
       "source": "/api/purge",
       "destination": "/api/code"
     },
