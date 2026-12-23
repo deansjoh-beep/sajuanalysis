@@ -16,7 +16,7 @@ import { DIARY_STATUS, Ledger, kstNowIso, type LedgerRow } from '../../api/_lib/
 import { recordSmartstoreOrder, SMARTSTORE_CHANNEL, smartstoreKindOf } from '../../api/_lib/diary/smartstore.ts';
 import { diaryInfoLink } from '../../api/_lib/diary/email.ts';
 import { FORTUNE_PRODUCTS, type FortuneKind } from '../../src/lib/diary/products.ts';
-import { MAX_WINDOW_MS, kstIsoMs, type CommerceApi } from './commerceApi.ts';
+import { CommerceApiError, QUOTA_LIMIT, MAX_WINDOW_MS, kstIsoMs, type CommerceApi } from './commerceApi.ts';
 import { parseOptions } from './options.ts';
 import type { DiaryOrderInfo } from '../../api/_lib/diary/ledger.ts';
 
@@ -103,9 +103,18 @@ export async function runSync(deps: SyncDeps): Promise<SyncSummary> {
 
   // ① 바뀐 주문
   const changes = [];
+  let covered = end; // 여기까지 조회했다 — 다음 회차는 여기서 이어 본다
   for (let from = start; from < end; from = new Date(from.getTime() + MAX_WINDOW_MS)) {
     const to = new Date(Math.min(end.getTime(), from.getTime() + MAX_WINDOW_MS));
-    changes.push(...(await deps.api.lastChanged(from, to)));
+    try {
+      changes.push(...(await deps.api.lastChanged(from, to)));
+    } catch (e) {
+      // 24시간 넘게 밀렸는데 시간당 제한에 걸리면, 조회한 구간까지만 처리하고 나머지는 다음 회차에
+      if (from === start || !(e instanceof CommerceApiError) || e.code !== QUOTA_LIMIT) throw e;
+      covered = from;
+      deps.log(`[주의] 시간당 호출 제한 — ${kstIsoMs(from).slice(0, 16)} 이후 주문은 다음 회차에 조회`);
+      break;
+    }
   }
   s.changes = changes.length;
   const paidIds = [...new Set(changes.filter((c) => c.lastChangedType === 'PAYED').map((c) => c.productOrderId))];
@@ -116,7 +125,14 @@ export async function runSync(deps: SyncDeps): Promise<SyncSummary> {
 
   // ② 대장 기록
   const newIds = paidIds.filter((id) => !rowOf(id));
-  const details = newIds.length ? await deps.api.details(newIds) : [];
+  const ssRows = () => ledger.all().filter((r) => r.get('채널') === SMARTSTORE_CHANNEL);
+  const needsConfirm = (r: LedgerRow) => r.get('상태') !== DIARY_STATUS.exception && !memoHas(r, MARK.confirmed) && countMark(r, MARK.confirmFailed) < 3;
+  const needsDispatch = (r: LedgerRow) => r.get('상태') === DIARY_STATUS.delivered && !memoHas(r, MARK.dispatched);
+  // 상세 조회는 한 회차에 한 번 — 새 주문·발주 확인·발송 처리가 함께 쓴다(시간당 제한 때도 한 회차에 끝나게)
+  const lookupIds = [...new Set([...newIds, ...ssRows().filter((r) => needsConfirm(r) || needsDispatch(r)).map((r) => r.get('채널주문번호'))])];
+  const fetched = lookupIds.length ? await deps.api.details(lookupIds) : [];
+  const detailOf = new Map(fetched.map((d) => [d.productOrderId, d]));
+  const details = fetched.filter((d) => newIds.includes(d.productOrderId));
   // 상세가 안 온 주문은 놓치지 않게 이번 조회 위치를 저장하지 않고 다음 회차에 다시 본다
   const lost = newIds.filter((id) => !details.some((d) => d.productOrderId === id));
   if (lost.length) deps.log(`[주의] 상세 응답에 없는 주문 ${lost.length}건 — 다음 회차에 다시 조회: ${lost.join(', ')}`);
@@ -168,15 +184,17 @@ export async function runSync(deps: SyncDeps): Promise<SyncSummary> {
   }
 
   ledger = await Ledger.load(deps.tab);
-  const ssRows = () => ledger.all().filter((r) => r.get('채널') === SMARTSTORE_CHANNEL);
-
   // ③ 발주 확인 — 대장에 있고 아직 확인 안 된 것(예외 제외)
-  const toConfirm = ssRows().filter((r) => r.get('상태') !== DIARY_STATUS.exception && !memoHas(r, MARK.confirmed) && countMark(r, MARK.confirmFailed) < 3);
+  const toConfirm = ssRows().filter(needsConfirm);
   if (toConfirm.length) {
     if (deps.dry) deps.log(`[dry] 발주 확인 예정 ${toConfirm.length}건`);
     else {
-      const res = await deps.api.confirm(toConfirm.map((r) => r.get('채널주문번호')));
-      for (const r of toConfirm) {
+      // 네이버에서 이미 확인된 주문은 다시 요청하지 않는다
+      const done = new Set(fetched.filter((d) => d.confirmed).map((d) => d.productOrderId));
+      for (const r of toConfirm.filter((x) => done.has(x.get('채널주문번호')))) await ledger.update(r, { 메모: addMemo(r, `${MARK.confirmed}(네이버에서 이미 확인됨)`) });
+      const pending = toConfirm.filter((r) => !done.has(r.get('채널주문번호')));
+      const res = pending.length ? await deps.api.confirm(pending.map((r) => r.get('채널주문번호'))) : { ok: [], failed: [] };
+      for (const r of pending) {
         const id = r.get('채널주문번호');
         const fail = res.failed.find((f) => f.id === id);
         if (res.ok.includes(id)) {
@@ -200,12 +218,11 @@ export async function runSync(deps: SyncDeps): Promise<SyncSummary> {
   }
 
   // ⑤ 발송 처리
-  const toDispatch = ssRows().filter((r) => r.get('상태') === DIARY_STATUS.delivered && !memoHas(r, MARK.dispatched));
+  const toDispatch = ssRows().filter(needsDispatch);
   if (toDispatch.length) {
     if (deps.dry) deps.log(`[dry] 발송 처리 예정 ${toDispatch.length}건`);
     else {
-      const methods = new Map((forcedDelivery ? [] : await deps.api.details(toDispatch.map((r) => r.get('채널주문번호')))).map((d) => [d.productOrderId, d.deliveryMethod]));
-      const methodOf = (id: string) => forcedDelivery || methods.get(id) || 'NOTHING';
+      const methodOf = (id: string) => forcedDelivery || detailOf.get(id)?.deliveryMethod || 'NOTHING';
       const res = await deps.api.dispatch(toDispatch.map((r) => ({ productOrderId: r.get('채널주문번호'), deliveryMethod: methodOf(r.get('채널주문번호')), dispatchDate: kstIsoMs(now()) })));
       for (const r of toDispatch) {
         const id = r.get('채널주문번호');
@@ -225,7 +242,7 @@ export async function runSync(deps: SyncDeps): Promise<SyncSummary> {
     }
   }
 
-  if (!deps.dry && !lost.length) await deps.saveState({ lastChangedTo: end.toISOString() });
+  if (!deps.dry && !lost.length) await deps.saveState({ lastChangedTo: covered.toISOString() });
   return s;
 }
 

@@ -5,7 +5,7 @@ import bcrypt from 'bcryptjs';
 import { describe, expect, it } from 'vitest';
 import type { SheetTab } from '../../api/_lib/diary/googleSheets.ts';
 import { LEDGER_COLUMNS } from '../../api/_lib/diary/ledger.ts';
-import { clientSecretSign, createCommerceApi, toDetail, type ChangedStatus, type CommerceApi, type DispatchItem, type Fetch, type ProductOrderDetail } from './commerceApi.ts';
+import { CommerceApiError, QUOTA_LIMIT, clientSecretSign, createCommerceApi, toDetail, type ChangedStatus, type CommerceApi, type DispatchItem, type Fetch, type ProductOrderDetail } from './commerceApi.ts';
 import { parseBirth, parseGender, parseOptions, parseTime, splitOptionText } from './options.ts';
 import { MARK, mergeSummary, runSync, type IssueRequest, type SyncState } from './syncCore.ts';
 
@@ -77,10 +77,12 @@ describe('토큰 서명 — 공식 사양', () => {
     expect(bcrypt.compareSync('client-a_1700000000000', hashed)).toBe(true);
   });
 
-  it('토큰은 쿼리 문자열(type=SELF)로 받고, 만료 전엔 다시 받지 않는다', async () => {
+  it('토큰 값은 주소가 아니라 본문(form, type=SELF, account_id 없음)으로 보내고, 만료 전엔 다시 받지 않는다', async () => {
     const urls: string[] = [];
-    const fetchFn: Fetch = async (url) => {
+    const inits: Array<Parameters<Fetch>[1]> = [];
+    const fetchFn: Fetch = async (url, init) => {
       urls.push(url);
+      inits.push(init);
       if (url.includes('/oauth2/token')) return { ok: true, status: 200, text: async () => JSON.stringify({ access_token: 't', expires_in: 10800 }) };
       return { ok: true, status: 200, text: async () => JSON.stringify({ data: { lastChangeStatuses: [{ productOrderId: '1', lastChangedType: 'PAYED' }] } }) };
     };
@@ -89,9 +91,39 @@ describe('토큰 서명 — 공식 사양', () => {
     await api.lastChanged(new Date(NOW.getTime() - 3_600_000), NOW);
     const tokenCalls = urls.filter((u) => u.includes('/oauth2/token'));
     expect(tokenCalls).toHaveLength(1);
-    expect(tokenCalls[0]).toContain('type=SELF');
-    expect(tokenCalls[0]).toContain('grant_type=client_credentials');
+    expect(tokenCalls[0]).not.toContain('?'); // 주소에 넣으면 네이버가 시간당 1회로 제한한다
+    expect(inits[0]?.headers?.['content-type']).toBe('application/x-www-form-urlencoded');
+    const form = new URLSearchParams(inits[0]?.body);
+    expect([...form.keys()].sort()).toEqual(['client_id', 'client_secret_sign', 'grant_type', 'timestamp', 'type']);
+    expect([form.get('type'), form.get('grant_type')]).toEqual(['SELF', 'client_credentials']);
     expect(urls[1]).toContain('lastChangedFrom=2026-12-22T11%3A00%3A00.000%2B09%3A00');
+  });
+
+  it('요청량 초과(429)는 토큰·주문 호출 모두 쉬었다 다시 한다', async () => {
+    const seen: Record<string, number> = {};
+    const waits: number[] = [];
+    const fetchFn: Fetch = async (url) => {
+      const key = url.includes('/oauth2/token') ? 'token' : 'order';
+      seen[key] = (seen[key] ?? 0) + 1;
+      if (seen[key] <= 2) return { ok: false, status: 429, text: async () => JSON.stringify({ code: 'GW.RATE_LIMIT', message: '초과' }) };
+      return { ok: true, status: 200, text: async () => JSON.stringify(key === 'token' ? { access_token: 't', expires_in: 10800 } : { data: [] }) };
+    };
+    const api = createCommerceApi({ clientId: 'id', clientSecret: bcrypt.genSaltSync(4), fetch: fetchFn, sleep: async (ms) => { waits.push(ms); } });
+    await expect(api.details(['1'])).resolves.toEqual([]);
+    expect(seen).toEqual({ token: 3, order: 3 });
+    expect(waits).toEqual([1000, 2000, 1000, 2000]);
+  });
+
+  it('시간당 제한(QUOTA_LIMIT)은 다시 부르지 않는다', async () => {
+    let orderCalls = 0;
+    const fetchFn: Fetch = async (url) => {
+      if (url.includes('/oauth2/token')) return { ok: true, status: 200, text: async () => JSON.stringify({ access_token: 't', expires_in: 10800 }) };
+      orderCalls++;
+      return { ok: false, status: 429, text: async () => JSON.stringify({ code: QUOTA_LIMIT, message: '초과' }) };
+    };
+    const api = createCommerceApi({ clientId: 'id', clientSecret: bcrypt.genSaltSync(4), fetch: fetchFn, sleep: async () => { throw new Error('쉬면 안 됨'); } });
+    await expect(api.details(['1'])).rejects.toMatchObject({ code: QUOTA_LIMIT });
+    expect(orderCalls).toBe(1);
   });
 
   it('오류 응답은 코드·메시지만 남긴다', async () => {
@@ -237,6 +269,35 @@ describe('수집 한 회차', () => {
     expect(m.get(0, '상태')).toBe('접수');
     expect(m.get(0, '메모')).toContain(MARK.confirmed);
     expect(calls.confirm).toHaveLength(0);
+  });
+
+  it('24시간 넘게 밀린 채 시간당 제한에 걸리면 조회한 구간까지만 처리하고 이어서 본다', async () => {
+    const m = memoryTab();
+    const f = fakeApi({ changes: [{ productOrderId: 'P1', lastChangedType: 'PAYED' }], details: { P1: {} } });
+    let n = 0;
+    const lastChanged: CommerceApi['lastChanged'] = async (from, to) => {
+      if (n++) throw new CommerceApiError(429, QUOTA_LIMIT, '초과');
+      return f.api.lastChanged(from, to);
+    };
+    const saved: SyncState[] = [];
+    const last = new Date(NOW.getTime() - 30 * 3_600_000);
+    const t = deps({ ...f.api, lastChanged }, m.tab, { loadState: async () => ({ lastChangedTo: last.toISOString() }), saveState: async (s) => { saved.push(s); } });
+    expect((await runSync(t.d)).recorded).toBe(1);
+    const at = new Date(saved[0].lastChangedTo!).getTime();
+    expect(at).toBeGreaterThan(last.getTime());
+    expect(at).toBeLessThan(NOW.getTime());
+    expect(f.calls.details).toHaveLength(1); // 기록과 발주 확인이 상세 조회 한 번을 나눠 쓴다
+  });
+
+  it('메모에 표시가 없어도 네이버에서 확인된 주문이면 요청하지 않고 표시만 채운다', async () => {
+    const m = memoryTab();
+    const t = deps(fakeApi({ changes: [{ productOrderId: 'P1', lastChangedType: 'PAYED' }], details: { P1: {} } }).api, m.tab);
+    await runSync(t.d);
+    m.rows[1][LEDGER_COLUMNS.indexOf('메모')] = '';
+    const next = fakeApi({ changes: [], details: { P1: { confirmed: true } } });
+    await runSync({ ...t.d, api: next.api });
+    expect(next.calls.confirm).toHaveLength(0);
+    expect(m.get(0, '메모')).toContain(MARK.confirmed);
   });
 
   it('취소 요청은 상태를 그대로 두고 메모만', async () => {

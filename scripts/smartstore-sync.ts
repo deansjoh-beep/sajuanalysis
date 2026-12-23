@@ -23,7 +23,7 @@ import { dirname, join } from 'node:path';
 import { isDiarySheetConfigured, orderTab, summaryTab } from '../api/_lib/diary/googleSheets.ts';
 import { FORTUNE_PRODUCTS } from '../src/lib/diary/products.ts';
 import { buildMyeongsikFromBirth } from '../src/lib/buildMyeongsik.ts';
-import { CommerceApiError, createCommerceApi } from './smartstore/commerceApi.ts';
+import { CommerceApiError, QUOTA_LIMIT, createCommerceApi } from './smartstore/commerceApi.ts';
 import { siteAdmin } from './smartstore/siteAdmin.ts';
 import { SUMMARY_PREFIX, mergeSummary, runSync, type IssueRequest, type SyncState } from './smartstore/syncCore.ts';
 import { splitOptionText } from './smartstore/options.ts';
@@ -76,6 +76,7 @@ async function issueCodeViaSite(req: IssueRequest): Promise<string> {
 /** 실패 이유 한 줄. 네이버가 거절했으면 지금 인터넷 주소(IP)를 붙인다 — 집 IP 가 바뀌면 커머스API센터에 다시 등록해야 한다. */
 async function explain(e: unknown): Promise<string> {
   const base = (e instanceof Error ? `${e.name}: ${e.message}` : String(e)).replace(/\s+/g, ' ').slice(0, 200);
+  if (e instanceof CommerceApiError && e.code === QUOTA_LIMIT) return `네이버 시간당 호출 제한 — 다음 회차에 다시 시도해요 (${e.code})`;
   if (!(e instanceof CommerceApiError) || !(e.status === 401 || e.status === 403 || /IP/.test(`${e.code} ${e.message}`))) return base;
   const ip = await fetch('https://api.ipify.org', { signal: AbortSignal.timeout(5000) }).then((r) => r.text()).catch(() => '확인 실패');
   return `${base} (${e.code}) — 지금 IP ${ip} 가 커머스API센터 허용 IP 와 같은지 확인`;

@@ -21,6 +21,7 @@ import {
   type MyeongsikParams,
 } from './schema.js';
 import { recordUsageEvent } from './usage.js';
+import { kindOfDbProduct } from '../src/lib/diary/products.js';
 
 /** I, O, L, 0, 1 제외 — 육안 혼동 방지 */
 export const CODE_CHARSET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -161,9 +162,10 @@ export async function lookupCode(db: Db, rawCode: string, now: Date = new Date()
   const validReports = reportRows.filter((r) => r.expiresAt.getTime() > now.getTime());
   const validProducts = new Set(validReports.map((r) => r.product));
 
-  // 생성 완료(generated)됐지만 유효 리포트가 없는 주문 → 무과금 재생성 대상
+  // 생성 완료(generated)됐지만 유효 리포트가 없는 주문 → 무과금 재생성 대상.
+  // 다이어리·캘린더는 본문이 reports 가 아니라 PDF 저장소에 있어 72시간 만료 대상이 아니다.
   const regenerable = orderRows
-    .filter((o) => o.status === 'generated' && !validProducts.has(o.product))
+    .filter((o) => o.status === 'generated' && kindOfDbProduct(o.product) === null && !validProducts.has(o.product))
     .map((o) => ({ orderId: o.id, product: o.product }));
 
   return {
