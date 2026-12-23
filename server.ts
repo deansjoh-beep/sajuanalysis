@@ -14,6 +14,7 @@ import {
   purgeLimiter,
   paymentLimiter,
   codeLookupLimiter,
+  blogViewLimiter,
 } from "./api/_lib/rate-limit.ts";
 import { getDb, isDbConfigured } from "./db/client.ts";
 import { CODE_PATTERN, normalizeCode, purgeByCode, purgeExpiredReports } from "./db/purge.ts";
@@ -31,6 +32,7 @@ import {
 } from "./db/payment.ts";
 import { FREE_OPEN, isClosedProduct, isOpenProduct } from "./db/productAccess.ts";
 import { assertNoPersonalKeys, PersonalDataError, type MyeongsikParams } from "./db/schema.ts";
+import { handleBlogPage, handleBlogView, handleSitemap } from "./api/_lib/blog.ts";
 import { serializeTimestamps } from "./api/_lib/serialize.ts";
 import { safeEqual } from "./api/_lib/safe-compare.ts";
 import { resolveSiteUrl, sendCodeEmail } from "./api/_lib/code-email.ts";
@@ -1073,15 +1075,38 @@ async function startServer() {
     }
   });
 
+  // 블로그 (api/blog.ts 의 개발용 쌍둥이) — 글별 페이지는 아래에서 index.html 틀이 준비된 뒤 등록한다.
+  app.post("/api/blog/view", expressRateLimit(blogViewLimiter), async (req, res) => {
+    const result = await handleBlogView(req.body?.postId, adminDb, () => FieldValue.increment(1));
+    res.status(result.status).json(result.json);
+  });
+  app.get("/sitemap.xml", async (_req, res) => {
+    const result = await handleSitemap();
+    res.status(result.status).set(result.headers).send(result.body);
+  });
+  const mountBlogPages = (loadTemplate: (url: string) => Promise<string>) => {
+    app.get(["/blog", "/blog/:id"], async (req, res, next) => {
+      try {
+        const result = await handleBlogPage((req.params as { id?: string }).id, () => loadTemplate(req.originalUrl));
+        res.status(result.status).set(result.headers).send(result.body);
+      } catch (error) {
+        next(error);
+      }
+    });
+  };
+
   // Vite middleware for development
   if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: "spa",
     });
+    mountBlogPages(async (url) =>
+      vite.transformIndexHtml(url, fs.readFileSync(path.join(__dirname, "index.html"), "utf-8")));
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), "dist");
+    mountBlogPages(async () => fs.readFileSync(path.join(distPath, "index.html"), "utf-8"));
     app.use(express.static(distPath));
     app.get("*", (req, res) => {
       const indexPath = path.join(distPath, "index.html");

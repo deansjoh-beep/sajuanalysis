@@ -6,7 +6,6 @@ import {
   doc,
   getDoc,
   getDocs,
-  increment,
   onSnapshot,
   orderBy,
   query,
@@ -18,6 +17,7 @@ import {
 import { getDownloadURL, listAll, ref, uploadBytes } from 'firebase/storage';
 import { BlogPost, BLOG_POSTS } from '../constants/blog';
 import { db, storage } from '../firebase';
+import { BLOG_LIST_META, SITE_META, blogPostMeta, blogPostPath, parseBlogPath } from '../lib/blogRoutes';
 import { BlogMediaAsset } from '../components/BlogMediaLibrary';
 import { useBlogAdminActions } from './useBlogAdminActions';
 
@@ -88,6 +88,7 @@ export const useBlogTabState = ({
 }: UseBlogTabStateParams): BlogTabController => {
   const [selectedBlogPost, setSelectedBlogPost] = useState<BlogPost | null>(null);
   const [blogPosts, setBlogPosts] = useState<BlogPost[]>([]);
+  const [pendingPostId, setPendingPostId] = useState<string | null>(() => parseBlogPath(window.location.pathname).postId);
   const [blogCategory, setBlogCategory] = useState<string>('전체');
   const [showAdminGate, setShowAdminGate] = useState(false);
   const [isAddingPost, setIsAddingPost] = useState(false);
@@ -104,8 +105,7 @@ export const useBlogTabState = ({
   const [cloudDraftEnabled, setCloudDraftEnabled] = useState(true);
   const addDraftRecoveredRef = useRef(false);
   const editDraftRecoveredIdRef = useRef<string | null>(null);
-  const defaultTitleRef = useRef('');
-  const defaultDescriptionRef = useRef('');
+  const lastOtherTabRef = useRef('welcome');
   const deviceIdRef = useRef('browser-unknown');
   const lastHandledRemoteNewSavedAtRef = useRef<string | null>(null);
   const lastHandledRemoteEditSavedAtRef = useRef<string | null>(null);
@@ -227,44 +227,57 @@ export const useBlogTabState = ({
     }
   };
 
+  // 주소(/blog, /blog/:id) ↔ 화면 맞추기. 글 목록이 오기 전에는 주소의 글 ID 를 pendingPostId 로 들고 있는다.
   useEffect(() => {
-    defaultTitleRef.current = document.title;
-    const currentDesc = document.head.querySelector('meta[name="description"]') as HTMLMetaElement | null;
-    defaultDescriptionRef.current = currentDesc?.content || '';
-  }, []);
+    if (!pendingPostId || blogPosts.length === 0) return;
+    const post = blogPosts.find((item) => item.id === pendingPostId);
+    if (post) {
+      setSelectedBlogPost(post);
+      countView(post.id);
+    }
+    setPendingPostId(null);
+  }, [pendingPostId, blogPosts]);
 
   useEffect(() => {
-    if (activeTab !== 'blog' || !selectedBlogPost) {
-      document.title = defaultTitleRef.current;
-      const defaultDesc = defaultDescriptionRef.current;
-
-      const syncMeta = (selector: string, attr: 'name' | 'property', key: string, content: string) => {
-        let tag = document.head.querySelector(selector) as HTMLMetaElement | null;
-        if (!tag) {
-          tag = document.createElement('meta');
-          tag.setAttribute(attr, key);
-          document.head.appendChild(tag);
-        }
-        tag.setAttribute('content', content);
-      };
-
-      syncMeta('meta[name="description"]', 'name', 'description', defaultDesc);
-      syncMeta('meta[property="og:title"]', 'property', 'og:title', defaultTitleRef.current);
-      syncMeta('meta[property="og:description"]', 'property', 'og:description', defaultDesc);
-      syncMeta('meta[property="og:image"]', 'property', 'og:image', '');
-      syncMeta('meta[property="twitter:title"]', 'property', 'twitter:title', defaultTitleRef.current);
-      syncMeta('meta[property="twitter:description"]', 'property', 'twitter:description', defaultDesc);
-      syncMeta('meta[property="twitter:image"]', 'property', 'twitter:image', '');
+    if (activeTab !== 'blog') lastOtherTabRef.current = activeTab;
+    const onBlogPath = parseBlogPath(window.location.pathname).isBlog;
+    if (activeTab !== 'blog') {
+      if (onBlogPath) window.history.pushState({}, '', '/');
       return;
     }
+    if (pendingPostId) return;
+    const target = selectedBlogPost ? blogPostPath(selectedBlogPost.id) : '/blog';
+    if (window.location.pathname === target) return;
+    // 예전 주소(?tab=blog)로 들어온 경우는 새 주소로 바꿔치기한다 — 뒤로 가기가 제자리를 맴돌지 않게.
+    const fromLegacyLink = new URLSearchParams(window.location.search).get('tab') === 'blog';
+    window.history[fromLegacyLink ? 'replaceState' : 'pushState']({}, '', target);
+  }, [activeTab, selectedBlogPost, pendingPostId]);
 
-    const seoTitle = selectedBlogPost.seoTitle?.trim() || selectedBlogPost.title;
-    const fallbackDesc = selectedBlogPost.excerpt || stripRichText(selectedBlogPost.content).slice(0, 155);
-    const seoDescription = selectedBlogPost.seoDescription?.trim() || fallbackDesc;
-    const ogImageUrl = selectedBlogPost.ogImageUrl?.trim() || selectedBlogPost.imageUrl;
+  useEffect(() => {
+    const handlePopState = () => {
+      const { isBlog, postId } = parseBlogPath(window.location.pathname);
+      if (!isBlog) {
+        setPendingPostId(null);
+        setActiveTab((current: string) => (current === 'blog' ? lastOtherTabRef.current : current));
+        return;
+      }
+      setActiveTab('blog');
+      setPendingPostId(postId);
+      if (!postId) setSelectedBlogPost(null);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [setActiveTab]);
 
-    const syncMeta = (selector: string, attr: 'name' | 'property', key: string, content: string) => {
-      let tag = document.head.querySelector(selector) as HTMLMetaElement | null;
+  useEffect(() => {
+    // 주소로 바로 들어온 글은 서버가 이미 그 글의 메타를 넣어 두었다 — 글이 열릴 때까지 건드리지 않는다.
+    if (activeTab === 'blog' && pendingPostId) return;
+    const meta = activeTab !== 'blog'
+      ? SITE_META
+      : selectedBlogPost ? blogPostMeta(selectedBlogPost, stripRichText) : BLOG_LIST_META;
+
+    const syncMeta = (attr: 'name' | 'property', key: string, content: string) => {
+      let tag = document.head.querySelector(`meta[${attr}="${key}"]`) as HTMLMetaElement | null;
       if (!tag) {
         tag = document.createElement('meta');
         tag.setAttribute(attr, key);
@@ -273,15 +286,17 @@ export const useBlogTabState = ({
       tag.setAttribute('content', content);
     };
 
-    document.title = `${seoTitle} | 유아이 사주 블로그`;
-    syncMeta('meta[name="description"]', 'name', 'description', seoDescription);
-    syncMeta('meta[property="og:title"]', 'property', 'og:title', seoTitle);
-    syncMeta('meta[property="og:description"]', 'property', 'og:description', seoDescription);
-    syncMeta('meta[property="og:image"]', 'property', 'og:image', ogImageUrl);
-    syncMeta('meta[property="twitter:title"]', 'property', 'twitter:title', seoTitle);
-    syncMeta('meta[property="twitter:description"]', 'property', 'twitter:description', seoDescription);
-    syncMeta('meta[property="twitter:image"]', 'property', 'twitter:image', ogImageUrl);
-  }, [activeTab, selectedBlogPost, stripRichText]);
+    document.title = meta.title;
+    document.head.querySelector('link[rel="canonical"]')?.setAttribute('href', meta.url);
+    syncMeta('name', 'description', meta.description);
+    syncMeta('property', 'og:url', meta.url);
+    syncMeta('property', 'og:title', meta.shareTitle);
+    syncMeta('property', 'og:description', meta.description);
+    syncMeta('property', 'og:image', meta.image);
+    syncMeta('name', 'twitter:title', meta.shareTitle);
+    syncMeta('name', 'twitter:description', meta.description);
+    syncMeta('name', 'twitter:image', meta.image);
+  }, [activeTab, selectedBlogPost, pendingPostId, stripRichText]);
 
   useEffect(() => {
     if (!isAddingPost) {
@@ -651,17 +666,28 @@ export const useBlogTabState = ({
     setNewPost((prev) => ({ ...prev, imageUrl: asset.url }));
   };
 
+  // 방문자는 글 문서를 고칠 권한이 없어 서버를 거쳐 센다. 관리자 본인의 열람은 세지 않는다.
+  const countView = (postId: string) => {
+    if (isAdmin) return;
+    const key = `blogViewed:${postId}`;
+    try {
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, '1');
+    } catch {
+      // 저장소를 못 쓰는 브라우저는 중복 방지 없이 센다
+    }
+    fetch('/api/blog/view', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ postId })
+    }).catch((error) => console.warn('[blog] view count skipped:', error?.message || error));
+  };
+
   const handlePostClick = async (post: BlogPost) => {
+    setPendingPostId(null);
     setSelectedBlogPost(post);
     setActiveTab('blog');
-
-    try {
-      await updateDoc(doc(db, 'blogPosts', post.id), {
-        views: increment(1)
-      });
-    } catch (error) {
-      console.error('Error incrementing views:', error);
-    }
+    countView(post.id);
   };
 
   const clearNewPostDraft = () => {

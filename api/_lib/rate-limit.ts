@@ -135,6 +135,9 @@ export const paymentLimiter = createRateLimiter({ windowMs: 60_000, max: 10 });
 /** 사주 코드 조회/리딤/후속질문 — 코드 무차별 대입 방지. 분당 10회 */
 export const codeLookupLimiter = createRateLimiter({ windowMs: 60_000, max: 10 });
 
+/** 블로그 조회수 — 분당 30회 */
+export const blogViewLimiter = createRateLimiter({ windowMs: 60_000, max: 30 });
+
 // ─── Express 미들웨어 헬퍼 ──────────────────────────────────────────────────
 
 type ExpressReq = { ip?: string; socket?: { remoteAddress?: string }; headers: Record<string, string | string[] | undefined> };

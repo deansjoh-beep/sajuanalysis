@@ -2,6 +2,7 @@ import React from 'react';
 import { Edit2, Trash2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { BlogPost } from '../../constants/blog';
+import { blogPostPath } from '../../lib/blogRoutes';
 
 interface BlogPostsGridProps {
   posts: BlogPost[];
@@ -106,7 +107,16 @@ export const BlogPostsGrid: React.FC<BlogPostsGridProps> = ({ posts, isAdmin, se
                 )}
               </div>
               <h3 className="font-serif text-[18px] font-bold leading-snug text-ink-900 line-clamp-2 group-hover:underline underline-offset-4 decoration-ink-300/60">
-                {post.title}
+                <a
+                  href={blogPostPath(post.id)}
+                  onClick={(e) => {
+                    // 새 탭 열기(Ctrl·Shift·휠 클릭)는 브라우저에 맡기고, 보통 클릭은 카드의 onClick 이 처리한다
+                    if (e.ctrlKey || e.metaKey || e.shiftKey) e.stopPropagation();
+                    else e.preventDefault();
+                  }}
+                >
+                  {post.title}
+                </a>
               </h3>
               <p className="text-[14px] text-ink-700 leading-[1.85] line-clamp-3">{excerpt}</p>
             </div>
