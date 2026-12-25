@@ -3,7 +3,7 @@
 작성 2026-12-25. 대상 저장소 `deansjoh-beep/sajuanalysis`, 기준 커밋 `d3c8df5`.
 
 ## 한 줄 요약
-명 선생이 맞이하고 지우와 콩이가 안내하는 **두 번째 홈페이지**다. 무료 풀이까지 작동하는 정적 사이트가 완성돼 있고, 이제 저장소에 넣어 별도 Vercel 프로젝트로 배포하고 다듬는 단계다. 기존 사이트를 바꾸는 작업이 아니다.
+명 선생이 맞이하고 지우와 콩이가 안내하는 **두 번째 홈페이지**다. 무료 풀이까지 작동하는 정적 사이트가 완성돼 있고, 2026-12-25에 https://uisaju.vercel.app 으로 공개했다. 기존 사이트를 바꾸는 작업이 아니다.
 
 ## 들어 있는 것
 이 폴더를 저장소 루트에 `character-site/` 그대로 둔다. 엔진 진입 파일이 `../../src`를 참조하므로 위치를 바꾸면 경로도 고쳐야 한다.
@@ -88,8 +88,7 @@ npx serve character-site/public                # 눈으로 보기
 ## 할 일
 
 ### 1. 저장소에 넣기
-- `feat/character-site` 브랜치에서 작업하고 PR로 합친다.
-- 저장소가 전체 공개라 이 코드와 인물 사진도 공개된다. 올리기 전에 OWNER에게 확인한다.
+- [x] `feat/character-site` 브랜치와 초안 PR #56. 6개월 베타 동안 합치지 않는다.
 
 ### 2. 공개 전에 채울 것
 - [x] 공유용 제목, 설명, 이미지(1200×630)와 파비콘. 주소 후보 `uisaju.vercel.app`으로 적었으므로 실제 주소가 다르면 `index.html`(canonical, og, JSON-LD), `robots.txt`, `content/pages.mjs`의 `SITE`를 고치고 `build-pages.mjs`를 실행한다. 하나라도 어긋나면 `check.mjs`가 실패한다
@@ -100,9 +99,9 @@ npx serve character-site/public                # 눈으로 보기
 - [ ] 실제 아이폰과 안드로이드에서 시간 입력 칸과 사진 위치 확인
 
 ### 3. 배포
-- 새 Vercel 프로젝트를 만들고 Root Directory를 `character-site`로 정한다. 빌드 없이 `public/`을 그대로 올린다.
+- [x] Vercel 프로젝트 `uisaju`(기존 `sajuanalysis`와 별개). GitHub에 연결하지 않았으므로 **푸시해도 자동으로 배포되지 않는다.**
+- 고친 뒤 다시 배포: 커밋한 `character-site` 폴더에서 `vercel link --project uisaju`(처음 한 번) 뒤 `vercel deploy --prod`. 배포 전에 `check.mjs` 통과와 OWNER 확인을 받는다.
 - 기존 `sajuanalysis` 프로젝트의 설정은 바꾸지 않는다.
-- 미리보기 주소로 OWNER 확인을 받은 뒤 공개한다. 주소 후보는 `uisaju.vercel.app`이고 사용 가능 여부는 확인하지 않았다.
 
 ### 4. 그다음 개선 후보
 - 무료 풀이에서 결제로 넘어갈 때 생년월일을 다시 입력해야 한다. 같은 도메인 아래로 합치거나 안전하게 넘기는 방법을 검토한다. 주소에 생년월일을 넣는 방법은 쓰지 않는다.
