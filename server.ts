@@ -34,6 +34,7 @@ import { FREE_OPEN, isClosedProduct, isOpenProduct } from "./db/productAccess.ts
 import { assertNoPersonalKeys, PersonalDataError, type MyeongsikParams } from "./db/schema.ts";
 import { handleBlogPage, handleBlogView, handleSitemap } from "./api/_lib/blog.ts";
 import { serializeTimestamps } from "./api/_lib/serialize.ts";
+import { setPdfContent } from "./api/_lib/pdf-page.ts";
 import { safeEqual } from "./api/_lib/safe-compare.ts";
 import { resolveSiteUrl, sendCodeEmail } from "./api/_lib/code-email.ts";
 import { isLedgerDbProduct, handleDiaryConfirm, handleDiaryInfo, handleDiaryIntent, handleDiaryStatus, prepareIncludedCalendar } from "./api/_lib/diary/handlers.ts";
@@ -414,32 +415,36 @@ async function startServer() {
         defaultViewport: { width: 794, height: 1123 },
       });
 
-      const page = await browser.newPage();
-      await page.setContent(html, { waitUntil: 'networkidle2', timeout: 30000 });
+      let pdfBuffer: Uint8Array;
+      try {
+        const page = await browser.newPage();
+        await setPdfContent(page, html);
 
-      const pdfBuffer = await page.pdf({
-        format: 'A4',
-        printBackground: true,
-        displayHeaderFooter: true,
-        // ⚠️ 머리말·꼬리말은 본문과 별개 문서로 렌더링돼 페이지가 받아온 웹폰트가 닿지 않는다.
-        //    프로덕션 컨테이너에는 한글 시스템 폰트가 없으므로 한글을 쓰면 두부 글자로 나간다 —
-        //    개발/프로덕션 결과를 맞추기 위해 여기도 영문만 쓴다(api/generate-pdf.ts와 동일).
-        headerTemplate: `
-          <div style="width:100%; padding:0 12mm; font-size:9px; color:#8b6b3e; font-family:serif; display:flex; justify-content:space-between; align-items:center;">
-            <span>UI Saju Report</span>
-            <span>${new Date().toISOString().slice(0, 10)}</span>
-          </div>
-        `,
-        footerTemplate: `
-          <div style="width:100%; padding:0 12mm; font-size:9px; color:#9a7a4a; font-family:serif; display:flex; justify-content:space-between; align-items:center;">
-            <span>UI Saju Premium Report</span>
-            <span><span class="pageNumber"></span> / <span class="totalPages"></span></span>
-          </div>
-        `,
-        margin: { top: '18mm', bottom: '18mm', left: '12mm', right: '12mm' },
-      });
-
-      await browser.close();
+        pdfBuffer = await page.pdf({
+          format: 'A4',
+          printBackground: true,
+          displayHeaderFooter: true,
+          // ⚠️ 머리말·꼬리말은 본문과 별개 문서로 렌더링돼 페이지가 받아온 웹폰트가 닿지 않는다.
+          //    프로덕션 컨테이너에는 한글 시스템 폰트가 없으므로 한글을 쓰면 두부 글자로 나간다 —
+          //    개발/프로덕션 결과를 맞추기 위해 여기도 영문만 쓴다(api/generate-pdf.ts와 동일).
+          headerTemplate: `
+            <div style="width:100%; padding:0 12mm; font-size:9px; color:#8b6b3e; font-family:serif; display:flex; justify-content:space-between; align-items:center;">
+              <span>UI Saju Report</span>
+              <span>${new Date().toISOString().slice(0, 10)}</span>
+            </div>
+          `,
+          footerTemplate: `
+            <div style="width:100%; padding:0 12mm; font-size:9px; color:#9a7a4a; font-family:serif; display:flex; justify-content:space-between; align-items:center;">
+              <span>UI Saju Premium Report</span>
+              <span><span class="pageNumber"></span> / <span class="totalPages"></span></span>
+            </div>
+          `,
+          margin: { top: '18mm', bottom: '18mm', left: '12mm', right: '12mm' },
+        });
+      } finally {
+        // 실패해도 반드시 닫는다 — 안 닫으면 크롬 프로세스가 남는다.
+        await browser.close().catch((e) => console.warn('[generate-pdf] browser.close 실패:', e));
+      }
 
       const safeName = fileName.replace(/[^a-zA-Z0-9가-힣_\-]/g, '_');
       const safeFileName = encodeURIComponent(`${safeName}.pdf`);

@@ -17,6 +17,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import * as fs from 'fs';
 import * as path from 'path';
 import { checkVercelRateLimit, pdfLimiter } from './_lib/rate-limit.js';
+import { setPdfContent } from './_lib/pdf-page.js';
 import { safeEqual } from './_lib/safe-compare.js';
 import { PDF_ALL_FONT_URLS, PDF_SERIF_STACK, buildFontLinkTags } from '../src/lib/pdfFonts.js';
 
@@ -278,86 +279,74 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       headless: true,
     });
 
-    const page = await browser.newPage();
+    let pdfBuffer: Uint8Array;
+    try {
+      const page = await browser.newPage();
 
-    // SSRF 방지: 외부 요청 차단 (폰트 CDN만 허용)
-    await page.setRequestInterception(true);
-    page.on('request', (request) => {
-      const url = request.url();
-      const type = request.resourceType();
+      // SSRF 방지: 외부 요청 차단 (폰트 CDN만 허용)
+      await page.setRequestInterception(true);
+      page.on('request', (request) => {
+        const url = request.url();
+        const type = request.resourceType();
 
-      // 문서 로딩 & data URI 항상 허용
-      if (type === 'document' || url.startsWith('data:')) {
-        return request.continue();
-      }
-      // 폰트 CDN 허용
-      if (ALLOWED_RESOURCE_HOSTS.some((host) => url.includes(host))) {
-        return request.continue();
-      }
-      // 나머지 차단 (SSRF 방지)
-      request.abort();
-    });
+        // 문서 로딩 & data URI 항상 허용
+        if (type === 'document' || url.startsWith('data:')) {
+          return request.continue();
+        }
+        // 폰트 CDN 허용
+        if (ALLOWED_RESOURCE_HOSTS.some((host) => url.includes(host))) {
+          return request.continue();
+        }
+        // 나머지 차단 (SSRF 방지)
+        request.abort();
+      });
 
-    // 한글·한자 폰트 링크를 서버에서도 주입한다 (클라이언트 HTML에 없더라도 최소한 한글은 나오도록).
-    //
-    // ⚠️ 예전에는 Noto Serif/Sans **SC**(간체)를 `body, * { ... !important }`로 강제했는데,
-    //    SC 계열에는 한글 글리프가 없어서 서버리스 Chromium(한글 시스템 폰트 없음)에서
-    //    리포트 한글이 통째로 두부 글자로 나갔다. KR 계열로 바꾸고, 문서가 스스로 정한
-    //    명조/고딕 의도를 덮지 않도록 <head> 맨 앞에 낮은 우선순위로 넣는다.
-    //    (문서 자신의 규칙이 뒤에 오므로 이긴다 — pdfFonts.ts 참고)
-    const serverFontInjection = `
+      // 한글·한자 폰트 링크를 서버에서도 주입한다 (클라이언트 HTML에 없더라도 최소한 한글은 나오도록).
+      //
+      // ⚠️ 예전에는 Noto Serif/Sans **SC**(간체)를 `body, * { ... !important }`로 강제했는데,
+      //    SC 계열에는 한글 글리프가 없어서 서버리스 Chromium(한글 시스템 폰트 없음)에서
+      //    리포트 한글이 통째로 두부 글자로 나갔다. KR 계열로 바꾸고, 문서가 스스로 정한
+      //    명조/고딕 의도를 덮지 않도록 <head> 맨 앞에 낮은 우선순위로 넣는다.
+      //    (문서 자신의 규칙이 뒤에 오므로 이긴다 — pdfFonts.ts 참고)
+      const serverFontInjection = `
 ${buildFontLinkTags(PDF_ALL_FONT_URLS)}
 <style>
 body { font-family: ${PDF_SERIF_STACK}; }
 </style>`;
-    const processedHtml = /<head[^>]*>/i.test(html)
-      ? html.replace(/<head[^>]*>/i, (headTag) => `${headTag}${serverFontInjection}`)
-      : `${serverFontInjection}${html}`;
+      const processedHtml = /<head[^>]*>/i.test(html)
+        ? html.replace(/<head[^>]*>/i, (headTag) => `${headTag}${serverFontInjection}`)
+        : `${serverFontInjection}${html}`;
 
-    // HTML 주입 후 폰트 로딩까지 대기
-    // networkidle0: 모든 네트워크 요청(폰트 다운로드 포함) 완료 후
-    await page.setContent(processedHtml, { waitUntil: 'networkidle0', timeout: 60_000 });
-    // 특정 한자 문자로 폰트 강제 로드
-    try {
-      await page.evaluate(async () => {
-        await (document as any).fonts.ready;
-        // 한글·한자를 함께 물려 서브셋이 전부 내려오도록 강제한다.
-        const cjkChars = '甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉戌亥갑을병정무기경신임계';
-        const weights = ['400', '700'];
-        const fonts = ['Noto Serif KR', 'Noto Sans KR'];
-        await Promise.allSettled(
-          fonts.flatMap(f => weights.map(w => (document as any).fonts.load(`${w} 1em "${f}"`, cjkChars)))
-        );
+      // HTML 주입 후 폰트 로딩까지 대기 (networkidle을 쓰지 않는 이유는 pdf-page.ts 참고)
+      await setPdfContent(page, processedHtml);
+
+      const issueDate = new Date().toISOString().slice(0, 10);
+
+      // PDF 생성 (브라우저 네이티브 인쇄 엔진 사용 → oklch/oklab 완벽 지원)
+      pdfBuffer = await page.pdf({
+        format: 'A4',
+        printBackground: true,
+        displayHeaderFooter: true,
+        // ⚠️ 머리말·꼬리말은 본문과 별개 문서로 렌더링돼 페이지가 받아온 웹폰트가 닿지 않는다.
+        //    컨테이너에 한글 시스템 폰트가 없으므로 여기에 한글을 쓰면 두부 글자로 나간다 — 영문만 쓸 것.
+        headerTemplate: `
+          <div style="width:100%; padding:0 12mm; font-size:9px; color:#8b6b3e; font-family:serif; display:flex; justify-content:space-between; align-items:center;">
+            <span>UI Saju Report</span>
+            <span>${issueDate}</span>
+          </div>
+        `,
+        footerTemplate: `
+          <div style="width:100%; padding:0 12mm; font-size:9px; color:#9a7a4a; font-family:serif; display:flex; justify-content:space-between; align-items:center;">
+            <span>UI Saju Premium Report</span>
+            <span><span class="pageNumber"></span> / <span class="totalPages"></span></span>
+          </div>
+        `,
+        margin: { top: '18mm', bottom: '18mm', left: '12mm', right: '12mm' },
       });
-    } catch {}
-    // 폰트 렌더링 안정화 대기
-    await new Promise(r => setTimeout(r, 1500));
-
-    const issueDate = new Date().toISOString().slice(0, 10);
-
-    // PDF 생성 (브라우저 네이티브 인쇄 엔진 사용 → oklch/oklab 완벽 지원)
-    const pdfBuffer = await page.pdf({
-      format: 'A4',
-      printBackground: true,
-      displayHeaderFooter: true,
-      // ⚠️ 머리말·꼬리말은 본문과 별개 문서로 렌더링돼 페이지가 받아온 웹폰트가 닿지 않는다.
-      //    컨테이너에 한글 시스템 폰트가 없으므로 여기에 한글을 쓰면 두부 글자로 나간다 — 영문만 쓸 것.
-      headerTemplate: `
-        <div style="width:100%; padding:0 12mm; font-size:9px; color:#8b6b3e; font-family:serif; display:flex; justify-content:space-between; align-items:center;">
-          <span>UI Saju Report</span>
-          <span>${issueDate}</span>
-        </div>
-      `,
-      footerTemplate: `
-        <div style="width:100%; padding:0 12mm; font-size:9px; color:#9a7a4a; font-family:serif; display:flex; justify-content:space-between; align-items:center;">
-          <span>UI Saju Premium Report</span>
-          <span><span class="pageNumber"></span> / <span class="totalPages"></span></span>
-        </div>
-      `,
-      margin: { top: '18mm', bottom: '18mm', left: '12mm', right: '12mm' },
-    });
-
-    await browser.close();
+    } finally {
+      // 실패해도 반드시 닫는다 — 안 닫으면 크롬 프로세스가 남는다.
+      await browser.close().catch((e) => console.warn('[generate-pdf] browser.close 실패:', e));
+    }
 
     // 안전한 파일명 처리
     const safeName = (fileName ?? 'report').replace(/[^a-zA-Z0-9가-힣_\-]/g, '_');
