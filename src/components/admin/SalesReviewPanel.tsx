@@ -67,12 +67,12 @@ const FEEDBACK_QUESTION_LABEL: Record<string, string> = {
 
 const PRODUCT_LABEL: Record<string, string> = {
   premium: '평생 사주',
-  yearly2027: '2027 신년운세',
+  yearly2027: '2027 신년운세(묶음·단품)',
   yearly2026: '2026 일년운세',
   jobCareer: '직업·재물운',
   loveMarriage: '연애·결혼운',
-  diary2027: '2027 운세 다이어리',
-  calendar2027: '2027 운세 캘린더',
+  diary2027: '2027 종합 묶음·운세다이어리 단품',
+  calendar2027: '2027 운세캘린더',
 };
 
 const REJECT_TAGS = ['형식 오류', '근거 부족', '톤 부적절', '금칙어 위반', '기타'];

@@ -26,6 +26,7 @@ import { getFeedbackStats } from '../db/feedback.js';
 import { isAdminRequest } from './code.js';
 import { resolveSiteUrl, sendCodeEmail } from './_lib/code-email.js';
 import { isLedgerDbProduct, handleDiaryConfirm, handleDiaryIntent, prepareIncludedCalendar } from './_lib/diary/handlers.js';
+import { skuOf, YEARLY_SOLO_PRICE, YEARLY_SOLO_SKU } from '../src/lib/diary/products.js';
 
 /**
  * 결제 통합 엔드포인트 (함수 12개 한도 대응 — vercel.json rewrite가
@@ -160,8 +161,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
       if (myeongsik) assertNoPersonalKeys(myeongsik as unknown as Record<string, unknown>);
 
-      // 신년운세 — 운세 캘린더 주문을 함께 넣는다(정보 부족·대장 불가면 토스 승인 전에 거부)
-      const calendar = await prepareIncludedCalendar(product, body.calendarInfo, orderNo);
+      // 신년운세 묶음 — 운세 캘린더 주문을 함께 넣는다(정보 부족·대장 불가면 토스 승인 전에 거부). 단품(ys- 주문)은 4,900원·캘린더 없음
+      const sku = skuOf(product, orderNo);
+      const calendar = await prepareIncludedCalendar(sku, body.calendarInfo, orderNo);
       if (calendar.error) return res.status(calendar.error.status).json(calendar.error.body);
 
       const result = await confirmPaymentAndPersist(db, toss, {
@@ -169,6 +171,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         paymentKey,
         amount,
         product,
+        expectedAmount: sku === YEARLY_SOLO_SKU ? YEARLY_SOLO_PRICE : undefined,
         myeongsik: myeongsik ?? null,
         afterPersist: calendar.afterPersist,
       });
@@ -176,7 +179,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // 이미 처리된 주문(새로고침 재승인)은 중복 발송하지 않는다.
       const emailSent = result.alreadyProcessed
         ? false
-        : await sendCodeEmail({ to: body.email, code: result.code, product, siteUrl: resolveSiteUrl(req.headers) });
+        : await sendCodeEmail({ to: body.email, code: result.code, product: sku, siteUrl: resolveSiteUrl(req.headers) });
       return res.status(200).json({
         ok: true,
         alreadyProcessed: result.alreadyProcessed,

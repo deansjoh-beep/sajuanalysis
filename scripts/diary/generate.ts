@@ -1,5 +1,5 @@
 /**
- * 다이어리 생성기 — 대장 주문 1건 → 신년운세 + 다이어리 5권 + 운세 캘린더 PDF 묶음(OWNER 2026-12-25).
+ * 운세 PDF 생성기 — 대장 상품별 결과물(OWNER 2026-12-25): PDF = 신년운세 + 다이어리 5권 + 운세 캘린더, DRY = 다이어리 5권, CAL = 운세 캘린더.
  *
  * 지금 연결된 것: 입력 검증 → 만세력 4기둥(사이트와 같은 buildMyeongsikFromBirth).
  * 준비된 것: 용신 → profile → 날짜 등급·대운 교체일(engine/plan.ts planDiary, 3단계),
@@ -34,12 +34,12 @@ export function planFromJob(job: DiaryJob, year = FORTUNE_YEAR): DiaryPlan {
 
 /**
  * 상품별 엔진 준비 여부.
- * - PDF(다이어리): HANDOFF.md 2~4단계 — 렌더·profile·LLM 작가.
+ * - PDF(신년운세+다이어리+캘린더)·DRY(다이어리만): HANDOFF.md 2~4단계 — 렌더·profile·LLM 작가.
  * - CAL(운세 캘린더, 9절): engine/calendar.ts — annual-saju-calendar 스킬 render.py 이식(A4 가로 14쪽).
  *   다이어리와 같은 profile·날짜 등급·작가 글(DiaryContent)을 쓴다 — 두 상품을 함께 사면 글은 한 번만 쓴다.
  *   품질 검사는 해설 누락 0건 + 넘침 0건 + 정확히 14쪽(batchCore.qualityIssues).
  */
-export const ENGINE_READY: Record<FortuneKind, boolean> = { PDF: true, CAL: true };
+export const ENGINE_READY: Record<FortuneKind, boolean> = { PDF: true, DRY: true, CAL: true };
 
 /** 대장 값 → 생년월일 입력값. 입력이 깨져 있으면 사람이 알아볼 수 있는 오류(실패횟수로 셈). */
 export function birthFromJob(job: DiaryJob): BirthFormInput {
@@ -80,7 +80,7 @@ export async function generateFortune(person: DiaryJob, kinds: FortuneKind[], op
   }
   const out: Partial<Record<FortuneKind, GeneratedFiles>> = {};
   // 글은 한 번만 쓴다 — 다이어리와 캘린더가 같은 content 를 쓴다. 글 검사에 남은 문제는 두 상품 모두의 issues 가 된다.
-  // 신년운세는 다른 글이라 동시에 쓴다. 실패해도 함께 산 캘린더 주문은 나가도록 다이어리 묶음의 문제로만 남긴다.
+  // 신년운세는 다른 글이라 동시에 쓴다. 실패해도 함께 산 캘린더 주문은 나가도록 종합 묶음의 문제로만 남긴다.
   const [w, yearly] = await Promise.all([
     writeContent(plan, FORTUNE_YEAR, { name: person.name }, opts.llm ?? anthropicWriter()),
     kinds.includes('PDF')
@@ -90,16 +90,15 @@ export async function generateFortune(person: DiaryJob, kinds: FortuneKind[], op
         }))
       : null,
   ]);
-  // 캘린더는 다이어리 묶음에도, 단품·신년운세 포함분에도 같은 파일이 들어간다
-  const cal = await renderCalendar(calendarInput(plan, w.content));
-  if (kinds.includes('PDF')) {
+  // 캘린더는 종합 묶음에도, 단품·신년운세 포함분에도 같은 파일이 들어간다
+  const cal = kinds.includes('PDF') || kinds.includes('CAL') ? await renderCalendar(calendarInput(plan, w.content)) : null;
+  if (kinds.includes('PDF') || kinds.includes('DRY')) {
     const r = await renderDiaryBooks(diaryInput(plan, w.content));
-    out.PDF = {
-      files: { ...(yearly?.pdf ? { yearly: yearly.pdf } : {}), ...r.files, ...cal.files },
-      issues: [...(yearly?.issues ?? []), ...w.issues, ...r.issues, ...cal.issues],
-    };
+    const issues = [...w.issues, ...r.issues];
+    if (kinds.includes('PDF')) out.PDF = { files: { ...(yearly?.pdf ? { yearly: yearly.pdf } : {}), ...r.files, ...cal?.files }, issues: [...(yearly?.issues ?? []), ...issues, ...(cal?.issues ?? [])] };
+    if (kinds.includes('DRY')) out.DRY = { files: r.files, issues };
   }
-  if (kinds.includes('CAL')) out.CAL = { files: cal.files, issues: [...w.issues, ...cal.issues] };
+  if (cal && kinds.includes('CAL')) out.CAL = { files: cal.files, issues: [...w.issues, ...cal.issues] };
   return out;
 }
 

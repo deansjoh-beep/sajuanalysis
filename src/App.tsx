@@ -1,3 +1,4 @@
+import { catalogItem, type CatalogId } from './lib/productCatalog';
 import React, { Suspense, useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { GoogleGenAI, Type } from "@google/genai";
 import { 
@@ -79,6 +80,7 @@ const LazyBlogTab = React.lazy(() => import("./components/tabs/BlogTab").then((m
 const LazyCodeLookupTab = React.lazy(() => import("./components/tabs/CodeLookupTab"));
 const LazyCheckoutTab = React.lazy(() => import("./components/tabs/CheckoutTab"));
 const LazyDiaryTab = React.lazy(() => import("./components/tabs/DiaryTab"));
+const LazyFreeTab = React.lazy(() => import("./components/tabs/FreeTab"));
 
 // 리포트 구매·조회 탭 정식 오픈(무료 개방). 상품별 개방 여부는 db/productAccess.ts가 관리한다.
 // 전체를 다시 "준비 중"으로 닫으려면 true로 되돌린다.
@@ -128,12 +130,16 @@ const App: React.FC = () => {
   const [showReportMakerPage] = useState(isReportMakerRoute);
 
   // Navigation
-  const [activeTab, setActiveTab] = useState<"welcome" | "dashboard" | "taekil" | "chat" | "report" | "guide" | "blog" | "daily" | "lookup" | "checkout" | "diary" | "calendar">(
+  const [activeTab, setActiveTab] = useState<"welcome" | "dashboard" | "taekil" | "chat" | "report" | "guide" | "blog" | "daily" | "lookup" | "checkout" | "diary" | "diaryOnly" | "calendar" | "free">(
     // 토스 결제 후 successUrl/failUrl로 복귀하면 결제 탭에서 승인 처리를 이어받는다.
     typeof window !== "undefined" && /[?&]checkout=(return|fail)/.test(window.location.search) ? "checkout"
       // 운세 캘린더 상품 페이지(/calendar) — 결제 복귀·정보 입력 링크도 같은 경로(/calendar?diary=…, /calendar#info=)
       : typeof window !== "undefined" && /^\/calendar(\/|$)/.test(window.location.pathname) ? "calendar"
-      // 운세 다이어리 상품 페이지(/diary) · 결제 복귀(?diary=return|fail) · 정보 입력 링크(/diary#info=)
+      // 운세다이어리 단품(/diary-only) — 결제 복귀도 같은 경로라 /diary 보다 먼저 본다
+      : typeof window !== "undefined" && /^\/diary-only(\/|$)/.test(window.location.pathname) ? "diaryOnly"
+      // 무료 사주·일진 캘린더(/free)
+      : typeof window !== "undefined" && /^\/free(\/|$)/.test(window.location.pathname) ? "free"
+      // 신년운세 종합 묶음 상품 페이지(/diary) · 결제 복귀(?diary=return|fail) · 정보 입력 링크(/diary#info=)
       : typeof window !== "undefined" && (/^\/diary(\/|$)/.test(window.location.pathname) || /[?&]diary=(return|fail)/.test(window.location.search)) ? "diary"
       // 블로그 목록·글(/blog, /blog/:id) — 글 선택은 useBlogTabState 가 주소를 보고 한다
       : typeof window !== "undefined" && parseBlogPath(window.location.pathname).isBlog ? "blog"
@@ -142,7 +148,11 @@ const App: React.FC = () => {
   // 랜딩 상품 카드에서 고른 상품 — "사용자가 명시적으로 고른 것"만 담는다(1회성).
   // ⚠️ 기본값을 특정 상품으로 두면 안 된다. 그러면 아무것도 고르지 않고 네비 '리포트 구매'로
   //    들어온 경우와 구분되지 않아 구매 탭이 선택 화면을 건너뛴다(2026-07 평생 사주 무료 오픈 때 발생).
-  const [orderProductType, setOrderProductType] = useState<'premium' | 'yearly2026' | 'jobCareer' | 'loveMarriage' | 'yearly2027' | null>(null);
+  const [orderProductType, setOrderProductType] = useState<CatalogId | null>(() => {
+    // 상품 바로가기 주소(?tab=checkout&product=…) — 다이어리·캘린더는 전용 페이지 주소를 쓴다
+    const item = typeof window !== 'undefined' ? catalogItem(new URLSearchParams(window.location.search).get('product')) : null;
+    return item && !item.kind ? item.id : null;
+  });
   // 리포트 생성 완료 시 조회 탭이 자동 조회할 코드 (CheckoutTab onReportReady → CodeLookupTab initialCode)
   const [lookupAutoCode, setLookupAutoCode] = useState<string | null>(null);
   const [guideSubPage, setGuideSubPage] = useState<"main" | "privacy" | "terms" | "refund" | "about" | "contact" | "taekil">("main");
@@ -328,7 +338,7 @@ const App: React.FC = () => {
       // 'daily'(오늘의 운세)는 탭 미배선 상태 — 렌더 분기가 생기기 전까지 허용하면 빈 화면이 되므로 제외.
       // (과거 푸시의 ?tab=daily 링크는 기본 탭인 랜딩으로 폴백된다)
       const tab = params.get('tab');
-      const allowed = ['welcome', 'dashboard', 'chat', 'report', 'guide', 'blog', 'checkout', 'lookup', 'taekil', 'diary', 'calendar'];
+      const allowed = ['welcome', 'dashboard', 'chat', 'report', 'guide', 'blog', 'checkout', 'lookup', 'taekil', 'diary', 'diaryOnly', 'calendar', 'free'];
       if (tab && allowed.includes(tab)) {
         setActiveTab(tab as any);
       }
@@ -1263,21 +1273,39 @@ const App: React.FC = () => {
           <AnimatePresence mode="wait">
           {activeTab === "welcome" && (
             <WelcomeTab
-              userData={userData}
               setActiveTab={setActiveTab}
               setOrderProductType={setOrderProductType}
               openReviewModal={openReviewModal}
               reviewsRefreshKey={reviewsRefreshKey}
               recommendedPosts={recommendedPosts}
               onPostClick={blogTab.handlePostClick}
-              currentSeoulYear={currentSeoulYear}
-              onTeaserManse={handleTeaserToManse}
-              onTeaserCheckout={handleTeaserToCheckout}
               onOpenPolicy={(page) => {
                 setGuideSubPage(page);
                 setActiveTab('guide');
               }}
             />
+          )}
+
+          {activeTab === "free" && (
+            <Suspense fallback={<div className="absolute inset-0 flex items-center justify-center bg-paper-50 text-ink-500 text-[14px]">불러오는 중...</div>}>
+              <LazyFreeTab
+                currentSeoulYear={currentSeoulYear}
+                initialBirth={userData}
+                onSubmitted={handleTeaserToCheckout}
+                onOpenManse={handleTeaserToManse}
+                onOpenCheckout={(input) => {
+                  handleTeaserToCheckout(input);
+                  setActiveTab('checkout');
+                }}
+                onOpenPrivacy={() => {
+                  setGuideSubPage('privacy');
+                  setActiveTab('guide');
+                }}
+                onWriteReview={() => openReviewModal('welcome-teaser')}
+                onGetReport={() => setActiveTab('checkout')}
+                onGoLookup={() => setActiveTab('lookup')}
+              />
+            </Suspense>
           )}
 
           {activeTab === "dashboard" && (
@@ -1329,17 +1357,17 @@ const App: React.FC = () => {
                     setActiveTab('guide');
                   }}
                   memberUid={user?.uid ?? null}
-                  onOpenDiary={(kind) => setActiveTab(kind === 'CAL' ? 'calendar' : 'diary')}
+                  onOpenDiary={(kind) => setActiveTab(kind === 'CAL' ? 'calendar' : kind === 'DRY' ? 'diaryOnly' : 'diary')}
                 />
               </Suspense>
             )
           )}
 
-          {(activeTab === "diary" || activeTab === "calendar") && (
+          {(activeTab === "diary" || activeTab === "diaryOnly" || activeTab === "calendar") && (
             <Suspense fallback={<div className="absolute inset-0 flex items-center justify-center bg-paper-50 text-ink-500 text-[14px]">불러오는 중...</div>}>
               <LazyDiaryTab
                 key={activeTab}
-                kind={activeTab === "calendar" ? "CAL" : "PDF"}
+                kind={activeTab === "calendar" ? "CAL" : activeTab === "diaryOnly" ? "DRY" : "PDF"}
                 userData={userData}
                 setUserData={setUserData}
                 currentSeoulYear={currentSeoulYear}

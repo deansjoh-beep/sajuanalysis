@@ -53,6 +53,8 @@ async function fetchReportCover(code: string, product: string): Promise<{ produc
 interface LookupOrder {
   orderId: string;
   product: string;
+  /** 판매 단위 — 신년운세 단품(yearly2027Solo)은 캘린더가 없다 */
+  sku: string;
   status: string;
   amount: number;
   followupRemaining: number;
@@ -82,13 +84,15 @@ interface LookupResult {
 }
 
 const PRODUCT_LABEL: Record<string, string> = {
-  premium: '평생 사주 리포트',
+  premium: '인생가이드북',
   yearly2027: '2027 신년운세 리포트',
+  yearly2027Solo: '2027 신년운세 리포트 (단품)',
   yearly2026: '2026 일년운세 리포트',
   jobCareer: '직업·재물운 리포트',
-  loveMarriage: '연애·결혼운 리포트',
-  diary2027: '2027 운세 다이어리',
-  calendar2027: '2027 운세 캘린더',
+  loveMarriage: '연애·결혼운 가이드북',
+  diary2027: '2027 신년운세 종합 묶음',
+  diary2027Solo: '2027 운세다이어리',
+  calendar2027: '2027 운세캘린더',
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -604,7 +608,7 @@ export default function CodeLookupTab({
 
   // 신년운세에 포함된 14쪽 운세 캘린더(밤 배치)가 대장에 있는지 — 포함되기 전 주문(false)에만 예전 12쪽 일진 캘린더를 보인다.
   const [calendarFound, setCalendarFound] = useState<{ code: string; found: boolean | null } | null>(null);
-  const hasIncludedCalendar = Boolean(result?.orders.some((o) => includesFortuneCalendar(o.product) && o.status !== 'refunded'));
+  const hasIncludedCalendar = Boolean(result?.orders.some((o) => includesFortuneCalendar(o.sku) && o.status !== 'refunded'));
   const hasDiaryOrder = Boolean(result?.orders.some((o) => isDiaryProduct(o.product) && o.status !== 'refunded'));
 
   // 결제 완료(paid) 상태로 남아 있는데 리포트가 없는 주문 = 생성 중 이탈로 미생성.
@@ -682,8 +686,8 @@ export default function CodeLookupTab({
     if (!result?.myeongsik) return [] as number[];
     const years = result.orders
       .filter((o) => o.status !== 'refunded')
-      .filter((o) => !includesFortuneCalendar(o.product) || (calendarFound?.code === code && calendarFound.found === false))
-      .map((o) => getYearlyFortuneTargetYear(o.product))
+      .filter((o) => !includesFortuneCalendar(o.sku) || (calendarFound?.code === code && calendarFound.found === false))
+      .map((o) => getYearlyFortuneTargetYear(o.sku)) // 단품은 연간 캘린더 없음
       .filter((y): y is number => y !== null);
     return Array.from(new Set(years)).sort((a, b) => b - a);
   }, [result, calendarFound, code]);
@@ -874,7 +878,7 @@ export default function CodeLookupTab({
                   {result.orders.map((o) => (
                     <div key={o.orderId} className="flex items-center justify-between border-t border-ink-300/20 pt-2">
                       <div>
-                        <p className="text-[14px] text-ink-900">{PRODUCT_LABEL[o.product] ?? o.product}</p>
+                        <p className="text-[14px] text-ink-900">{PRODUCT_LABEL[o.sku] ?? PRODUCT_LABEL[o.product] ?? o.product}</p>
                         <p className="text-[12px] text-ink-500">
                           {isDiaryProduct(o.product)
                             ? (STATUS_LABEL[o.status] ?? o.status)

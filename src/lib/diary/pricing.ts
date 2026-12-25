@@ -20,11 +20,14 @@ export type PdfPriceTier = PriceTier;
 
 const LAUNCH_UNTIL = '2027-03-31T23:59:59+09:00';
 
-/** 다이어리(PDF 5권 세트) */
+/** 2027 신년운세 종합 묶음(신년운세 + 운세다이어리 5권 + 운세캘린더) */
 export const PDF_PRICE_SCHEDULE: readonly PriceTier[] = [
   { until: LAUNCH_UNTIL, amount: 9900, label: '출시 기념가' },
   { until: null, amount: 19900, label: null },
 ];
+
+/** 운세다이어리 단품(5권) — 4,900원 고정(OWNER 2026-12-25). 기간 가격은 정해지지 않았다. */
+export const DIARY_SOLO_PRICE_SCHEDULE: readonly PriceTier[] = [{ until: null, amount: 4900, label: null }];
 
 /** 운세 캘린더(A4 가로 14쪽) — 8절과 같은 구조·같은 전환일 */
 export const CAL_PRICE_SCHEDULE: readonly PriceTier[] = [

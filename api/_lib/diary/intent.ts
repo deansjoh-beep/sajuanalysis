@@ -6,7 +6,7 @@ import { FORTUNE_KINDS, FORTUNE_PRODUCTS, type FortuneKind } from '../../../src/
  * 다이어리·운세 캘린더 결제 의도(주문 생성) — HANDOFF_PHASE2 8·9절.
  *
  * 결제창을 열기 전에 서버가 그 순간의 가격으로 금액을 정하고, 그 금액을 토스 orderId 안에
- * 서명해 넣는다: `{dy|dc}-{난수}{생성시각36}-{금액}-{서명}` (dy = 다이어리, dc = 운세 캘린더).
+ * 서명해 넣는다: `{dy|do|dc}-{난수}{생성시각36}-{금액}-{서명}` (dy = 다이어리 묶음, do = 다이어리 단품, dc = 운세 캘린더).
  * 승인 때는 이 서명을 검증해 "주문 생성 때 정해 둔 금액"과 요청 금액을 비교한다.
  * → 3월 31일 23:59에 주문을 만들고 4월 1일 0시 넘어 결제해도 기념가 그대로 승인된다.
  * → 클라이언트가 금액·상품·생성 시각을 바꾸면 서명이 깨져 거부된다.
@@ -57,7 +57,7 @@ const INVALID = '주문 정보가 올바르지 않아요. 처음부터 다시 �
 
 /** 승인 때 — 서명·유효 시간 검증 후 상품과 주문 생성 때 고정된 금액을 돌려준다 */
 export function verifyDiaryIntent(orderId: string, now: Date = new Date()): DiaryIntent {
-  const m = /^(dy|dc)-([0-9a-f]{12})([0-9a-z]+)-(\d+)-([A-Za-z0-9_-]{22})$/.exec(orderId);
+  const m = /^(dy|do|dc)-([0-9a-f]{12})([0-9a-z]+)-(\d+)-([A-Za-z0-9_-]{22})$/.exec(orderId);
   if (!m) throw new DiaryIntentError('INTENT_INVALID', INVALID);
   const [, prefix, nonce, created36, amountStr, sig] = m;
   const kind = FORTUNE_KINDS.find((k) => FORTUNE_PRODUCTS[k].intentPrefix === prefix);

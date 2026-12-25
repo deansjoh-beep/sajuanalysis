@@ -33,6 +33,10 @@ describe('buildCodeEmail', () => {
       expect(body).toContain('2027 운세 캘린더 PDF(A4 가로 14쪽)');
       expect(body).not.toContain('저장되지 않습니다');
     }
+    const solo = buildCodeEmail({ code: 'ABC234', product: 'yearly2027Solo', siteUrl: null });
+    expect(solo.subject).toContain('2027 신년운세 리포트');
+    expect(solo.text).not.toContain('운세 캘린더');
+    expect(solo.text).toContain('저장되지 않습니다');
     const job = buildCodeEmail({ code: 'ABC234', product: 'jobCareer', siteUrl: null });
     expect(job.text).toContain('이번 달·다음 달 일진 캘린더');
     expect(job.html).toContain('이번 달·다음 달 일진 캘린더');

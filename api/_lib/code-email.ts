@@ -13,12 +13,13 @@ import { includesFortuneCalendar } from '../../src/lib/diary/products.js';
 
 const PRODUCT_LABELS: Record<string, string> = {
   yearly2027: '2027 신년운세 리포트',
-  diary2027: '2027 운세 다이어리',
-  calendar2027: '2027 운세 캘린더',
+  yearly2027Solo: '2027 신년운세 리포트',
+  diary2027: '2027 신년운세 종합 묶음',
+  calendar2027: '2027 운세캘린더',
   yearly2026: '2026 일년운세 리포트',
-  premium: '평생 사주 리포트',
+  premium: '인생가이드북',
   jobCareer: '직업·재물운 리포트',
-  loveMarriage: '연애·결혼운 리포트',
+  loveMarriage: '연애·결혼운 가이드북',
 };
 
 // 실무형 검증 — RFC 전체가 아니라 오타·주입을 막는 수준. 254자 제한은 SMTP 상한.
@@ -68,7 +69,7 @@ export function buildCodeEmail(params: { code: string; product: string; siteUrl:
     : '입력하신 이메일 주소는 이 메일 발송에만 사용되었으며 저장되지 않습니다.';
   const subject = `[유아이 사주] ${label} 사주 코드 안내`;
   const text = [
-    `${label}가 발급되었습니다.`,
+    `${label}${/북$/.test(label) ? '이' : '가'} 발급되었습니다.`,
     '',
     `사주 코드: ${params.code}`,
     '',
@@ -81,7 +82,7 @@ export function buildCodeEmail(params: { code: string; product: string; siteUrl:
     privacyNote,
   ].join('\n');
   const html = `<div style="font-family:-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#1f1f1f">
-  <p style="font-size:14px;line-height:1.6;margin:0 0 16px">${label}가 발급되었습니다.</p>
+  <p style="font-size:14px;line-height:1.6;margin:0 0 16px">${label}${/북$/.test(label) ? '이' : '가'} 발급되었습니다.</p>
   <div style="border:1px solid #ddd;border-radius:12px;padding:16px;text-align:center;margin:0 0 16px">
     <p style="font-size:12px;color:#777;margin:0 0 4px">사주 코드</p>
     <p style="font-size:26px;font-weight:bold;letter-spacing:4px;margin:0">${params.code}</p>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { FORTUNE_PRODUCTS, type FortuneKind } from '../../lib/diary/products';
+import { FORTUNE_PRODUCTS, josa, type FortuneKind } from '../../lib/diary/products';
 
 /**
  * 사주 코드 페이지의 운세 다이어리·운세 캘린더 진행 상태 — 접수됨 → 만드는 중 → 내려받기.
@@ -27,14 +27,14 @@ const STEPS: Array<{ key: Stage; label: string }> = [
 const stageText = (kind: FortuneKind): Record<Stage, string> => {
   const noun = FORTUNE_PRODUCTS[kind].noun;
   return {
-  waitingInfo: `${noun}를 만들려면 태어난 날짜와 시각이 필요해요. 메일로 보내 드린 입력 링크에서 정보를 넣어 주세요.`,
+  waitingInfo: `${josa(noun, '을', '를')} 만들려면 태어난 날짜와 시각이 필요해요. 메일로 보내 드린 입력 링크에서 정보를 넣어 주세요.`,
   received: '주문이 접수됐어요. 오늘 밤 9시에 만들기 시작해서 내일 아침까지 메일로 알려 드릴게요.',
-  generating: `지금 ${noun}를 만들고 있어요. 끝나면 메일로 알려 드릴게요.`,
+  generating: `지금 ${josa(noun, '을', '를')} 만들고 있어요. 끝나면 메일로 알려 드릴게요.`,
   ready:
     kind === 'CAL'
-      ? '운세 캘린더가 완성됐어요. 아래에서 내려받으세요. A4 가로로 인쇄하면 돼요.'
-      : '주문하신 PDF가 완성됐어요. 아래에서 내려받으세요. 다이어리는 A5 크기로 양면 인쇄하면 돼요.',
-  problem: `${noun}를 만드는 중에 확인이 필요한 부분이 생겼어요. 확인한 뒤 다시 만들어 메일로 알려 드릴게요.`,
+      ? '운세캘린더가 완성됐어요. 아래에서 내려받으세요. A4 가로로 인쇄하면 돼요.'
+      : `주문하신 PDF가 완성됐어요. 아래에서 내려받으세요. 다이어리는 A5 크기로 양면${kind === 'PDF' ? ', 운세캘린더는 A4 가로로' : ''} 인쇄하면 돼요.`,
+  problem: `${josa(noun, '을', '를')} 만드는 중에 확인이 필요한 부분이 생겼어요. 확인한 뒤 다시 만들어 메일로 알려 드릴게요.`,
   };
 };
 

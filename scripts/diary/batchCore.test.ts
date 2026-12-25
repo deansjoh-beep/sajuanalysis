@@ -55,7 +55,7 @@ const calRow: Row = { ...base, 주문ID: 'SS-20261221-0001', 채널: '스마트�
 
 /** 페이지 객체 n개짜리 가짜 PDF */
 const fakePdf = (pages: number) => Buffer.from(`%PDF-1.4\n<< /Type /Pages /Count ${pages} >>\n${'<< /Type /Page >>\n'.repeat(pages)}%%EOF`);
-/** 다이어리 묶음 — 신년운세 + 5권 + 운세 캘린더 */
+/** 종합 묶음 — 신년운세 + 5권 + 운세 캘린더 */
 const diaryOut = (pages = 32): GeneratedFiles => ({
   files: { yearly: fakePdf(11), ...Object.fromEntries(DIARY_EDITIONS.map((e) => [e, fakePdf(pages)])), calendar: fakePdf(14) },
   issues: [],
@@ -133,7 +133,7 @@ describe('diary-batch runBatch', () => {
     expect(mails).toHaveLength(2);
   });
 
-  it('다이어리 주문은 신년운세·다이어리 5권·캘린더 7개를 올리고, 표지 코드는 다이어리 주문의 것', async () => {
+  it('종합 묶음 주문은 신년운세·다이어리 5권·캘린더 7개를 올리고, 표지 코드는 다이어리 주문의 것', async () => {
     const { tab } = memoryLedger([calRow, base]); // 캘린더 행이 먼저 있어도
     const uploaded: string[][] = [];
     const leads: string[] = [];
@@ -145,7 +145,7 @@ describe('diary-batch runBatch', () => {
     expect(uploaded).toEqual([['CD-EFGHJK', 'calendar'], ['AB-CDEFGH', 'yearly', 'annual', 'q1', 'q2', 'q3', 'q4', 'calendar']]);
   });
 
-  it.each(['yearly', 'calendar'] as const)('묶음에서 %s 가 빠지면 다이어리를 보내지 않는다', async (missing) => {
+  it.each(['yearly', 'q3', 'calendar'] as const)('묶음에서 %s 가 빠지면 다이어리를 보내지 않는다', async (missing) => {
     const { tab, get } = memoryLedger([base]);
     const out = diaryOut();
     delete out.files[missing];

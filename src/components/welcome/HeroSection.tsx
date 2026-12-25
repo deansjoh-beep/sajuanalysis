@@ -1,46 +1,17 @@
-import type { RefObject } from 'react';
 import { motion } from 'motion/react';
 import { ChevronDown } from 'lucide-react';
 import { BrushText } from './BrushText';
 import { InkRevealText } from './InkRevealText';
 import { HeroMenu } from './HeroMenu';
-import { HeroSajuTeaser } from './HeroSajuTeaser';
-import type { TeaserInput } from '../../lib/landingTeaser';
-import type { UserData } from '../../types/app';
+import type { CatalogItem } from '../../lib/productCatalog';
 
 interface HeroSectionProps {
   onScrollClick: () => void;
-  currentSeoulYear: number;
-  initialBirth: UserData;
-  onSubmitted: (input: TeaserInput) => void;
-  onOpenManse: (input: TeaserInput) => void;
-  onOpenCheckout: (input: TeaserInput) => void;
-  onOpenPrivacy: () => void;
-  onWriteReview: () => void;
-  /** 무료사주 입력 폼 위치 — 바로가기·하단 CTA가 여기로 스크롤한다 */
-  teaserRef: RefObject<HTMLDivElement | null>;
-  onStartFree: () => void;
-  /** 2027 신년운세 → 체크아웃(상품 선택 상태로) */
-  onOpenYearly2027: () => void;
-  onOpenDiary: () => void;
-  onOpenCalendar: () => void;
+  onOpenFree: () => void;
+  onOpenProduct: (item: CatalogItem) => void;
 }
 
-export function HeroSection({
-  onScrollClick,
-  currentSeoulYear,
-  initialBirth,
-  onSubmitted,
-  onOpenManse,
-  onOpenCheckout,
-  onOpenPrivacy,
-  onWriteReview,
-  teaserRef,
-  onStartFree,
-  onOpenYearly2027,
-  onOpenDiary,
-  onOpenCalendar,
-}: HeroSectionProps) {
+export function HeroSection({ onScrollClick, onOpenFree, onOpenProduct }: HeroSectionProps) {
   return (
     <section className="relative flex flex-col items-center px-4 pt-8 pb-16 md:pt-12 md:pb-24">
       {/* 메인 헤드라인 — 붓글씨 stroke 애니메이션 (바로가기 4종이 첫 화면에 들어오도록 크기를 줄임) */}
@@ -71,28 +42,12 @@ export function HeroSection({
           </InkRevealText>
         </div>
 
-        {/* 바로가기 4종 — 애니메이션을 기다리지 않고 바로 보이게 한다 */}
+        {/* 상품 안내 — 애니메이션을 기다리지 않고 바로 보이게 한다 */}
         <div className="pt-6 md:pt-8">
-          <HeroMenu
-            onStartFree={onStartFree}
-            onOpenYearly2027={onOpenYearly2027}
-            onOpenDiary={onOpenDiary}
-            onOpenCalendar={onOpenCalendar}
-          />
+          <HeroMenu onOpenFree={onOpenFree} onOpenProduct={onOpenProduct} />
         </div>
 
-        {/* 무료 사주 요약 티저 — '간단 무료사주 보기'가 여기로 내려온다 */}
-        <div ref={teaserRef} className="pt-6 md:pt-8 flex flex-col items-center gap-4">
-          <HeroSajuTeaser
-            currentSeoulYear={currentSeoulYear}
-            initialBirth={initialBirth}
-            onSubmitted={onSubmitted}
-            onOpenManse={onOpenManse}
-            onOpenCheckout={onOpenCheckout}
-            onOpenPrivacy={onOpenPrivacy}
-            onWriteReview={onWriteReview}
-          />
-
+        <div className="pt-6 md:pt-8 flex flex-col items-center">
           <button
             onClick={onScrollClick}
             className="inline-flex flex-col items-center gap-1 text-ink-500 hover:text-ink-700 text-[12px] tracking-widest mt-2 transition-colors"
