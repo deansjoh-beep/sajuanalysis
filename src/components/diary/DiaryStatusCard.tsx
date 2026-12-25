@@ -33,12 +33,22 @@ const stageText = (kind: FortuneKind): Record<Stage, string> => {
   ready:
     kind === 'CAL'
       ? '운세 캘린더가 완성됐어요. 아래에서 내려받으세요. A4 가로로 인쇄하면 돼요.'
-      : '다이어리가 완성됐어요. 아래에서 다섯 권을 내려받으세요. A5 크기로 양면 인쇄하면 돼요.',
+      : '주문하신 PDF가 완성됐어요. 아래에서 내려받으세요. 다이어리는 A5 크기로 양면 인쇄하면 돼요.',
   problem: `${noun}를 만드는 중에 확인이 필요한 부분이 생겼어요. 확인한 뒤 다시 만들어 메일로 알려 드릴게요.`,
   };
 };
 
-export function DiaryStatusCard({ code }: { code: string }) {
+export function DiaryStatusCard({
+  code,
+  optional = false,
+  onFound,
+}: {
+  code: string;
+  /** 신년운세 코드 — 캘린더가 포함되기 전 주문이면 대장에 없으므로 카드를 숨긴다 */
+  optional?: boolean;
+  /** 대장에서 이 코드의 주문을 찾았는지. 조회 실패면 null */
+  onFound?: (found: boolean | null) => void;
+}) {
   const [data, setData] = useState<StatusResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -51,7 +61,9 @@ export function DiaryStatusCard({ code }: { code: string }) {
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body?.message || '다이어리 상태를 불러오지 못했어요.');
       setData(body as StatusResponse);
+      onFound?.(Boolean((body as StatusResponse).found));
     } catch (e) {
+      onFound?.(null);
       setError(e instanceof Error ? e.message : '다이어리 상태를 불러오지 못했어요.');
     } finally {
       setLoading(false);
@@ -63,8 +75,10 @@ export function DiaryStatusCard({ code }: { code: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code]);
 
+  if (optional && data?.found !== true && !error) return null;
+
   const stage = data?.stage;
-  const kind: FortuneKind = data?.kind ?? 'PDF';
+  const kind: FortuneKind = data?.kind ?? (optional ? 'CAL' : 'PDF');
   const stepIdx = stage ? STEPS.findIndex((s) => s.key === stage) : -1;
 
   return (

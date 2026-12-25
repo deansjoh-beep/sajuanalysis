@@ -8,6 +8,7 @@ import { assertNoPersonalKeys, type MyeongsikParams } from '../../../db/schema.j
 import { isDiarySheetConfigured, orderTab, type SheetTab } from './googleSheets.js';
 import {
   DIARY_STATUS,
+  INCLUDED_WITH_YEARLY,
   Ledger,
   latestByCode,
   normalizeDiaryInfo,
@@ -18,7 +19,7 @@ import {
 } from './ledger.js';
 import { sendDiaryMail } from './email.js';
 import { signDiaryLinks } from './storage.js';
-import { FORTUNE_PRODUCTS, isFortuneKind, kindOfDbProduct, type FortuneKind } from '../../../src/lib/diary/products.js';
+import { FORTUNE_PRODUCTS, includesFortuneCalendar, isFortuneKind, kindOfDbProduct, type FortuneKind } from '../../../src/lib/diary/products.js';
 
 /**
  * 운세 다이어리·운세 캘린더 서버 로직 — server.ts(Express)와 api/payment.ts·api/code.ts(Vercel)가 같은 함수를 부른다.
@@ -138,6 +139,33 @@ export async function handleDiaryConfirm(rawBody: unknown, deps: DiaryDeps): Pro
       stage: publicStage(ledger.status),
       kind: intent.kind,
       emailSent,
+    },
+  };
+}
+
+/**
+ * 신년운세(/api/payment/confirm)에 무조건 포함되는 운세 캘린더 — 토스 승인 **전에** 부른다.
+ * 정보가 모자라거나 대장을 쓸 수 없으면 error 를 돌려주고(돈이 빠져나가지 않는다), 괜찮으면 승인 직후 대장에
+ * 캘린더 행을 넣는 afterPersist 를 준다. 기록이 실패하면 confirmPaymentAndPersist 가 결제를 자동 취소한다.
+ */
+export async function prepareIncludedCalendar(
+  product: string,
+  rawInfo: unknown,
+  orderNo: string,
+  tab?: SheetTab,
+): Promise<{ error?: HandlerResult; afterPersist?: (issued: { code: string }) => Promise<void> }> {
+  if (!includesFortuneCalendar(product)) return {};
+  const { info, missing } = normalizeDiaryInfo(rawInfo);
+  if (missing.length) {
+    return { error: { status: 400, body: { error: 'CALENDAR_INFO_REQUIRED', message: `운세 캘린더를 만들 정보가 부족해 결제를 진행하지 않았습니다(${missing.join(', ')}). 화면을 새로고침한 뒤 다시 시도해 주세요.` } } };
+  }
+  if (!tab && !isDiarySheetConfigured()) {
+    return { error: { status: 503, body: { error: 'DIARY_LEDGER_NOT_CONFIGURED', message: '주문 접수 준비가 아직 끝나지 않아 결제를 진행하지 않았습니다. 잠시 후 다시 시도해 주세요.' } } };
+  }
+  const sheet = tab ?? (await orderTab());
+  return {
+    afterPersist: async ({ code }) => {
+      await recordUiOrder(sheet, { channelOrderNo: orderNo, amount: 0, product: 'CAL', code, info, missing, memo: INCLUDED_WITH_YEARLY });
     },
   };
 }

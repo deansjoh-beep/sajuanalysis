@@ -2,6 +2,7 @@
  * 운세 다이어리 주문 대장·승인 경로 테스트 — 메모리 시트 + 인메모리 PGlite + 가짜 토스.
  * HANDOFF_PHASE2 §5-2: 시각 모름 / 정보 누락 / 중복 요청 / 대장 실패(자동 취소).
  */
+import { confirmPaymentAndPersist } from '../../../db/payment.ts';
 import { PGlite } from '@electric-sql/pglite';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
@@ -14,7 +15,7 @@ import type { Db } from '../../../db/client.ts';
 import type { SheetTab } from './googleSheets.ts';
 import { DIARY_STATUS, LEDGER_COLUMNS, Ledger, kstNowIso, normalizeDiaryInfo, publicStage, recordUiOrder } from './ledger.ts';
 import { buildDiaryMail, diaryCodeLink } from './email.ts';
-import { handleDiaryConfirm, handleDiaryInfo, handleDiaryIntent, handleDiaryStatus } from './handlers.ts';
+import { handleDiaryConfirm, handleDiaryInfo, handleDiaryIntent, handleDiaryStatus, prepareIncludedCalendar } from './handlers.ts';
 import { createDiaryIntent, verifyDiaryIntent, type DiaryIntent } from './intent.ts';
 import { recordSmartstoreOrder, smartstoreKindOf } from './smartstore.ts';
 
@@ -148,7 +149,10 @@ describe('안내 메일 문구', () => {
     expect(buildDiaryMail('received', p).subject).toBe('[유아이] 2027 운세 다이어리 주문이 접수됐어요');
     expect(buildDiaryMail('infoRequest', p).subject).toBe('[유아이] 다이어리를 만들려면 태어난 정보가 필요해요');
     expect(buildDiaryMail('delivered', p).subject).toBe('[유아이] 홍길동님의 2027 운세 다이어리가 도착했어요');
-    expect(buildDiaryMail('delivered', p).lines[2]).toBe('A5 크기로 양면 인쇄하면 돼요. 파일은 90일 동안 보관돼요.');
+    const text = buildDiaryMail('delivered', p).lines.join('\n');
+    expect(text).toContain('2027 신년운세, 운세 다이어리, 운세 캘린더가 완성됐어요');
+    expect(text).toContain('파일은 90일 동안 보관돼요.');
+    expect(buildDiaryMail('received', p).lines.join('\n')).toContain('신년운세');
   });
   it('운세 캘린더는 "다이어리" 자리를 "운세 캘린더"로', () => {
     const p = { name: '홍길동', code: 'CD-EFGHJK', siteUrl: 'https://yuai.kr', product: 'CAL' as const };
@@ -292,6 +296,36 @@ describe('승인 경로 (handleDiaryConfirm)', () => {
     expect(row.product).toBe('calendar2027');
     const st = await handleDiaryStatus(String(out.body.code), tab);
     expect(st.body).toMatchObject({ found: true, kind: 'CAL', stage: 'received' });
+  });
+
+  it('신년운세 결제 → 대장에 운세 캘린더 행(0원)이 같이 들어가고 그 코드로 상태가 보인다', async () => {
+    const { tab, col, rows } = memoryTab();
+    const { toss, calls } = fakeToss();
+    const pay = async () => {
+      const cal = await prepareIncludedCalendar('yearly2027', FULL, 'sj-y1', tab);
+      expect(cal.error).toBeUndefined();
+      return confirmPaymentAndPersist(db, toss, { orderNo: 'sj-y1', paymentKey: 'pk-y1', amount: 6900, product: 'yearly2027', myeongsik, afterPersist: cal.afterPersist });
+    };
+    const out = await pay();
+    expect([col('상품', 1), col('금액', 1), col('상태', 1), col('사주코드', 1)]).toEqual(['CAL', '0', '접수', out.code]);
+    expect(col('메모', 1)).toBe('2027 신년운세 구매에 포함');
+    expect((await handleDiaryStatus(out.code, tab)).body).toMatchObject({ found: true, kind: 'CAL', stage: 'received' });
+    await pay(); // 새로고침 재승인
+    expect(rows).toHaveLength(2);
+    expect(calls).toEqual({ confirm: 1, cancel: 0 });
+  });
+
+  it('신년운세 — 캘린더 정보가 모자라면 승인 전에 거부, 대장 기록 실패면 자동 취소, 다른 리포트는 그대로', async () => {
+    const { tab } = memoryTab(LEDGER_COLUMNS, { failAppend: true });
+    const { toss, calls } = fakeToss();
+    expect((await prepareIncludedCalendar('yearly2027', undefined, 'sj-y2', tab)).error?.status).toBe(400);
+    expect((await prepareIncludedCalendar('yearly2027', { ...FULL, email: '' }, 'sj-y2', tab)).error?.status).toBe(400);
+    expect(await prepareIncludedCalendar('premium', undefined, 'sj-y2', tab)).toEqual({});
+    const cal = await prepareIncludedCalendar('yearly2027', FULL, 'sj-y2', tab);
+    await expect(
+      confirmPaymentAndPersist(db, toss, { orderNo: 'sj-y2', paymentKey: 'pk-y2', amount: 6900, product: 'yearly2027', myeongsik, afterPersist: cal.afterPersist }),
+    ).rejects.toThrow('시트 쓰기 실패');
+    expect(calls).toEqual({ confirm: 1, cancel: 1 });
   });
 
   it('4/1 0시 주문 → 19,900원', async () => {

@@ -46,6 +46,7 @@ export function buildDiaryMail(kind: DiaryMailKind, p: DiaryMailParams): { subje
         subject: `[유아이] ${product.name} 주문이 접수됐어요`,
         lines: [
           `${p.name}님, 주문해 주셔서 감사해요.`,
+          ...(product.kind === 'PDF' ? ['2027 신년운세, 운세 다이어리, 운세 캘린더를 PDF로 함께 보내 드려요.'] : []),
           `오늘 밤 9시에 ${noun}를 만들기 시작해서, 내일 아침까지 받으실 수 있게 보내 드릴게요.`,
           `진행 상황은 사주 코드 페이지에서 볼 수 있어요: ${codeLink}`,
         ],
@@ -69,9 +70,9 @@ export function buildDiaryMail(kind: DiaryMailKind, p: DiaryMailParams): { subje
         return {
           subject: `[유아이] ${p.name}님의 2027 운세 다이어리가 도착했어요`,
           lines: [
-            `${p.name}님의 2027 운세 다이어리가 완성됐어요.`,
-            `아래 링크에서 연간판과 분기판 다섯 권을 내려받으실 수 있어요: ${codeLink}`,
-            'A5 크기로 양면 인쇄하면 돼요. 파일은 90일 동안 보관돼요.',
+            `${p.name}님의 2027 신년운세, 운세 다이어리, 운세 캘린더가 완성됐어요.`,
+            `아래 링크에서 신년운세 1개, 다이어리 다섯 권, 운세 캘린더 1개를 내려받으실 수 있어요: ${codeLink}`,
+            '신년운세는 A4 세로, 다이어리는 A5 양면, 운세 캘린더는 A4 가로로 인쇄하면 돼요. 파일은 90일 동안 보관돼요.',
           ],
           link: codeLink,
         };
@@ -92,14 +93,12 @@ export function buildDiaryMail(kind: DiaryMailKind, p: DiaryMailParams): { subje
       const joined = names.length === 2 ? `${names[0]}${wa(names[0])} ${names[1]}` : names[0];
       const lineOf = (i: { product: FortuneKind; code: string }) =>
         i.product === 'PDF'
-          ? `다이어리(연간판과 분기판 다섯 권): ${diaryCodeLink(p.siteUrl, i.code)}`
+          ? `다이어리 묶음(신년운세, 다이어리 다섯 권, 운세 캘린더): ${diaryCodeLink(p.siteUrl, i.code)}`
           : `운세 캘린더: ${diaryCodeLink(p.siteUrl, i.code)}`;
       const printLine =
-        kinds.length === 2
-          ? '다이어리는 A5 크기로 양면, 운세 캘린더는 A4 가로로 인쇄하면 돼요. 파일은 90일 동안 보관돼요.'
-          : kinds[0] === 'PDF'
-            ? 'A5 크기로 양면 인쇄하면 돼요. 파일은 90일 동안 보관돼요.'
-            : 'A4 가로로 인쇄하면 돼요. 파일은 90일 동안 보관돼요.';
+        kinds.includes('PDF')
+          ? '신년운세는 A4 세로, 다이어리는 A5 양면, 운세 캘린더는 A4 가로로 인쇄하면 돼요. 파일은 90일 동안 보관돼요.'
+          : 'A4 가로로 인쇄하면 돼요. 파일은 90일 동안 보관돼요.';
       return {
         subject: `[유아이] ${p.name}님의 2027 운세 ${joined.replace(/^운세 /, '')}가 도착했어요`,
         lines: [`${p.name}님의 2027 운세 ${joined.replace(/^운세 /, '')}가 완성됐어요.`, '아래 링크에서 내려받으실 수 있어요.', ...items.map(lineOf), printLine],

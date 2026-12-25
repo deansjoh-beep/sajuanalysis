@@ -13,7 +13,8 @@ import type { UserData } from '../../types/app';
 import { PRODUCT_ACCESS, FREE_OPEN } from '@/db/productAccess';
 import { TossTestModeNotice, isTossTestMode } from '../TossTestModeNotice';
 import { currentCalPrice, currentPdfPrice, priceDisplay } from '../../lib/diary/pricing';
-import { FORTUNE_PRODUCTS, kindOfDbProduct, type FortuneKind } from '../../lib/diary/products';
+import { FORTUNE_PRODUCTS, includesFortuneCalendar, kindOfDbProduct, type FortuneKind } from '../../lib/diary/products';
+import { PHONE_RE, toDiaryFields, type DiaryFormFields } from '../../lib/diary/orderFields';
 
 const LazyReportGenerationProgress = lazy(() => import('../report/ReportGenerationProgress'));
 
@@ -26,7 +27,7 @@ const PAPER_CARD = 'rounded-3xl border border-ink-300/30 bg-white shadow-sm';
 // ⚠️ 가격은 서버 db/payment.ts PRODUCT_PRICES와 반드시 동기화(OWNER 확정 2026-07-09). 개방 상태는
 //    db/productAccess.ts PRODUCT_ACCESS와 동기화. 무료 개방 중에는 가격 대신 '무료'로 표기한다.
 const PRODUCT_CATALOG: Array<{ id: ProductType; label: string; price: number; desc: string }> = [
-  { id: 'yearly2027', label: '2027 신년운세 리포트', price: 6900, desc: '2027년 정미년 열두 달의 흐름과 시기별 조언 + 2027년 열두 달 일진 캘린더 PDF(12p)' },
+  { id: 'yearly2027', label: '2027 신년운세 리포트', price: 6900, desc: '2027년 정미년 열두 달의 흐름과 시기별 조언 + 2027 운세 캘린더 PDF(A4 가로 14쪽)' },
   // 2026 일년운세 — 판매 종료(PRODUCT_ACCESS 'closed'). 재열람·결제 복귀 라벨용으로만 유지한다.
   { id: 'yearly2026', label: '2026 일년운세 리포트', price: 4900, desc: '2026년 열두 달의 흐름과 시기별 조언' },
   { id: 'premium', label: '평생 사주 리포트', price: 9900, desc: '대운 전체를 관통하는 평생 인생 네비게이션' },
@@ -34,7 +35,7 @@ const PRODUCT_CATALOG: Array<{ id: ProductType; label: string; price: number; de
   { id: 'loveMarriage', label: '연애·결혼운 리포트', price: 4900, desc: '인연의 결과 시기, 3년 흐름을 담은 가이드' },
   // 2027 운세 다이어리 — PRODUCT_ACCESS 'soon'(준비중) 동안은 카드만 노출되고, 누르면 다이어리 전용 페이지(DiaryTab)로 간다.
   // 가격은 날짜로 정해진다(출시 기념가 → 정가, src/lib/diary/pricing.ts) — getter 라 볼 때마다 현재가.
-  { id: 'diary2027', label: '2027 운세 다이어리', get price() { return currentPdfPrice(); }, desc: '연간판 1권 + 분기판 4권, 날짜마다 좋은 날·조심할 날을 담은 A5 인쇄용 PDF 세트' },
+  { id: 'diary2027', label: '2027 운세 다이어리', get price() { return currentPdfPrice(); }, desc: '2027 신년운세 + A5 다이어리 5권(연간판 1권, 분기판 4권) + 2027 운세 캘린더, PDF 세트' },
   { id: 'calendar2027', label: '2027 운세 캘린더', get price() { return currentCalPrice(); }, desc: '한 해 총정리와 열두 달 일진 달력을 담은 A4 가로 14쪽 PDF' },
 ];
 
@@ -46,6 +47,8 @@ interface PendingCheckout {
   ask?: ReportAskInput;
   /** 코드 안내 메일 수신 주소(선택). 서버는 발송 후 폐기하고 저장하지 않는다. */
   email?: string;
+  /** 신년운세에 포함된 운세 캘린더 제작 정보 — 동의를 받고 주문 대장에 남긴다. 승인되면 여기서 지운다. */
+  calendarInfo?: DiaryFormFields;
 }
 
 // 서버 api/_lib/code-email.ts 검증과 같은 수준의 형식 확인(오타 방지용).
@@ -161,6 +164,12 @@ function CheckoutDone({
           지나거나 기기를 바꿔도, ‘리포트 조회’에 이 코드를 붙여넣으면 언제든 다시 찾을 수 있습니다.
         </p>
         <CodeWithCopy code={code} />
+        {includesFortuneCalendar(product) && (
+          <p className="text-[14px] text-ink-700 leading-relaxed">
+            함께 드리는 <strong className="font-bold text-ink-900">2027 운세 캘린더 PDF</strong>는 매일 밤 9시에
+            만들기 시작해 다음 날 아침까지 메일로 보내 드립니다. 같은 코드로 ‘리포트 조회’에서도 내려받을 수 있습니다.
+          </p>
+        )}
         {email && (
           <p className="text-[12px] text-ink-500 leading-relaxed text-center">
             {emailSent
@@ -169,7 +178,7 @@ function CheckoutDone({
           </p>
         )}
         <p className="text-[12px] text-ink-500 leading-relaxed">
-          개인정보는 저장되지 않으므로 코드를 분실하면 복구할 수 없습니다. 생성이 끝나면 리포트 조회
+          {includesFortuneCalendar(product) ? '리포트는 코드로만 찾을 수 있으므로' : '개인정보는 저장되지 않으므로'} 코드를 분실하면 복구할 수 없습니다. 생성이 끝나면 리포트 조회
           화면으로 자동 이동해 바로 표시됩니다. 생성 도중 창이 닫혀도 괜찮습니다 — ‘리포트 조회’에서
           코드를 입력하면 추가 절차 없이 생성을 다시 시작할 수 있습니다.
         </p>
@@ -289,6 +298,10 @@ export default function CheckoutTab({
   const [concern, setConcern] = useState('');
   // 코드 안내 메일 수신 주소 — 선택 입력. 서버는 발송 직후 폐기(저장·로그 없음).
   const [email, setEmail] = useState('');
+  // 신년운세에 포함된 운세 캘린더 — 밤에 개별 제작해 메일로 보내므로 이름·휴대폰·이메일과 동의를 받는다.
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [agree, setAgree] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{
@@ -305,6 +318,7 @@ export default function CheckoutTab({
   const ask: ReportAskInput = { interest, concern };
   const trimmedEmail = email.trim();
   const emailInvalid = trimmedEmail !== '' && !isValidEmail(trimmedEmail);
+  const withCalendar = !FREE_OPEN && includesFortuneCalendar(product);
 
   const selectProduct = (id: ProductType) => {
     const ledgerKind = kindOfDbProduct(id);
@@ -402,6 +416,7 @@ export default function CheckoutTab({
           gift: false,
           myeongsik: buildMyeongsikFromBirth(pending.birth),
           email: pending.email,
+          calendarInfo: pending.calendarInfo,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -428,11 +443,26 @@ export default function CheckoutTab({
 
   const requestPay = async () => {
     if (!clientKey || !product || !catalogItem || busy || emailInvalid) return;
+    if (withCalendar) {
+      const problem = !name.trim()
+        ? '이름을 입력해 주세요.'
+        : !PHONE_RE.test(phone.trim())
+          ? '휴대폰 번호를 확인해 주세요.'
+          : !trimmedEmail
+            ? '운세 캘린더를 받으실 이메일을 입력해 주세요.'
+            : !agree
+              ? '개인정보 수집·이용에 동의해 주세요.'
+              : null;
+      if (problem) {
+        setError(problem);
+        return;
+      }
+    }
     setError(null);
     setBusy(true);
     const orderNo = `sj-${crypto.randomUUID()}`;
     const sendTo = trimmedEmail || undefined;
-    const pending: PendingCheckout = { birth: birthFromUserData(userData), product, ask, email: sendTo };
+    const pending: PendingCheckout = { birth: birthFromUserData(userData), product, ask, email: sendTo, ...(withCalendar ? { calendarInfo: toDiaryFields(userData, name, phone, trimmedEmail) } : {}) };
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(pending));
     try {
       const toss = await loadTossPayments(clientKey);
@@ -496,7 +526,9 @@ export default function CheckoutTab({
             <p className="text-[14px] text-ink-500 leading-relaxed">
               {FREE_OPEN
                 ? '지금은 무료로 개방 중입니다. 발급되는 사주 코드로 리포트를 열람하며, 개인정보는 저장되지 않습니다.'
-                : '결제 후 발급되는 사주 코드로 리포트를 열람합니다. 개인정보는 저장되지 않으며, 코드가 유일한 열쇠입니다.'}
+                : withCalendar
+                  ? '결제 후 발급되는 사주 코드로 리포트를 열람합니다. 운세 캘린더는 밤에 만들어 메일로 보내 드립니다.'
+                  : '결제 후 발급되는 사주 코드로 리포트를 열람합니다. 개인정보는 저장되지 않으며, 코드가 유일한 열쇠입니다.'}
             </p>
           </header>
 
@@ -579,7 +611,9 @@ export default function CheckoutTab({
               <p className="text-[14px] text-ink-500 leading-relaxed">
                 생년월일과 태어난 시간을 확인해 주세요. 사이트에서 이미 입력하셨다면 그대로 채워져
                 있습니다. 여기서 입력한 정보는 상담·만세력에서도 다시 입력할 필요 없이 그대로 사용되며,
-                사주 계산에만 쓰이고 서버에는 저장되지 않습니다.
+                {withCalendar
+                  ? '리포트와 운세 캘린더를 만드는 데 쓰입니다. 보관하는 정보는 다음 단계에서 동의를 받습니다.'
+                  : '사주 계산에만 쓰이고 서버에는 저장되지 않습니다.'}
               </p>
 
               <BirthInputFields value={userData} onChange={setUserData} currentSeoulYear={currentSeoulYear} />
@@ -636,8 +670,33 @@ export default function CheckoutTab({
                 <h3 className="font-serif text-[18px] font-bold text-ink-900">{catalogItem.label}</h3>
                 <span className="text-[14px] font-bold text-ink-900">{FREE_OPEN ? '무료' : won(catalogItem.price)}</span>
               </div>
+              {withCalendar && (
+                <>
+                  <p className="text-[14px] text-ink-700 leading-relaxed">
+                    리포트와 함께 2027 운세 캘린더 PDF(A4 가로 14쪽)를 드립니다. 캘린더는 매일 밤 9시에 만들기 시작해
+                    다음 날 아침까지 메일로 보내 드리므로 아래 정보가 필요합니다.
+                  </p>
+                  <label className="block space-y-1">
+                    <span className="text-[12px] text-ink-500">이름</span>
+                    <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoComplete="name" className={askField} />
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="text-[12px] text-ink-500">휴대폰</span>
+                    <input
+                      type="tel"
+                      inputMode="tel"
+                      autoComplete="tel"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="010-1234-5678"
+                      maxLength={13}
+                      className={askField}
+                    />
+                  </label>
+                </>
+              )}
               <label className="block space-y-1">
-                <span className="text-[12px] text-ink-500">코드 받을 이메일 (선택)</span>
+                <span className="text-[12px] text-ink-500">{withCalendar ? '코드와 운세 캘린더를 받을 이메일' : '코드 받을 이메일 (선택)'}</span>
                 <input
                   type="email"
                   inputMode="email"
@@ -652,10 +711,27 @@ export default function CheckoutTab({
                   <span className="block text-[12px] text-red-600">이메일 형식을 확인해 주세요.</span>
                 ) : (
                   <span className="block text-[12px] text-ink-500 leading-relaxed">
-                    입력하시면 발급된 사주 코드를 메일로도 보내 드립니다. 주소는 발송에만 쓰이고 저장되지 않습니다.
+                    {withCalendar
+                      ? '발급된 사주 코드와 완성된 운세 캘린더 안내를 이 주소로 보내 드립니다.'
+                      : '입력하시면 발급된 사주 코드를 메일로도 보내 드립니다. 주소는 발송에만 쓰이고 저장되지 않습니다.'}
                   </span>
                 )}
               </label>
+              {withCalendar && (
+                <div className="space-y-2 border-t border-ink-300/20 pt-3">
+                  <p className="text-[12px] font-bold text-ink-700">개인정보 수집·이용 동의 (필수)</p>
+                  <p className="text-[12px] text-ink-500 leading-relaxed">
+                    수집 항목: 이름, 성별, 생년월일, 양력·음력, 태어난 시각, 휴대폰 번호, 이메일. 이용 목적: 운세 캘린더
+                    제작과 전달, 주문 안내 메일 발송. 보유 기간: 완성된 PDF 파일은 90일 뒤 삭제하며, 주문 기록은 관계
+                    법령이 정한 기간 동안 보관한 뒤 파기합니다. 동의하지 않으시면 운세 캘린더를 만들 수 없어 이 상품을
+                    구매하실 수 없습니다.
+                  </p>
+                  <label className="flex items-center gap-2 text-[14px] text-ink-900">
+                    <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
+                    위 내용에 동의합니다
+                  </label>
+                </div>
+              )}
               {FREE_OPEN ? (
                 <>
                   <p className="text-[14px] text-ink-500 leading-relaxed">

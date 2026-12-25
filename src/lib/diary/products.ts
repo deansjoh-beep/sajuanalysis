@@ -43,6 +43,12 @@ export const FORTUNE_PRODUCTS: Record<FortuneKind, FortuneProduct> = {
   },
 };
 
+/**
+ * 운세 캘린더(CAL)가 무조건 함께 나가는 리포트 상품(OWNER 2026-12-25) — 결제 승인 때 주문 대장에 캘린더 행을 같이 넣는다.
+ * 다이어리(PDF)는 한 행에서 신년운세·다이어리·캘린더를 모두 만든다(storage.ts FILES_BY_KIND).
+ */
+export const includesFortuneCalendar = (product: string | null | undefined): boolean => product === 'yearly2027';
+
 export const FORTUNE_KINDS = Object.keys(FORTUNE_PRODUCTS) as FortuneKind[];
 
 export function isFortuneKind(v: unknown): v is FortuneKind {

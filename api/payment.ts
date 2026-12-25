@@ -25,7 +25,7 @@ import { getAdminStats } from '../db/admin.js';
 import { getFeedbackStats } from '../db/feedback.js';
 import { isAdminRequest } from './code.js';
 import { resolveSiteUrl, sendCodeEmail } from './_lib/code-email.js';
-import { isLedgerDbProduct, handleDiaryConfirm, handleDiaryIntent } from './_lib/diary/handlers.js';
+import { isLedgerDbProduct, handleDiaryConfirm, handleDiaryIntent, prepareIncludedCalendar } from './_lib/diary/handlers.js';
 
 /**
  * 결제 통합 엔드포인트 (함수 12개 한도 대응 — vercel.json rewrite가
@@ -160,12 +160,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
       if (myeongsik) assertNoPersonalKeys(myeongsik as unknown as Record<string, unknown>);
 
+      // 신년운세 — 운세 캘린더 주문을 함께 넣는다(정보 부족·대장 불가면 토스 승인 전에 거부)
+      const calendar = await prepareIncludedCalendar(product, body.calendarInfo, orderNo);
+      if (calendar.error) return res.status(calendar.error.status).json(calendar.error.body);
+
       const result = await confirmPaymentAndPersist(db, toss, {
         orderNo,
         paymentKey,
         amount,
         product,
         myeongsik: myeongsik ?? null,
+        afterPersist: calendar.afterPersist,
       });
       // 선택 입력 이메일로 코드 안내 — 주소는 저장·로그 없이 발송 후 폐기. 실패해도 결제는 성공.
       // 이미 처리된 주문(새로고침 재승인)은 중복 발송하지 않는다.

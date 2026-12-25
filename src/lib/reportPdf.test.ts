@@ -141,3 +141,13 @@ describe('stripMarkers', () => {
     expect(stripMarkers('[SECTION]안녕[/SECTION]')).toBe('안녕');
   });
 });
+
+describe('buildReportPdfHtml — 본문 표', () => {
+  it('마크다운 표는 표로, 앞뒤 문장은 문단으로', () => {
+    const html = buildReportPdfHtml({
+      code: 'AB-CDEFGH', productLabel: 'x', myeongsik: null,
+      sections: [{ id: 'chart', title: '원국', summary: '', content: '원국표\n| 구분 | 일주 |\n|---|---|\n| **천간** | 乙(을) |\n뒤 문장' }],
+    });
+    expect(html).toContain('<p>원국표</p><table><tr><td>구분</td><td>일주</td></tr><tr><td><strong>천간</strong></td><td>乙(을)</td></tr></table><p>뒤 문장</p>');
+  });
+});

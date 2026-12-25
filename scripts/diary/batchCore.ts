@@ -3,7 +3,7 @@
  * 순서(HANDOFF_PHASE2 3-E): ① 정보 대기 재발송 ② 접수 → 생성 중 잠금 ③ 생성 ④ 자동 검사 ⑤ 업로드
  * ⑥ PDF 도착 메일 ⑦ 전달 완료. 실패하면 실패횟수 +1·메모 한 줄·접수로 되돌림, 2회째면 예외.
  *
- * 상품(9절): 다이어리(PDF, A5 5권)·운세 캘린더(CAL, A4 가로 정확히 14쪽). 채널(유아이·스마트스토어)과 상관없이
+ * 상품(9절): 다이어리(PDF — 신년운세 + A5 5권 + 운세 캘린더 묶음)·운세 캘린더(CAL, A4 가로 정확히 14쪽). 채널(유아이·스마트스토어)과 상관없이
  * `접수` 주문을 처리한다. 같은 사람(이름·성별·생년월일·양력음력·시각·이메일)이 같은 밤에 두 상품을 받으면
  * 생성기를 한 번만 부르고(profile·용신 판단 한 번) 도착 메일도 한 통으로 합친다.
  *
@@ -11,7 +11,7 @@
  */
 import { MARK } from '../smartstore/syncCore.ts';
 import type { SheetTab } from '../../api/_lib/diary/googleSheets.ts';
-import { DIARY_STATUS, Ledger, kstNowIso, type LedgerRow } from '../../api/_lib/diary/ledger.ts';
+import { DIARY_STATUS, INCLUDED_WITH_YEARLY, Ledger, kstNowIso, type LedgerRow } from '../../api/_lib/diary/ledger.ts';
 import type { DiaryMailKind, DiaryMailParams } from '../../api/_lib/diary/email.ts';
 import { FILES_BY_KIND, type FortuneFile } from '../../api/_lib/diary/storage.ts';
 import { isFortuneKind, type FortuneKind } from '../../src/lib/diary/products.ts';
@@ -84,7 +84,7 @@ export const CALENDAR_PAGES = 14;
 
 /** 메모를 새로 쓸 때도 남기는 스마트스토어 표시(발주 확인·취소 요청·발송 처리) + 새 글 */
 function withMarks(memo: string, text: string): string {
-  const kept = memo.split(' / ').filter((p) => [MARK.confirmed, MARK.cancelRequested, MARK.dispatched].some((m) => p.startsWith(m)));
+  const kept = memo.split(' / ').filter((p) => [MARK.confirmed, MARK.cancelRequested, MARK.dispatched, INCLUDED_WITH_YEARLY].some((m) => p.startsWith(m)));
   return [...kept, text].filter(Boolean).join(' / ');
 }
 
@@ -118,7 +118,10 @@ export function countPdfPages(buf: Buffer): number {
   return (text.match(/\/Type\s*\/Page(?![a-zA-Z])/g) || []).length;
 }
 
-/** 자동 검사(④) — 파일 빠짐, 쪽수(다이어리 4의 배수 / 캘린더 정확히 14쪽) */
+/** 신년운세 리포트 최소 쪽수(표지 포함) — 이보다 짧으면 본문이 빠진 것 */
+export const YEARLY_MIN_PAGES = 5;
+
+/** 자동 검사(④) — 파일 빠짐, 쪽수(다이어리 4의 배수 / 캘린더 정확히 14쪽 / 신년운세 5쪽 이상) */
 export function qualityIssues(kind: FortuneKind, out: GeneratedFiles): string[] {
   const issues = [...out.issues];
   for (const file of FILES_BY_KIND[kind]) {
@@ -128,8 +131,11 @@ export function qualityIssues(kind: FortuneKind, out: GeneratedFiles): string[] 
       continue;
     }
     const pages = countPdfPages(buf);
-    if (kind === 'CAL' && pages !== CALENDAR_PAGES) issues.push(`${file} ${pages}쪽(정확히 ${CALENDAR_PAGES}쪽이어야 함)`);
-    if (kind === 'PDF' && (pages === 0 || pages % 4 !== 0)) issues.push(`${file} ${pages}쪽(4의 배수가 아님)`);
+    if (file === 'calendar') {
+      if (pages !== CALENDAR_PAGES) issues.push(`${file} ${pages}쪽(정확히 ${CALENDAR_PAGES}쪽이어야 함)`);
+    } else if (file === 'yearly') {
+      if (pages < YEARLY_MIN_PAGES) issues.push(`${file} ${pages}쪽(${YEARLY_MIN_PAGES}쪽 이상이어야 함)`);
+    } else if (pages === 0 || pages % 4 !== 0) issues.push(`${file} ${pages}쪽(4의 배수가 아님)`);
   }
   return issues;
 }
@@ -196,7 +202,9 @@ export async function runBatch(deps: BatchDeps): Promise<BatchSummary> {
 
     let generated: Partial<Record<FortuneKind, GeneratedFiles>>;
     try {
-      generated = await deps.generate(jobOf(rows[0], kinds[0]), kinds);
+      // 신년운세 표지에 다이어리 주문의 사주 코드가 찍히도록 다이어리 행을 앞세운다
+      const lead = rows.find((r) => kindOfRow(r) === 'PDF') ?? rows[0];
+      generated = await deps.generate(jobOf(lead, kindOfRow(lead)!), kinds);
     } catch (error) {
       if (error instanceof EngineNotReadyError) {
         for (const r of rows) await ledger.setStatus(r, DIARY_STATUS.received, { 메모: withMarks(r.get('메모'), `${error.message} — 대기 중`) }, now());

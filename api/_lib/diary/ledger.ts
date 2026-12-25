@@ -148,6 +148,9 @@ export class Ledger {
   }
 }
 
+/** 신년운세 주문에 딸려 나가는 운세 캘린더 행의 메모 — 금액은 0(결제액은 신년운세 주문에 있다) */
+export const INCLUDED_WITH_YEARLY = '2027 신년운세 구매에 포함';
+
 export interface RecordUiOrderInput {
   channelOrderNo: string;
   amount: number;
@@ -155,6 +158,8 @@ export interface RecordUiOrderInput {
   code: string;
   info: DiaryOrderInfo;
   missing: string[];
+  /** 메모 앞에 남길 글 */
+  memo?: string;
   paidAt?: Date;
 }
 
@@ -199,7 +204,7 @@ export async function recordUiOrder(tab: SheetTab, input: RecordUiOrderInput): P
     상태: status,
     상태변경일시: kst,
     실패횟수: '0',
-    메모: input.missing.length ? `빠진 정보: ${input.missing.join(', ')}` : '',
+    메모: [input.memo, input.missing.length ? `빠진 정보: ${input.missing.join(', ')}` : ''].filter(Boolean).join(' / '),
   });
   return { orderId, status, created: true };
 }

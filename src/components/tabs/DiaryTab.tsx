@@ -12,6 +12,7 @@ import { TossTestModeNotice, isTossTestMode } from '../TossTestModeNotice';
 import { KO } from '../../lib/diary/sajucal';
 import { priceDisplay } from '../../lib/diary/pricing';
 import { FORTUNE_PRODUCTS, type FortuneKind } from '../../lib/diary/products';
+import { PHONE_RE, toDiaryFields, type DiaryFormFields } from '../../lib/diary/orderFields';
 
 /**
  * 2027 운세 다이어리(kind PDF, /diary)·운세 캘린더(kind CAL, /calendar) — 상품 소개 · 주문 폼 · 명식 확인 ·
@@ -27,7 +28,6 @@ const FIELD = 'w-full rounded-xl border border-ink-300/40 bg-white px-3 py-2 tex
 const SESSION_KEY = (kind: FortuneKind) => (kind === 'CAL' ? 'sj_calendar_pending' : 'sj_diary_pending');
 
 const EMAIL_RE = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:"]{2,}$/;
-const PHONE_RE = /^01\d-?\d{3,4}-?\d{4}$/;
 const CODE_RE = /^[A-Z0-9]{2}-[A-Z0-9]{6}$/;
 
 /**
@@ -56,14 +56,16 @@ export const DIARY_REFUND_POLICY = refundPolicy('PDF');
 /** 상품별 화면 문구 */
 const COPY: Record<FortuneKind, { subtitle: string; items: string[]; files: string; doneFiles: string; email: string }> = {
   PDF: {
-    subtitle: '내 사주로 날마다 좋은 날과 조심할 날을 미리 짚어 둔, 한 해를 함께 쓰는 다이어리예요.',
+    subtitle: '내 사주로 날마다 좋은 날과 조심할 날을 미리 짚어 둔, 한 해를 함께 쓰는 다이어리예요. 2027 신년운세와 운세 캘린더도 함께 드려요.',
     items: [
-      '연간판 1권 (A5, 32쪽) — 한 해의 흐름, 열두 달 요약, 10년마다 바뀌는 큰 운 안내',
-      '분기판 4권 (A5) — 석 달씩 나눈 월간 달력과 주간 펼침면, 날마다 한 줄 조언',
-      '날짜마다 좋은 날·조심할 날 표시와, 특히 중요한 날의 짧은 해설',
+      '2027 신년운세 리포트 (A4) — 한 해의 흐름과 열두 달 풀이',
+      '다이어리 연간판 1권 (A5, 32쪽) — 한 해의 흐름, 열두 달 요약, 10년마다 바뀌는 큰 운 안내',
+      '다이어리 분기판 4권 (A5) — 석 달씩 나눈 월간 달력과 주간 펼침면, 날마다 한 줄 조언',
+      '2027 운세 캘린더 (A4 가로, 14쪽) — 한 해 총정리와 열두 달 일진 달력',
+      '다이어리와 캘린더에는 날짜마다 좋은 날·조심할 날 표시와, 특히 중요한 날의 짧은 해설이 있어요',
     ],
-    files: 'PDF 파일 다섯 개로 보내 드려요. A5 크기로 양면 인쇄하면 바로 다이어리로 쓰실 수 있어요.',
-    doneFiles: '완성되면 다섯 권을 내려받을 수 있어요.',
+    files: 'PDF 파일 일곱 개로 보내 드려요. 다이어리 다섯 권은 A5 크기로 양면 인쇄하면 바로 쓰실 수 있어요.',
+    doneFiles: '완성되면 신년운세, 다이어리 다섯 권, 운세 캘린더를 내려받을 수 있어요.',
     email: '이메일 (완성된 다이어리 안내를 받으실 주소)',
   },
   CAL: {
@@ -82,29 +84,6 @@ const COPY: Record<FortuneKind, { subtitle: string; items: string[]; files: stri
 interface DiaryPending {
   diary: DiaryFormFields;
   myeongsik: MyeongsikParams;
-}
-
-interface DiaryFormFields {
-  name: string;
-  gender: '남' | '여';
-  birthDate: string;
-  calendar: '양력' | '음력' | '음력(윤달)';
-  birthTime: string;
-  phone: string;
-  email: string;
-}
-
-function toDiaryFields(u: UserData, name: string, phone: string, email: string): DiaryFormFields {
-  const p = (s: string) => s.padStart(2, '0');
-  return {
-    name: name.trim(),
-    gender: u.gender === 'M' ? '남' : '여',
-    birthDate: `${u.birthYear}-${p(u.birthMonth)}-${p(u.birthDay)}`,
-    calendar: u.calendarType === 'solar' ? '양력' : u.calendarType === 'leap' ? '음력(윤달)' : '음력',
-    birthTime: u.unknownTime ? '모름' : `${p(u.birthHour)}:${p(u.birthMinute)}`,
-    phone: phone.trim(),
-    email: email.trim(),
-  };
 }
 
 /** 간지 한 기둥의 한글 읽기 — '庚午' → '경오' */

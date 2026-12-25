@@ -9,6 +9,8 @@
  * server.ts(Express)와 api/payment.ts(Vercel)가 공유한다.
  */
 
+import { includesFortuneCalendar } from '../../src/lib/diary/products.js';
+
 const PRODUCT_LABELS: Record<string, string> = {
   yearly2027: '2027 신년운세 리포트',
   diary2027: '2027 운세 다이어리',
@@ -43,8 +45,14 @@ export function resolveSiteUrl(headers: Record<string, string | string[] | undef
   return null;
 }
 
+/** 신년운세에 포함된 운세 캘린더는 밤 배치가 만들어 따로 메일로 보낸다. 그 주문은 연락처를 주문 대장에 보관한다. */
+const keepsContact = (product: string) => includesFortuneCalendar(product);
+
 /** 상품별 일진 캘린더 안내 — 조회 화면에서 같은 코드로 내려받는 무료 부가 서비스(CodeLookupTab). */
 function iljinCalendarNote(product: string): string {
+  if (includesFortuneCalendar(product)) {
+    return '함께 드리는 2027 운세 캘린더 PDF(A4 가로 14쪽)는 매일 밤 9시에 만들기 시작합니다. 완성되면 이 주소로 메일을 보내 드리며, 같은 코드로 조회 화면에서 내려받을 수 있습니다.';
+  }
   const yearMatch = /^yearly(\d{4})$/.exec(product);
   return yearMatch
     ? `같은 화면에서 ${yearMatch[1]}년 열두 달 일진 캘린더 PDF(12p)와 이번 달·다음 달 일진 캘린더도 무료로 내려받을 수 있습니다.`
@@ -55,6 +63,9 @@ export function buildCodeEmail(params: { code: string; product: string; siteUrl:
   const label = PRODUCT_LABELS[params.product] ?? '사주 리포트';
   const lookupUrl = params.siteUrl ? `${params.siteUrl}/?tab=lookup` : null;
   const calendarNote = iljinCalendarNote(params.product);
+  const privacyNote = keepsContact(params.product)
+    ? '이메일 주소는 운세 캘린더 제작과 주문 안내에 사용하며, 동의하신 기간 동안 보관합니다.'
+    : '입력하신 이메일 주소는 이 메일 발송에만 사용되었으며 저장되지 않습니다.';
   const subject = `[유아이 사주] ${label} 사주 코드 안내`;
   const text = [
     `${label}가 발급되었습니다.`,
@@ -67,7 +78,7 @@ export function buildCodeEmail(params: { code: string; product: string; siteUrl:
     '이 코드는 다음 리포트를 받으실 때도 그대로 쓰이니 이 메일을 보관해 주세요.',
     calendarNote,
     '',
-    '입력하신 이메일 주소는 이 메일 발송에만 사용되었으며 저장되지 않습니다.',
+    privacyNote,
   ].join('\n');
   const html = `<div style="font-family:-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#1f1f1f">
   <p style="font-size:14px;line-height:1.6;margin:0 0 16px">${label}가 발급되었습니다.</p>
@@ -78,7 +89,7 @@ export function buildCodeEmail(params: { code: string; product: string; siteUrl:
   <p style="font-size:14px;line-height:1.6;margin:0 0 16px">‘리포트 조회’ 화면에서 위 코드를 입력하면 언제든 리포트를 다시 볼 수 있습니다. 이 코드는 다음 리포트를 받으실 때도 그대로 쓰이니 이 메일을 보관해 주세요.</p>
   <p style="font-size:14px;line-height:1.6;margin:0 0 16px">${calendarNote}</p>
   ${lookupUrl ? `<p style="margin:0 0 24px"><a href="${lookupUrl}" style="display:inline-block;background:#1f1f1f;color:#fff;text-decoration:none;font-size:14px;font-weight:bold;padding:10px 20px;border-radius:10px">리포트 조회하러 가기</a></p>` : ''}
-  <p style="font-size:12px;color:#777;line-height:1.6;margin:0">입력하신 이메일 주소는 이 메일 발송에만 사용되었으며 저장되지 않습니다.</p>
+  <p style="font-size:12px;color:#777;line-height:1.6;margin:0">${privacyNote}</p>
 </div>`;
   return { subject, text, html };
 }

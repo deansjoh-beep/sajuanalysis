@@ -19,8 +19,8 @@ const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
 export function HeroMenu({ onStartFree, onOpenYearly2027, onOpenDiary, onOpenCalendar }: HeroMenuProps) {
   const items = [
     { title: '간단 무료사주 보기', desc: '생년월일시만 넣으면 바로 나오는 사주 요약', price: '무료', onClick: onStartFree, show: true },
-    { title: '2027 신년운세', desc: '열두 달 흐름 리포트와 일진 캘린더 PDF', price: won(6900), onClick: onOpenYearly2027, show: PRODUCT_ACCESS.yearly2027 === 'open' },
-    { title: '2027 다이어리', desc: '날마다 내 운세가 적힌 A5 인쇄용 PDF 5권', price: won(currentPdfPrice()), onClick: onOpenDiary, show: PRODUCT_ACCESS.diary2027 === 'open' },
+    { title: '2027 신년운세', desc: '열두 달 흐름 리포트와 운세캘린더 PDF', price: won(6900), onClick: onOpenYearly2027, show: PRODUCT_ACCESS.yearly2027 === 'open' },
+    { title: '2027 다이어리', desc: 'A5 다이어리 5권과 신년운세, 운세캘린더 PDF', price: won(currentPdfPrice()), onClick: onOpenDiary, show: PRODUCT_ACCESS.diary2027 === 'open' },
     { title: '2027 운세캘린더', desc: '한 해 총정리와 열두 달 달력, A4 PDF 14쪽', price: won(currentCalPrice()), onClick: onOpenCalendar, show: PRODUCT_ACCESS.calendar2027 === 'open' },
   ].filter((item) => item.show);
 
