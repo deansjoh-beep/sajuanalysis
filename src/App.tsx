@@ -1,3 +1,4 @@
+import { SpaLink } from './components/SpaLink';
 import { catalogItem, type CatalogId } from './lib/productCatalog';
 import React, { Suspense, useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { GoogleGenAI, Type } from "@google/genai";
@@ -1195,19 +1196,23 @@ const App: React.FC = () => {
               { id: "lookup", label: "리포트 조회" },
               { id: "blog", label: "블로그" },
               { id: "guide", label: "HELP" }
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
-                className={`px-4 py-2 rounded-xl transition-all text-[14px] font-bold tracking-tight ${
-                  activeTab === tab.id
-                    ? 'bg-white/15 text-white'
-                    : 'text-white/50 hover:text-white/85 hover:bg-white/10'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+            ].map((tab) => {
+              const className = `px-4 py-2 rounded-xl transition-all text-[14px] font-bold tracking-tight ${
+                activeTab === tab.id
+                  ? 'bg-white/15 text-white'
+                  : 'text-white/50 hover:text-white/85 hover:bg-white/10'
+              }`;
+              // 블로그는 검색엔진이 따라올 수 있게 실제 링크로 둔다
+              return tab.id === 'blog' ? (
+                <SpaLink key={tab.id} href="/blog" onNavigate={blogTab.openBlogList} className={className}>
+                  {tab.label}
+                </SpaLink>
+              ) : (
+                <button key={tab.id} onClick={() => setActiveTab(tab.id as any)} className={className}>
+                  {tab.label}
+                </button>
+              );
+            })}
           </nav>
 
           <div className="flex items-center gap-1 md:gap-2">
@@ -1275,6 +1280,7 @@ const App: React.FC = () => {
               reviewsRefreshKey={reviewsRefreshKey}
               recommendedPosts={recommendedPosts}
               onPostClick={blogTab.handlePostClick}
+              onOpenBlog={blogTab.openBlogList}
               onOpenPolicy={(page) => {
                 setGuideSubPage(page);
                 setActiveTab('guide');
@@ -1513,24 +1519,32 @@ const App: React.FC = () => {
             { id: "lookup", label: "조회" },
             { id: "blog", label: "블로그" },
             { id: "guide", label: "HELP" }
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id as any)}
-              className={`relative flex flex-col items-center gap-1 py-1 px-2 transition-all ${
-                activeTab === tab.id ? 'text-white' : 'text-white/35'
-              }`}
-            >
-              {activeTab === tab.id && (
-                <motion.div
-                  layoutId="activeTab"
-                  className="absolute -top-1 left-1/2 -translate-x-1/2 w-6 h-0.5 rounded-full"
-                  style={{ background: '#a88a4a' }}
-                />
-              )}
-              <span className="text-[11px] font-title font-bold tracking-tighter">{tab.label}</span>
-            </button>
-          ))}
+          ].map((tab) => {
+            const className = `relative flex flex-col items-center gap-1 py-1 px-2 transition-all ${
+              activeTab === tab.id ? 'text-white' : 'text-white/35'
+            }`;
+            const content = (
+              <>
+                {activeTab === tab.id && (
+                  <motion.div
+                    layoutId="activeTab"
+                    className="absolute -top-1 left-1/2 -translate-x-1/2 w-6 h-0.5 rounded-full"
+                    style={{ background: '#a88a4a' }}
+                  />
+                )}
+                <span className="text-[11px] font-title font-bold tracking-tighter">{tab.label}</span>
+              </>
+            );
+            return tab.id === 'blog' ? (
+              <SpaLink key={tab.id} href="/blog" onNavigate={blogTab.openBlogList} className={className}>
+                {content}
+              </SpaLink>
+            ) : (
+              <button key={tab.id} onClick={() => setActiveTab(tab.id as any)} className={className}>
+                {content}
+              </button>
+            );
+          })}
         </div>
       </nav>
 

@@ -15,7 +15,7 @@ import {
   where
 } from 'firebase/firestore';
 import { getDownloadURL, listAll, ref, uploadBytes } from 'firebase/storage';
-import { BlogPost, BLOG_POSTS } from '../constants/blog';
+import type { BlogPost } from '../constants/blog';
 import { db, storage } from '../firebase';
 import { BLOG_LIST_META, REVIEWS_META, SITE_META, blogPostMeta, blogPostPath, parseBlogPath } from '../lib/blogRoutes';
 import { BlogMediaAsset } from '../components/BlogMediaLibrary';
@@ -67,6 +67,7 @@ export interface BlogTabController {
   handleImageUpload: (e: React.ChangeEvent<HTMLInputElement>, isEdit: boolean) => Promise<void>;
   handleSelectMediaAsset: (asset: BlogMediaAsset, isEdit: boolean) => void;
   handlePostClick: (post: BlogPost) => Promise<void>;
+  openBlogList: () => void;
   clearNewPostDraft: () => void;
   clearEditPostDraft: () => void;
   handleAddPost: () => Promise<void>;
@@ -135,7 +136,8 @@ export const useBlogTabState = ({
   }, []);
 
   const recommendedPosts = useMemo(() => {
-    const allPosts = blogPosts.length > 0 ? blogPosts : BLOG_POSTS;
+    // 글을 불러오기 전에는 비워 둔다 — 예시 글은 주소가 없어 링크가 404 가 된다.
+    const allPosts = blogPosts;
     if (allPosts.length === 0) return [];
 
     const sortedByDate = [...allPosts].sort((a, b) => {
@@ -690,6 +692,13 @@ export const useBlogTabState = ({
     countView(post.id);
   };
 
+  /** 메뉴·푸터의 블로그 링크 — 직전에 읽던 글이 아니라 항상 목록을 연다 */
+  const openBlogList = () => {
+    setPendingPostId(null);
+    setSelectedBlogPost(null);
+    setActiveTab('blog');
+  };
+
   const clearNewPostDraft = () => {
     localStorage.removeItem(BLOG_NEW_POST_DRAFT_KEY);
     setNewPostDraftSavedAt(null);
@@ -803,6 +812,7 @@ export const useBlogTabState = ({
     handleImageUpload,
     handleSelectMediaAsset,
     handlePostClick,
+    openBlogList,
     clearNewPostDraft,
     clearEditPostDraft,
     handleAddPost,

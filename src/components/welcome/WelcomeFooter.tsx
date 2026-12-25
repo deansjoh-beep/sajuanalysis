@@ -1,4 +1,6 @@
 import { ExternalLink } from 'lucide-react';
+import { blogPostPath } from '../../lib/blogRoutes';
+import { SpaLink } from '../SpaLink';
 import { SUPPORT_EMAIL, SUPPORT_REPLY_TIME } from '../../constants/support';
 
 interface BlogPostLite {
@@ -90,18 +92,20 @@ export function WelcomeFooter({
               <h3 className="font-serif font-bold text-[16px] md:text-[18px] text-ink-900">
                 함께 읽기
               </h3>
-              <button
-                onClick={onOpenBlog}
+              <SpaLink
+                href="/blog"
+                onNavigate={onOpenBlog}
                 className="text-[12px] text-ink-500 hover:text-ink-900 underline underline-offset-4 decoration-ink-300/40"
               >
                 전체 글 보기
-              </button>
+              </SpaLink>
             </div>
             <ul className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
               {recommendedPosts.slice(0, 4).map((post, idx) => (
                 <li key={`${post.id}-${idx}`}>
-                  <button
-                    onClick={() => onPostClick(post)}
+                  <SpaLink
+                    href={blogPostPath(post.id)}
+                    onNavigate={() => onPostClick(post)}
                     className="w-full text-left flex items-baseline gap-3 py-2 group hover:text-ink-900 transition-colors"
                   >
                     <span className="text-[10px] tabular-nums text-ink-500 shrink-0 mt-1">
@@ -110,7 +114,7 @@ export function WelcomeFooter({
                     <span className="text-[13px] md:text-[14px] text-ink-700 group-hover:text-ink-900 line-clamp-1 group-hover:underline underline-offset-4 decoration-ink-300/50">
                       {post.title}
                     </span>
-                  </button>
+                  </SpaLink>
                 </li>
               ))}
             </ul>
