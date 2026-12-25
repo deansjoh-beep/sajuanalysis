@@ -5,6 +5,7 @@
  * 다 있으므로 주문번호로 짝지어 한 건으로 센다(스마트스토어는 orders.order_no = ss-{상품주문번호}).
  */
 import { skuOf } from './diary/products.js';
+import type { CharacterCount } from './characterSales.js';
 
 export type SalesChannel = 'site' | 'smartstore';
 export type SalesStage = 'info' | 'queued' | 'making' | 'dispatch' | 'shipping' | 'done' | 'problem' | 'refunded';
@@ -22,7 +23,7 @@ export const STAGE_LABEL: Record<SalesStage, string> = {
 };
 export const STAGES = Object.keys(STAGE_LABEL) as SalesStage[];
 
-const PRODUCT_LABEL: Record<string, string> = {
+export const PRODUCT_LABEL: Record<string, string> = {
   premium: '인생가이드북',
   yearly2026: '2026 일년운세',
   yearly2027: '2027 신년운세 + 캘린더',
@@ -84,6 +85,8 @@ export interface SalesDashboardData {
   ledgerAvailable: boolean;
   lastSmartstoreSync: string | null;
   lastBatchRun: string | null;
+  /** 캐릭터 사이트에서 온 구매 흐름의 일별 횟수. 못 읽으면 null */
+  character: CharacterCount[] | null;
 }
 
 export const maskName = (name: string): string => {

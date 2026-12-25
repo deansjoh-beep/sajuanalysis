@@ -17,6 +17,7 @@ import { FORTUNE_PRODUCTS, includesFortuneCalendar, YEARLY_SOLO_ORDER_PREFIX, YE
 import { CATALOG_GROUPS, catalogItem as findCatalogItem, visibleCatalog, type CatalogId, type CatalogItem } from '../../lib/productCatalog';
 import { lookupCodeClient } from '../../lib/chatCodeClient';
 import { REPURCHASE_DISCOUNT_PERCENT, repurchasePrice } from '../../lib/repurchaseDiscount';
+import { trackCharacter, visitSource } from '../../lib/characterVisit';
 import { SUPPORT_EMAIL, SUPPORT_REPLY_TIME } from '../../constants/support';
 import { PHONE_RE, toDiaryFields, type DiaryFormFields } from '../../lib/diary/orderFields';
 
@@ -366,6 +367,7 @@ export default function CheckoutTab({
     if (preset && !preset.kind && isOpen(preset)) {
       setProduct(preset.id);
       setStep('birth');
+      trackCharacter('visit', preset.id);
       onPreselectConsumed?.();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -430,6 +432,7 @@ export default function CheckoutTab({
           email: pending.email,
           calendarInfo: pending.calendarInfo,
           discountCode: pending.discountCode,
+          source: visitSource(),
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -478,6 +481,7 @@ export default function CheckoutTab({
     const sendTo = trimmedEmail || undefined;
     const pending: PendingCheckout = { birth: birthFromUserData(userData), product, ask, email: sendTo, ...(withCalendar ? { calendarInfo: toDiaryFields(userData, name, phone, trimmedEmail) } : {}), ...(discountCode ? { discountCode } : {}) };
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(pending));
+    trackCharacter('pay', product);
     try {
       const toss = await loadTossPayments(clientKey);
       const payment = toss.payment({ customerKey: ANONYMOUS });
