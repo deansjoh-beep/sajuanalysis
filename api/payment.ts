@@ -23,6 +23,7 @@ const INTERNAL_ERROR_MESSAGE =
 import { assertNoPersonalKeys, PersonalDataError, type MyeongsikParams } from '../db/schema.js';
 import { getAdminStats } from '../db/admin.js';
 import { getFeedbackStats } from '../db/feedback.js';
+import { getSalesDashboard } from './_lib/salesDashboard.js';
 import { isAdminRequest } from './code.js';
 import { resolveSiteUrl, sendCodeEmail } from './_lib/code-email.js';
 import { isLedgerDbProduct, handleDiaryConfirm, handleDiaryIntent, prepareIncludedCalendar } from './_lib/diary/handlers.js';
@@ -39,6 +40,7 @@ import { skuOf, YEARLY_SOLO_PRICE, YEARLY_SOLO_SKU } from '../src/lib/diary/prod
  *   생성 전 100% / 생성 후는 환불 불가 정책으로 차단(403, OWNER 확정 2026-07-17).
  *   하자·오류 예외(정책 3항)는 body.force=true로만 승인.
  * - GET  /api/payment/stats — [관리자] 일별 매출·생성 성공률·검증 실패율·평균 원가·환불 (x-admin-token).
+ * - GET  /api/payment/sales — [관리자] 사이트·스마트스토어 주문과 전달 현황 (x-admin-token).
  */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const action = String(req.query?.action || '');
@@ -61,6 +63,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const message = error instanceof Error ? error.message : 'stats failed';
       console.error('[api/payment:stats] error:', error);
       return res.status(500).json({ error: 'STATS_FAILED', message });
+    }
+  }
+
+  // [관리자] 영업 현황 — 주문·전달 상태
+  if (req.method === 'GET' && action === 'sales') {
+    if (!isAdminRequest(req.headers)) {
+      return res.status(401).json({ error: 'UNAUTHORIZED', message: '관리자 토큰이 필요합니다.' });
+    }
+    try {
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(200).json({ ok: true, ...(await getSalesDashboard(await getDb())) });
+    } catch (error: unknown) {
+      console.error('[api/payment:sales] error:', error);
+      return res.status(500).json({ error: 'SALES_FAILED', message: '영업 현황을 불러오지 못했습니다.' });
     }
   }
 
