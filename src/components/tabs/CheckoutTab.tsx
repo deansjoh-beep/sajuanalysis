@@ -8,6 +8,7 @@ import type { BirthFormInput, ReportAskInput } from '../../lib/runReportGenerati
 import { buildMyeongsikFromBirth } from '../../lib/buildMyeongsik';
 import { addSavedCode } from '../../lib/memberStore';
 import { BirthInputFields, userDataToBirthForm } from '../BirthInputFields';
+import { AgeConfirm } from '../AgeConfirm';
 import { CompatInputFields, type CompatPartnerForm } from '../CompatInputFields';
 import { EMPTY_PARTNER, birthSummary, partnerProblem, partnerToAsk } from '../../lib/compatForm';
 import { isValidBirthDate } from '../../utils/birthDate';
@@ -300,6 +301,8 @@ export default function CheckoutTab({
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [agree, setAgree] = useState(false);
+  const [age14, setAge14] = useState(false);
+  const [ageMissing, setAgeMissing] = useState(false);
   // 재구매 할인 — 구매 이력이 있는 사주 코드를 확인하면 할인된 금액으로 결제한다.
   const [codeInput, setCodeInput] = useState('');
   const [discountCode, setDiscountCode] = useState<string | null>(null);
@@ -384,6 +387,10 @@ export default function CheckoutTab({
   // ── 무료 개방 발급 (토스 없이 코드+주문 → 즉시 자동 생성) ──
   const requestFree = async () => {
     if (!product || !catalogItem || busy || emailInvalid) return;
+    if (!age14) {
+      setAgeMissing(true);
+      return;
+    }
     setError(null);
     setBusy(true);
     const birth = birthFromUserData(userData);
@@ -463,6 +470,10 @@ export default function CheckoutTab({
 
   const requestPay = async () => {
     if (!clientKey || !product || !catalogItem || busy || emailInvalid) return;
+    if (!age14) {
+      setAgeMissing(true);
+      return;
+    }
     if (withCalendar) {
       const problem = !name.trim()
         ? '이름을 입력해 주세요.'
@@ -799,6 +810,7 @@ export default function CheckoutTab({
                   {`나: ${birthSummary(userData)}\n상대: ${birthSummary(partner.birth)}\n관계: ${partner.relationship}`}
                 </p>
               )}
+              <AgeConfirm checked={age14} onChange={setAge14} missing={ageMissing} />
               {FREE_OPEN ? (
                 <>
                   <p className="text-[14px] text-ink-500 leading-relaxed">
