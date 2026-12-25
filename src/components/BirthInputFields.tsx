@@ -1,7 +1,14 @@
+import { useId } from 'react';
 import type { UserData } from '../types/app';
 import type { BirthFormInput } from '../lib/runReportGeneration';
 import { BirthTimeQuiz } from './BirthTimeQuiz';
 import { maxDayOfBirthMonth } from '../utils/birthDate';
+
+/** 아직 고르지 않은 칸이 있을 수 있는 입력값 — 문자열 칸은 '', 달력 종류·성별은 null이 '고르지 않음'. */
+export type BirthDraft = Omit<UserData, 'calendarType' | 'gender'> & {
+  calendarType: UserData['calendarType'] | null;
+  gender: UserData['gender'] | null;
+};
 
 /**
  * 생년월일시 공용 입력 필드 — 랜딩 무료운세 입력 폼(WelcomeTab)에서 추출.
@@ -10,26 +17,33 @@ import { maxDayOfBirthMonth } from '../utils/birthDate';
  *
  * 이름·개인정보 동의는 여기 포함하지 않는다(맥락별로 다름 — 호출부 책임).
  */
-export function BirthInputFields({
+export function BirthInputFields<T extends BirthDraft>({
   value,
   onChange,
   disabled = false,
   currentSeoulYear,
 }: {
-  value: UserData;
-  onChange: (u: UserData) => void;
+  value: T;
+  onChange: (u: T) => void;
   disabled?: boolean;
   currentSeoulYear: number;
 }) {
+  // 한 화면에 두 벌(나·상대)이 함께 뜰 수 있어 id를 따로 만든다.
+  const unknownTimeId = useId();
+
+  // 년·월을 아직 고르지 않았으면 31일까지 보여 주고, 고른 뒤 말일에 맞춘다.
+  const lastDay = (u: BirthDraft) =>
+    u.birthYear && u.birthMonth ? maxDayOfBirthMonth(Number(u.birthYear), Number(u.birthMonth), u.calendarType ?? 'solar') : 31;
+
   // 년/월/달력종류가 바뀌어 선택된 일(日)이 그 달의 말일을 넘으면 말일로 자동 보정한다.
   const set = (patch: Partial<UserData>) => {
     const next = { ...value, ...patch };
-    const maxDay = maxDayOfBirthMonth(Number(next.birthYear), Number(next.birthMonth), next.calendarType);
+    const maxDay = lastDay(next);
     if (Number(next.birthDay) > maxDay) next.birthDay = String(maxDay);
     onChange(next);
   };
 
-  const maxDay = maxDayOfBirthMonth(Number(value.birthYear), Number(value.birthMonth), value.calendarType);
+  const maxDay = lastDay(value);
 
   return (
     <div className="space-y-5">
@@ -43,6 +57,7 @@ export function BirthInputFields({
               onChange={(e) => set({ birthYear: e.target.value })}
               className="w-full px-2 py-2.5 min-h-[44px] rounded-xl border border-ink-300/40 bg-paper-50/80 text-[13px] outline-none text-ink-900"
             >
+              {value.birthYear === '' && <option value="" disabled>선택</option>}
               {Array.from({ length: 100 }, (_, i) => currentSeoulYear - i).map((y) => (
                 <option key={y} value={y}>
                   {y}년
@@ -58,6 +73,7 @@ export function BirthInputFields({
               onChange={(e) => set({ birthMonth: e.target.value })}
               className="w-full px-2 py-2.5 min-h-[44px] rounded-xl border border-ink-300/40 bg-paper-50/80 text-[13px] outline-none text-ink-900"
             >
+              {value.birthMonth === '' && <option value="" disabled>선택</option>}
               {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                 <option key={m} value={m}>
                   {m}월
@@ -73,6 +89,7 @@ export function BirthInputFields({
               onChange={(e) => set({ birthDay: e.target.value })}
               className="w-full px-2 py-2.5 min-h-[44px] rounded-xl border border-ink-300/40 bg-paper-50/80 text-[13px] outline-none text-ink-900"
             >
+              {value.birthDay === '' && <option value="" disabled>선택</option>}
               {Array.from({ length: maxDay }, (_, i) => i + 1).map((d) => (
                 <option key={d} value={d}>
                   {d}일
@@ -92,6 +109,7 @@ export function BirthInputFields({
                 onChange={(e) => set({ birthHour: e.target.value })}
                 className="w-full px-2 py-2.5 min-h-[44px] rounded-xl border border-ink-300/40 bg-paper-50/80 text-[13px] outline-none text-ink-900"
               >
+              {value.birthHour === '' && <option value="" disabled>선택</option>}
                 {Array.from({ length: 24 }, (_, i) => i).map((h) => (
                   <option key={h} value={h}>
                     {h}시
@@ -107,6 +125,7 @@ export function BirthInputFields({
                 onChange={(e) => set({ birthMinute: e.target.value })}
                 className="w-full px-2 py-2.5 min-h-[44px] rounded-xl border border-ink-300/40 bg-paper-50/80 text-[13px] outline-none text-ink-900"
               >
+              {value.birthMinute === '' && <option value="" disabled>선택</option>}
                 {Array.from({ length: 60 }, (_, i) => i).map((m) => (
                   <option key={m} value={m}>
                     {m}분
@@ -120,13 +139,13 @@ export function BirthInputFields({
         <div className="flex items-center gap-2 ml-1">
           <input
             type="checkbox"
-            id="birthFieldsUnknownTime"
+            id={unknownTimeId}
             disabled={disabled}
             checked={value.unknownTime}
             onChange={(e) => set({ unknownTime: e.target.checked })}
             className="w-4 h-4 rounded border-ink-500 text-ink-900 focus:ring-ink-500"
           />
-          <label htmlFor="birthFieldsUnknownTime" className="text-[13px] font-medium text-ink-500">
+          <label htmlFor={unknownTimeId} className="text-[13px] font-medium text-ink-500">
             생시를 몰라요
           </label>
         </div>

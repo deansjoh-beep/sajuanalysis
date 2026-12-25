@@ -8,10 +8,11 @@ import type { BirthFormInput, ReportAskInput } from '../../lib/runReportGenerati
 import { buildMyeongsikFromBirth } from '../../lib/buildMyeongsik';
 import { addSavedCode } from '../../lib/memberStore';
 import { BirthInputFields, userDataToBirthForm } from '../BirthInputFields';
+import { CompatInputFields, type CompatPartnerForm } from '../CompatInputFields';
+import { EMPTY_PARTNER, birthSummary, partnerProblem, partnerToAsk } from '../../lib/compatForm';
 import { isValidBirthDate } from '../../utils/birthDate';
 import type { UserData } from '../../types/app';
 import { PRODUCT_ACCESS, FREE_OPEN } from '@/db/productAccess';
-import { TossTestModeNotice, isTossTestMode } from '../TossTestModeNotice';
 import { priceDisplay } from '../../lib/diary/pricing';
 import { FORTUNE_PRODUCTS, includesFortuneCalendar, YEARLY_SOLO_ORDER_PREFIX, YEARLY_SOLO_SKU, type FortuneKind } from '../../lib/diary/products';
 import { CATALOG_GROUPS, catalogItem as findCatalogItem, visibleCatalog, type CatalogId, type CatalogItem } from '../../lib/productCatalog';
@@ -291,6 +292,8 @@ export default function CheckoutTab({
   // 가장 알고 싶은 것·가장 큰 고민 — 선택 입력, 리포트 프롬프트에만 사용.
   const [interest, setInterest] = useState('');
   const [concern, setConcern] = useState('');
+  // 궁합 리포트 전용 — 상대와의 관계·생년월일시. 전역 userData와 섞이지 않게 이 화면에만 둔다.
+  const [partner, setPartner] = useState<CompatPartnerForm>(EMPTY_PARTNER);
   // 코드 안내 메일 수신 주소 — 선택 입력. 서버는 발송 직후 폐기(저장·로그 없음).
   const [email, setEmail] = useState('');
   // 신년운세에 포함된 운세캘린더 — 밤에 개별 제작해 메일로 보내므로 이름·휴대폰·이메일과 동의를 받는다.
@@ -315,7 +318,8 @@ export default function CheckoutTab({
   } | null>(null);
 
   const catalogItem = findCatalogItem(product);
-  const ask: ReportAskInput = { interest, concern };
+  const isCompat = product === 'compat';
+  const ask: ReportAskInput = { interest, concern, ...(isCompat ? partnerToAsk(partner) : {}) };
   const trimmedEmail = email.trim();
   const emailInvalid = trimmedEmail !== '' && !isValidEmail(trimmedEmail);
   const withCalendar = !FREE_OPEN && includesFortuneCalendar(product);
@@ -507,7 +511,12 @@ export default function CheckoutTab({
     setError(null);
     // 결제 전 최종 날짜 검증 — 잘못된 날짜로 결제 후 생성이 실패하는 사고를 막는다.
     if (!isValidBirthDate(Number(userData.birthYear), Number(userData.birthMonth), Number(userData.birthDay), userData.calendarType)) {
-      setError('존재하지 않는 날짜입니다. 생년월일을 확인해 주세요.');
+      setError(isCompat ? '내 생년월일이 없는 날짜입니다. 다시 확인해 주세요.' : '존재하지 않는 날짜입니다. 생년월일을 확인해 주세요.');
+      return;
+    }
+    const partnerIssue = isCompat ? partnerProblem(partner) : null;
+    if (partnerIssue) {
+      setError(partnerIssue);
       return;
     }
     // 입력한 생년월일시를 상담·만세력에도 즉시 재사용할 수 있도록 App에 알린다.
@@ -520,8 +529,6 @@ export default function CheckoutTab({
 
   // 무료 개방 중에는 토스 clientKey가 없어도 진행 가능. 정식 결제(FREE_OPEN=false) 시에만 키가 필요하다.
   const paymentBlocked = !FREE_OPEN && !clientKey;
-
-  const tossTestMode = isTossTestMode();
 
   return (
     <motion.div
@@ -553,12 +560,6 @@ export default function CheckoutTab({
           {paymentBlocked && step !== 'done' && (
             <section className={`${PAPER_CARD} p-6`}>
               <p className="text-[14px] text-ink-700">결제 준비 중입니다. 잠시 후 다시 이용해 주세요.</p>
-            </section>
-          )}
-
-          {tossTestMode && step !== 'done' && (
-            <section className={`${PAPER_CARD} p-6`}>
-              <TossTestModeNotice />
             </section>
           )}
 
@@ -641,7 +642,14 @@ export default function CheckoutTab({
                   : '리포트를 만드는 데 쓰입니다. 로그인하셨다면 다음에 다시 쓰실 수 있게 계정에 저장됩니다.'}
               </p>
 
+              {isCompat && <p className="text-[14px] font-bold text-ink-900">내 생년월일시</p>}
               <BirthInputFields value={userData} onChange={setUserData} currentSeoulYear={currentSeoulYear} />
+
+              {isCompat && (
+                <div className="border-t border-ink-300/20 pt-4">
+                  <CompatInputFields value={partner} onChange={setPartner} currentSeoulYear={currentSeoulYear} />
+                </div>
+              )}
 
               <div className="space-y-3 border-t border-ink-300/20 pt-4">
                 <label className="block space-y-1">
@@ -650,7 +658,7 @@ export default function CheckoutTab({
                     type="text"
                     value={interest}
                     onChange={(e) => setInterest(e.target.value)}
-                    placeholder="예: 올해 이직 시기, 건강운, 재물 흐름"
+                    placeholder={isCompat ? '예: 결혼해도 괜찮을까요, 왜 자주 다툴까요' : '예: 올해 이직 시기, 건강운, 재물 흐름'}
                     maxLength={200}
                     className={askField}
                   />
@@ -785,6 +793,11 @@ export default function CheckoutTab({
                     위 내용에 동의합니다
                   </label>
                 </div>
+              )}
+              {isCompat && (
+                <p className="text-[14px] text-ink-700 leading-relaxed whitespace-pre-line">
+                  {`나: ${birthSummary(userData)}\n상대: ${birthSummary(partner.birth)}\n관계: ${partner.relationship}`}
+                </p>
               )}
               {FREE_OPEN ? (
                 <>

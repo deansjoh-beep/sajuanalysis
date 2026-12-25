@@ -32,5 +32,6 @@ export { YEARLY_FORTUNE_2026_GUIDELINE } from './yearly-fortune-2026';
 export { YEARLY_FORTUNE_2027_GUIDELINE, YEARLY_FORTUNE_2027_FINAL_RULES } from './yearly-fortune-2027';
 export { JOB_CAREER_GUIDELINE } from './job-career';
 export { LOVE_MARRIAGE_GUIDELINE } from './love-marriage';
+export { COMPAT_GUIDELINE } from './compat';
 export { GOLDEN_LIFENAV_EXAMPLE } from './golden-lifenav';
 export { DRIVE_SECTION_GUIDELINE } from './drive-section';

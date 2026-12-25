@@ -4,7 +4,7 @@ import { FORTUNE_PRODUCTS, includesFortuneCalendar, skuOf } from './diary/produc
 import { PRODUCT_CATALOG } from './productCatalog';
 
 describe('상품 목록(OWNER 2026-12-25)', () => {
-  it('묶음 2 · 단품 3 · 리포트 3 — 이름과 구성', () => {
+  it('묶음 2 · 단품 3 · 리포트 4 — 이름과 구성', () => {
     expect(PRODUCT_CATALOG.map((p) => [p.group, p.label, p.id])).toEqual([
       ['bundle', '2027 신년운세 종합 묶음', 'diary2027'],
       ['bundle', '2027 신년운세', 'yearly2027'],
@@ -14,6 +14,7 @@ describe('상품 목록(OWNER 2026-12-25)', () => {
       ['report', '인생가이드북', 'premium'],
       ['report', '직업·재물운 리포트', 'jobCareer'],
       ['report', '연애·결혼운 가이드북', 'loveMarriage'],
+      ['report', '궁합 리포트', 'compat'],
     ]);
   });
   it('리포트 가격이 서버 가격표와 같다(신년운세 단품만 4,900원)', () => {

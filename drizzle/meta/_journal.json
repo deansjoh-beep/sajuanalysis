@@ -50,6 +50,13 @@
       "when": 1797852150950,
       "tag": "0006_calendar-2027",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798239422740,
+      "tag": "0007_compat",
+      "breakpoints": true
     }
   ]
 }

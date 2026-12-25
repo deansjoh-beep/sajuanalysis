@@ -30,6 +30,7 @@ export const PRODUCT_LABEL: Record<string, string> = {
   yearly2027Solo: '2027 신년운세 단품',
   jobCareer: '직업·재물운',
   loveMarriage: '연애·결혼운',
+  compat: '궁합',
   diary2027: '2027 종합 묶음',
   diary2027Solo: '2027 운세다이어리 단품',
   calendar2027: '2027 운세캘린더',
