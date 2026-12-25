@@ -52,7 +52,7 @@ export function buildDiaryMail(kind: DiaryMailKind, p: DiaryMailParams): { subje
         lines: [
           `${p.name}님, 주문해 주셔서 감사해요.`,
           ...(product.kind === 'PDF' ? ['2027 신년운세, 운세다이어리, 운세캘린더를 PDF로 함께 보내 드려요.'] : []),
-          `오늘 밤 9시에 ${josa(noun, '을', '를')} 만들기 시작해서, 내일 아침까지 받으실 수 있게 보내 드릴게요.`,
+          `매일 밤 9시(화·목은 11시)에 만들기 시작해요. 완성되면 ${josa(noun, '을', '를')} 받으실 수 있게 메일로 알려 드릴게요.`,
           `진행 상황은 사주 코드 페이지에서 볼 수 있어요: ${codeLink}`,
         ],
         link: codeLink,

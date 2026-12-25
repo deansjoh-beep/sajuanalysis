@@ -172,6 +172,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         amount,
         product,
         expectedAmount: sku === YEARLY_SOLO_SKU ? YEARLY_SOLO_PRICE : undefined,
+        discountCode: String(body.discountCode || '').trim() || undefined,
         myeongsik: myeongsik ?? null,
         afterPersist: calendar.afterPersist,
       });

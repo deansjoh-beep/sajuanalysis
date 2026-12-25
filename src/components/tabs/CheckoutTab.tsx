@@ -15,6 +15,9 @@ import { TossTestModeNotice, isTossTestMode } from '../TossTestModeNotice';
 import { priceDisplay } from '../../lib/diary/pricing';
 import { FORTUNE_PRODUCTS, includesFortuneCalendar, YEARLY_SOLO_ORDER_PREFIX, YEARLY_SOLO_SKU, type FortuneKind } from '../../lib/diary/products';
 import { CATALOG_GROUPS, catalogItem as findCatalogItem, visibleCatalog, type CatalogId, type CatalogItem } from '../../lib/productCatalog';
+import { lookupCodeClient } from '../../lib/chatCodeClient';
+import { REPURCHASE_DISCOUNT_PERCENT, repurchasePrice } from '../../lib/repurchaseDiscount';
+import { SUPPORT_EMAIL, SUPPORT_REPLY_TIME } from '../../constants/support';
 import { PHONE_RE, toDiaryFields, type DiaryFormFields } from '../../lib/diary/orderFields';
 
 const LazyReportGenerationProgress = lazy(() => import('../report/ReportGenerationProgress'));
@@ -37,6 +40,8 @@ interface PendingCheckout {
   email?: string;
   /** 신년운세에 포함된 운세캘린더 제작 정보 — 동의를 받고 주문 대장에 남긴다. 승인되면 여기서 지운다. */
   calendarInfo?: DiaryFormFields;
+  /** 재구매 할인에 쓴 기존 사주 코드 — 서버가 구매 이력을 다시 확인한다. */
+  discountCode?: string;
 }
 
 // 서버 api/_lib/code-email.ts 검증과 같은 수준의 형식 확인(오타 방지용).
@@ -150,13 +155,13 @@ function CheckoutDone({
         <h3 className="font-serif text-[18px] font-bold text-ink-900">리포트가 발급되었습니다</h3>
         <p className="text-[14px] text-ink-700 leading-relaxed">
           아래 <strong className="font-bold text-ink-900">사주 코드</strong>가 리포트의 유일한 열쇠입니다.{' '}
-          <strong className="font-bold text-ink-900">복사 버튼으로 지금 저장해 두세요.</strong> 열람 기간이
-          지나거나 기기를 바꿔도, ‘리포트 조회’에 이 코드를 붙여넣으면 언제든 다시 찾을 수 있습니다.
+          <strong className="font-bold text-ink-900">복사 버튼으로 지금 저장해 두세요.</strong> 리포트는
+          생성 후 72시간 동안 ‘리포트 조회’에서 이 코드로 다시 볼 수 있습니다. 그 전에 PDF로 내려받아 두세요.
         </p>
         <CodeWithCopy code={code} />
         {includesFortuneCalendar(product) && (
           <p className="text-[14px] text-ink-700 leading-relaxed">
-            함께 드리는 <strong className="font-bold text-ink-900">2027 운세캘린더 PDF</strong>는 매일 밤 9시에
+            함께 드리는 <strong className="font-bold text-ink-900">2027 운세캘린더 PDF</strong>는 매일 밤 9시(화·목은 11시)에
             만들기 시작해 다음 날 아침까지 메일로 보내 드립니다. 같은 코드로 ‘리포트 조회’에서도 내려받을 수 있습니다.
           </p>
         )}
@@ -174,8 +179,7 @@ function CheckoutDone({
         </p>
         <p className="text-[12px] text-ink-500 leading-relaxed border-t border-ink-300/20 pt-3">
           이 코드는 앞으로 다른 리포트를 받으실 때도 그대로 쓰입니다. 메모나 화면 캡처로 꼭 보관해
-          두셨다가, 다음에 구매하실 때 ‘리포트 조회’에서 이 코드를 먼저 조회해 주세요. 사주를 다시
-          입력할 필요가 없고, 구매 이력이 있는 코드는 재구매 할인 대상으로 안내됩니다.
+          두셨다가, 다음에 리포트를 구매하실 때 결제 화면에 입력해 주세요. {REPURCHASE_DISCOUNT_PERCENT}% 할인됩니다.
           {FREE_OPEN &&
             ' 무료 제공 기간에 발급된 코드는 발급일로부터 1년간 유효하며, 이후 유료 구매 이력이 생기면 기한 없이 유지됩니다.'}
         </p>
@@ -292,6 +296,11 @@ export default function CheckoutTab({
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [agree, setAgree] = useState(false);
+  // 재구매 할인 — 구매 이력이 있는 사주 코드를 확인하면 할인된 금액으로 결제한다.
+  const [codeInput, setCodeInput] = useState('');
+  const [discountCode, setDiscountCode] = useState<string | null>(null);
+  const [codeNotice, setCodeNotice] = useState<string | null>(null);
+  const [codeBusy, setCodeBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{
@@ -309,6 +318,19 @@ export default function CheckoutTab({
   const trimmedEmail = email.trim();
   const emailInvalid = trimmedEmail !== '' && !isValidEmail(trimmedEmail);
   const withCalendar = !FREE_OPEN && includesFortuneCalendar(product);
+
+  const payPrice = catalogItem ? (discountCode ? repurchasePrice(catalogItem.price) : catalogItem.price) : 0;
+
+  const applyDiscount = async () => {
+    if (codeBusy || !codeInput.trim()) return;
+    setCodeBusy(true);
+    setCodeNotice(null);
+    const result = await lookupCodeClient(codeInput);
+    if (!result.info) setCodeNotice(result.message ?? '코드를 확인하지 못했습니다.');
+    else if (result.info.newYearDiscountPercent === null) setCodeNotice('구매 이력이 없는 코드라 할인을 적용할 수 없습니다.');
+    else setDiscountCode(result.info.code);
+    setCodeBusy(false);
+  };
 
   const selectProduct = (item: CatalogItem) => {
     if (item.kind) {
@@ -390,7 +412,7 @@ export default function CheckoutTab({
     }
     if (!pending) {
       setStep('error');
-      setError('결제 정보를 찾을 수 없습니다. 결제가 정상 처리되었다면 잠시 후 ‘리포트 조회’ 탭에서 문의해 주세요.');
+      setError('결제 정보를 찾을 수 없습니다. 결제창을 연 브라우저에서 다시 시도해 주세요. 결제 문자를 받으셨다면 아래 이메일로 알려 주세요.');
       cleanUrl();
       return;
     }
@@ -407,6 +429,7 @@ export default function CheckoutTab({
           myeongsik: buildMyeongsikFromBirth(pending.birth),
           email: pending.email,
           calendarInfo: pending.calendarInfo,
+          discountCode: pending.discountCode,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -453,14 +476,14 @@ export default function CheckoutTab({
     // 신년운세 단품은 접두어로 구분한다 — 서버가 접두어를 보고 금액(4,900원)과 캘린더 포함 여부를 정한다
     const orderNo = `${product === YEARLY_SOLO_SKU ? YEARLY_SOLO_ORDER_PREFIX : 'sj-'}${crypto.randomUUID()}`;
     const sendTo = trimmedEmail || undefined;
-    const pending: PendingCheckout = { birth: birthFromUserData(userData), product, ask, email: sendTo, ...(withCalendar ? { calendarInfo: toDiaryFields(userData, name, phone, trimmedEmail) } : {}) };
+    const pending: PendingCheckout = { birth: birthFromUserData(userData), product, ask, email: sendTo, ...(withCalendar ? { calendarInfo: toDiaryFields(userData, name, phone, trimmedEmail) } : {}), ...(discountCode ? { discountCode } : {}) };
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(pending));
     try {
       const toss = await loadTossPayments(clientKey);
       const payment = toss.payment({ customerKey: ANONYMOUS });
       await payment.requestPayment({
         method: 'CARD',
-        amount: { currency: 'KRW', value: catalogItem.price },
+        amount: { currency: 'KRW', value: payPrice },
         orderId: orderNo,
         orderName: catalogItem.orderName,
         // 토스 결제창의 이메일 칸을 미리 채워 두 번 입력하지 않게 한다.
@@ -516,10 +539,10 @@ export default function CheckoutTab({
             <h2 className="font-serif text-[28px] md:text-[36px] font-bold text-ink-900 leading-tight">리포트 받기</h2>
             <p className="text-[14px] text-ink-500 leading-relaxed">
               {FREE_OPEN
-                ? '지금은 무료로 개방 중입니다. 발급되는 사주 코드로 리포트를 열람하며, 개인정보는 저장되지 않습니다.'
+                ? '지금은 무료로 개방 중입니다. 발급되는 사주 코드로 리포트를 열람합니다.'
                 : withCalendar
                   ? '결제 후 발급되는 사주 코드로 리포트를 열람합니다. 운세캘린더는 밤에 만들어 메일로 보내 드립니다.'
-                  : '결제 후 발급되는 사주 코드로 리포트를 열람합니다. 개인정보는 저장되지 않으며, 코드가 유일한 열쇠입니다.'}
+                  : '결제 후 발급되는 사주 코드로 리포트를 열람합니다. 코드가 유일한 열쇠입니다.'}
             </p>
           </header>
 
@@ -611,7 +634,7 @@ export default function CheckoutTab({
                 있습니다. 여기서 입력한 정보는 상담·만세력에서도 다시 입력할 필요 없이 그대로 사용되며,
                 {withCalendar
                   ? '리포트와 운세캘린더를 만드는 데 쓰입니다. 보관하는 정보는 다음 단계에서 동의를 받습니다.'
-                  : '사주 계산에만 쓰이고 서버에는 저장되지 않습니다.'}
+                  : '리포트를 만드는 데 쓰입니다. 로그인하셨다면 다음에 다시 쓰실 수 있게 계정에 저장됩니다.'}
               </p>
 
               <BirthInputFields value={userData} onChange={setUserData} currentSeoulYear={currentSeoulYear} />
@@ -666,12 +689,12 @@ export default function CheckoutTab({
             <section className={`${PAPER_CARD} p-6 space-y-4`}>
               <div className="flex items-center justify-between">
                 <h3 className="font-serif text-[18px] font-bold text-ink-900">{catalogItem.orderName}</h3>
-                <span className="text-[14px] font-bold text-ink-900">{FREE_OPEN ? '무료' : won(catalogItem.price)}</span>
+                <span className="text-[14px] font-bold text-ink-900">{FREE_OPEN ? '무료' : won(payPrice)}</span>
               </div>
               {withCalendar && (
                 <>
                   <p className="text-[14px] text-ink-700 leading-relaxed">
-                    리포트와 함께 2027 운세캘린더 PDF(A4 가로 14쪽)를 드립니다. 캘린더는 매일 밤 9시에 만들기 시작해
+                    리포트와 함께 2027 운세캘린더 PDF(A4 가로 14쪽)를 드립니다. 캘린더는 매일 밤 9시(화·목은 11시)에 만들기 시작해
                     다음 날 아침까지 메일로 보내 드리므로 아래 정보가 필요합니다.
                   </p>
                   <label className="block space-y-1">
@@ -715,6 +738,35 @@ export default function CheckoutTab({
                   </span>
                 )}
               </label>
+              {!FREE_OPEN && (
+                <div className="space-y-1">
+                  <label htmlFor="repurchase-code" className="block text-[12px] text-ink-500">
+                    전에 받은 사주 코드 (선택, 리포트 재구매 {REPURCHASE_DISCOUNT_PERCENT}% 할인)
+                  </label>
+                  {discountCode ? (
+                    <p className="text-[14px] text-ink-900">{discountCode} 할인이 적용되었습니다.</p>
+                  ) : (
+                    <div className="flex gap-2">
+                      <input
+                        id="repurchase-code"
+                        value={codeInput}
+                        onChange={(e) => setCodeInput(e.target.value)}
+                        placeholder="예: HW-3F9K2A"
+                        maxLength={20}
+                        className={askField}
+                      />
+                      <button
+                        onClick={() => void applyDiscount()}
+                        disabled={codeBusy || !codeInput.trim()}
+                        className="shrink-0 px-4 py-2 rounded-xl border border-ink-300/40 text-ink-700 text-[14px] font-bold disabled:opacity-40"
+                      >
+                        {codeBusy ? '확인 중' : '적용'}
+                      </button>
+                    </div>
+                  )}
+                  {codeNotice && !discountCode && <p className="text-[12px] text-red-600">{codeNotice}</p>}
+                </div>
+              )}
               {withCalendar && (
                 <div className="space-y-2 border-t border-ink-300/20 pt-3">
                   <p className="text-[12px] font-bold text-ink-700">개인정보 수집·이용 동의 (필수)</p>
@@ -738,7 +790,7 @@ export default function CheckoutTab({
                   </p>
                   <p className="text-[12px] text-ink-500 leading-relaxed border-t border-ink-300/20 pt-3">
                     발급되는 사주 코드는 재열람의 유일한 열쇠입니다. 코드 옆 복사 버튼으로 저장해 두시면,
-                    나중에 ‘리포트 조회’에 붙여넣어 언제든 다시 볼 수 있습니다. 리포트는 입력하신 사주
+                    생성 후 72시간 동안 ‘리포트 조회’에서 다시 볼 수 있습니다. 리포트는 입력하신 사주
                     정보로 개별 생성되는 맞춤형 콘텐츠이며, 오류로 정상 열람이 불가능한 경우 재생성됩니다.
                   </p>
                   <button
@@ -754,7 +806,8 @@ export default function CheckoutTab({
                   <p className="text-[14px] text-ink-500 leading-relaxed">
                     아래 버튼을 누르면 토스페이먼츠 결제창이 열립니다. 결제가 끝나면 리포트 코드가 발급되고
                     생성이 시작되며, 생성이 끝나면 리포트 조회 화면으로 자동 이동해 바로 표시됩니다. 코드는
-                    복사 버튼으로 꼭 저장해 두세요.
+                    복사 버튼으로 꼭 저장해 두세요. 리포트는{' '}
+                    <strong className="font-bold text-ink-700">생성 후 72시간 동안</strong> 볼 수 있으니 그 전에 PDF로 내려받아 주세요.
                   </p>
                   {/* 청약철회 제한 사전 고지 — 전자상거래법 17조 2항. 취소·환불 정책과 문구 정합 유지. */}
                   <p className="text-[12px] text-ink-500 leading-relaxed border-t border-ink-300/20 pt-3">
@@ -765,10 +818,10 @@ export default function CheckoutTab({
                   </p>
                   <button
                     onClick={() => void requestPay()}
-                    disabled={busy || emailInvalid}
+                    disabled={busy || codeBusy || emailInvalid}
                     className="w-full px-5 py-3 rounded-xl bg-ink-900 text-paper-50 text-[14px] font-bold disabled:opacity-40"
                   >
-                    {busy ? '결제창 여는 중...' : `${won(catalogItem.price)} 결제하기`}
+                    {busy ? '결제창 여는 중...' : `${won(payPrice)} 결제하기`}
                   </button>
                 </>
               )}
@@ -804,6 +857,9 @@ export default function CheckoutTab({
           {step === 'error' && (
             <section className={`${PAPER_CARD} p-6 space-y-3`}>
               <p className="text-[14px] text-red-600">{error}</p>
+              <p className="text-[14px] text-ink-700">
+                문의: <a href={`mailto:${SUPPORT_EMAIL}`} className="underline">{SUPPORT_EMAIL}</a> ({SUPPORT_REPLY_TIME})
+              </p>
               <button
                 onClick={() => {
                   setError(null);

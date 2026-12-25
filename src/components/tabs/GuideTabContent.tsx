@@ -45,7 +45,7 @@ const SECTIONS: GuideSection[] = [
             01
           </span>
           <span>
-            <strong className="text-ink-900 font-bold">사주정보 입력</strong> — 홈에서 생년월일시를 입력합니다.
+            <strong className="text-ink-900 font-bold">사주정보 입력</strong> — 홈의 ‘간단 무료사주’에서 생년월일시를 입력합니다.
           </span>
         </li>
         <li className="flex gap-4">
@@ -88,13 +88,13 @@ const SECTIONS: GuideSection[] = [
           <span className="font-serif text-[18px] md:text-[20px] text-brush-gold/70 font-bold leading-none pt-1 shrink-0">
             01
           </span>
-          <span>로그인이 필요 없도록 사이트를 구현하여 개인정보가 사이트에 남지 않도록 합니다.</span>
+          <span>로그인하지 않아도 사주를 보고 리포트를 살 수 있습니다.</span>
         </li>
         <li className="flex gap-4">
           <span className="font-serif text-[18px] md:text-[20px] text-brush-gold/70 font-bold leading-none pt-1 shrink-0">
             02
           </span>
-          <span>분석과 상담을 위해 사용자가 제공한 개인정보와 프라이버시는 사용 후 서버에서 삭제됩니다.</span>
+          <span>로그인하거나 다이어리·캘린더를 주문할 때만 필요한 정보를 보관하며, 자세한 내용은 개인정보 처리방침에 적었습니다.</span>
         </li>
       </ul>
     ),

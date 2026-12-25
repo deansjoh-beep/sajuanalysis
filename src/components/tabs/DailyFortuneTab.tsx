@@ -14,7 +14,7 @@ import {
 import type { User as FirebaseUser } from 'firebase/auth';
 
 type ActiveTab =
-  | 'welcome' | 'dashboard' | 'taekil' | 'chat' | 'report' | 'guide' | 'blog' | 'premium' | 'checkout';
+  | 'welcome' | 'dashboard' | 'taekil' | 'chat' | 'report' | 'guide' | 'blog' | 'premium' | 'checkout' | 'free';
 type ProductType = 'premium' | 'yearly2026' | 'jobCareer' | 'loveMarriage' | 'yearly2027';
 
 interface DailyFortuneTabProps {
@@ -139,7 +139,7 @@ export default function DailyFortuneTab({ user, onLoginClick, setActiveTab, setO
 
           {/* 로그인 + 사주 없음 */}
           {user && error?.code === 'NO_SAJU_PROFILE' && (
-            <NoSajuGate onGoAnalyze={() => setActiveTab('welcome')} />
+            <NoSajuGate onGoAnalyze={() => setActiveTab('free')} />
           )}
 
           {/* 로딩 */}

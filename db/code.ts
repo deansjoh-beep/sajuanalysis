@@ -6,10 +6,11 @@
  * - 조회/재열람(lookupCode): 코드 하나로 명식·주문·유효 리포트를 로드한다.
  *   만료 리포트는 본문을 내리지 않고(expires_at 읽기 경로 검사), 동일 상품
  *   무과금 재생성 대상(regenerable)으로 표시한다. 구매 이력이 있으면 새해
- *   리포트 10% 할인 플래그를 세운다.
+ *   리포트 30% 할인 플래그를 세운다.
  * - 선물 리딤(redeemGiftCode): myeongsik null인 미사용 코드에 수령자의 명식을 채운다.
  * - 후속 질문(consumeFollowup): 구매(주문)당 3회 — 원자적 차감으로 한도를 보장한다.
  */
+import { REPURCHASE_DISCOUNT_PERCENT } from '../src/lib/repurchaseDiscount.js';
 import { randomInt } from 'node:crypto';
 import { and, eq, lt, sql } from 'drizzle-orm';
 import type { Db } from './client.js';
@@ -82,8 +83,22 @@ export function isUniqueViolation(error: unknown): boolean {
 /** 후속 질문 한도 — 리포트 구매(주문)당 3회 (OWNER 확정안) */
 export const FOLLOWUP_LIMIT = 3;
 
-/** 재구매(새해 리포트) 할인율 — 구매 이력 보유 코드에 적용 (OWNER 확정 2026-07-10: 10→30) */
-export const NEW_YEAR_DISCOUNT_PERCENT = 30;
+/** 재구매 할인율 — 값은 src/lib/repurchaseDiscount.ts 단일 소스 */
+export const NEW_YEAR_DISCOUNT_PERCENT = REPURCHASE_DISCOUNT_PERCENT;
+
+/** 재구매 할인 자격 — 환불되지 않은 주문이 하나라도 있으면 대상. 조회 안내와 결제 검증이 함께 쓴다. */
+const repurchaseDiscount = (rows: ReadonlyArray<{ status: string }>): number | null =>
+  rows.some((o) => o.status !== 'refunded') ? NEW_YEAR_DISCOUNT_PERCENT : null;
+
+/** 결제 승인 때 할인 코드를 다시 확인한다. 없는 코드·만료 코드·구매 이력 없는 코드는 null. */
+export async function codeDiscountPercent(db: Db, rawCode: string, now: Date = new Date()): Promise<number | null> {
+  const [codeRow] = await db.select().from(codes).where(eq(codes.code, rawCode.trim().toUpperCase()));
+  if (!codeRow) return null;
+  const rows = await db.select().from(orders).where(eq(orders.codeId, codeRow.id));
+  const expiry = codeExpiresAt(codeRow.createdAt, rows.map((o) => o.amount));
+  if (expiry !== null && expiry.getTime() <= now.getTime()) return null;
+  return repurchaseDiscount(rows);
+}
 
 /** 무료 제공 시기 발급 코드 유효기간 — 발급일로부터 1년 (OWNER 확정 2026-07-31) */
 export const FREE_CODE_VALIDITY_DAYS = 365;
@@ -123,7 +138,7 @@ export interface CodeLookupResult {
   }>;
   /** 리포트가 만료된 생성 완료 주문 — 동일 상품 무과금 재생성 대상 */
   regenerable: Array<{ orderId: string; product: string }>;
-  /** 구매 이력 보유 → 새해 리포트 10% 할인 */
+  /** 구매 이력 보유 → 리포트 재구매 30% 할인 */
   newYearDiscountPercent: number | null;
   /** 무료 제공 시기 발급 코드의 유효기간 경과 여부 — true면 나머지 필드는 비운다 */
   codeExpired: boolean;
@@ -191,7 +206,7 @@ export async function lookupCode(db: Db, rawCode: string, now: Date = new Date()
       expiresAt: r.expiresAt,
     })),
     regenerable,
-    newYearDiscountPercent: orderRows.length > 0 ? NEW_YEAR_DISCOUNT_PERCENT : null,
+    newYearDiscountPercent: repurchaseDiscount(orderRows),
     codeExpired: false,
     codeExpiresAt: expiry,
   };

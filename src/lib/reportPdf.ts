@@ -275,7 +275,7 @@ ${cover ? reportCoverPage(cover.product, productLabel, ilju!, cover.art) : ''}  
     <p class="welcome">고객님, 안녕하세요. 소중한 시간을 내어 이 리포트를 받아주셔서 감사합니다.<br/>
     이 리포트는 고객님의 명식이 품은 타고난 기질과 앞으로의 흐름을 차례로 짚어드립니다.</p>
     ${manseBlock}${cover ? reportIdiomNote(cover.product, cover.art) : ''}
-    <p class="code">사주 코드 <strong>${esc(code)}</strong><br/>${esc(opts.codeNote ?? '코드를 입력하면 언제든 리포트를 다시 열람할 수 있습니다.')}</p>
+    <p class="code">사주 코드 <strong>${esc(code)}</strong><br/>${esc(opts.codeNote ?? '생성 후 72시간 동안 이 코드로 리포트를 다시 열람할 수 있습니다.')}</p>
   </div>
   ${body}
 </body></html>`;

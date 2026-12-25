@@ -511,7 +511,7 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
             <section className={`${PAPER_CARD} p-6 space-y-4`}>
               <h3 className="font-serif text-[18px] font-bold text-ink-900">주문이 접수됐어요</h3>
               <p className="text-[14px] text-ink-700 leading-relaxed">
-                오늘 밤 9시에 {josa(noun, '을', '를')} 만들기 시작해서, 내일 아침까지 받으실 수 있게 메일로 보내 드릴게요. 아래 사주
+                매일 밤 9시(화·목은 11시)에 만들기 시작해요. 그 전에 주문하셨으면 내일 아침까지, 지나서 주문하셨으면 모레 아침까지 {josa(noun, '을', '를')} 메일로 보내 드릴게요. 아래 사주
                 코드로 ‘리포트 조회’에서 진행 상황을 볼 수 있고, {copy.doneFiles}
               </p>
               <div className="rounded-2xl border border-ink-300/40 bg-paper-50 px-5 py-4 text-center">
@@ -558,7 +558,7 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
             <section className={`${PAPER_CARD} p-6 space-y-3`}>
               <h3 className="font-serif text-[18px] font-bold text-ink-900">정보가 접수됐어요</h3>
               <p className="text-[14px] text-ink-700 leading-relaxed">
-                오늘 밤 9시에 {josa(noun, '을', '를')} 만들기 시작해서, 내일 아침까지 메일로 보내 드릴게요.
+                매일 밤 9시(화·목은 11시)에 만들기 시작해요. 그 전에 주문하셨으면 내일 아침까지, 지나서 주문하셨으면 모레 아침까지 {josa(noun, '을', '를')} 메일로 보내 드릴게요.
               </p>
               {onOpenLookup && (
                 <button

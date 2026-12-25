@@ -1,3 +1,4 @@
+import { SUPPORT_EMAIL, SUPPORT_REPLY_TIME } from '../../constants/support';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { TAB_TRANSITION } from '../../constants/styles';
@@ -773,7 +774,7 @@ export default function CodeLookupTab({
           <header className="text-center space-y-3 pt-2 pb-2">
             <h2 className="font-serif text-[28px] md:text-[36px] font-bold text-ink-900 leading-tight">리포트 조회</h2>
             <p className="text-[14px] text-ink-500 leading-relaxed">
-              구매 시 받은 사주 코드로 리포트를 다시 열람하세요. 코드가 유일한 열쇠이며, 개인정보는 저장되지 않습니다.
+              구매 시 받은 사주 코드로 리포트를 다시 열람하세요. 코드가 유일한 열쇠입니다.
             </p>
           </header>
 
@@ -894,7 +895,7 @@ export default function CodeLookupTab({
                 </div>
                 {result.newYearDiscountPercent != null && (
                   <p className="text-[12px] text-ink-500 border-t border-ink-300/20 pt-3">
-                    재구매 혜택: 새해 리포트 {result.newYearDiscountPercent}% 할인 대상입니다.
+                    재구매 혜택: 리포트 결제 화면에 이 코드를 입력하시면 {result.newYearDiscountPercent}% 할인됩니다.
                   </p>
                 )}
                 <p className="text-[12px] text-ink-500 border-t border-ink-300/20 pt-3">
@@ -963,8 +964,8 @@ export default function CodeLookupTab({
                 <section className={`${PAPER_CARD} p-6`}>
                   <p className="text-[14px] text-ink-700 leading-relaxed">
                     {result.regenerable.map((r) => PRODUCT_LABEL[r.product] ?? r.product).join(', ')}의 열람 기간(72시간)이
-                    지나 본문이 파기되었습니다. 동일 상품은 추가 결제 없이 재생성해 드립니다 — 재생성 기능은 준비 중이며,
-                    그 전에는 문의를 통해 요청하실 수 있습니다.
+                    지나 본문이 파기되었습니다. 동일 상품은 추가 결제 없이 재생성해 드립니다. 사주 코드를 적어{' '}
+                    <a href={`mailto:${SUPPORT_EMAIL}`} className="underline">{SUPPORT_EMAIL}</a>로 요청해 주세요 ({SUPPORT_REPLY_TIME}).
                   </p>
                 </section>
               )}

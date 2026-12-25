@@ -194,7 +194,7 @@ export const ChatTabContent: React.FC<ChatTabContentProps> = ({
                     </p>
                   </div>
                   <button
-                    onClick={() => setActiveTab('welcome')}
+                    onClick={() => setActiveTab('free')}
                     className="inline-flex min-h-[44px] items-center justify-center px-8 py-3 rounded-full bg-ink-900 text-paper-50 font-bold text-[14px] shadow-md hover:bg-ink-700 transition-all"
                   >
                     생년월일 입력하러 가기
@@ -389,7 +389,7 @@ export const ChatTabContent: React.FC<ChatTabContentProps> = ({
             <div className="md:hidden mt-1">
               <div className="pt-1 border-t border-ink-300/25">
                 <p className="text-[12px] text-ink-500 text-center leading-tight">
-                  상담 정보는 상담 종료 시 자동 파기됩니다.
+                  대화 내용은 상담을 종료하면 지워집니다.
                 </p>
               </div>
             </div>

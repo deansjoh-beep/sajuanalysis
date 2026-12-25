@@ -183,15 +183,15 @@ export function ReportTabContent({
             <ul className="space-y-2 text-[13px] md:text-[14px] text-ink-700 leading-[1.85]">
               <li className="flex gap-2">
                 <span className="text-brush-gold shrink-0">·</span>
-                <span>주문 후 1~2일 내 PDF로 메일 발송됩니다.</span>
+                <span>결제가 끝나면 바로 만들기 시작해, 약 2분 뒤 화면에서 볼 수 있습니다.</span>
               </li>
               <li className="flex gap-2">
                 <span className="text-brush-gold shrink-0">·</span>
-                <span>전문 술사가 작성한 정밀 리포트로, 만세력의 즉시 해설보다 분량과 깊이가 큽니다.</span>
+                <span>정통 명리 규칙으로 계산한 사주를 바탕으로 AI가 작성합니다.</span>
               </li>
               <li className="flex gap-2">
                 <span className="text-brush-gold shrink-0">·</span>
-                <span>한 번 받은 리포트는 평생 다시 읽으며 활용하실 수 있습니다.</span>
+                <span>생성 후 72시간 동안 볼 수 있습니다. 그 전에 PDF로 내려받아 두세요.</span>
               </li>
             </ul>
           </div>

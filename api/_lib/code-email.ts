@@ -52,7 +52,7 @@ const keepsContact = (product: string) => includesFortuneCalendar(product);
 /** 상품별 일진 캘린더 안내 — 조회 화면에서 같은 코드로 내려받는 무료 부가 서비스(CodeLookupTab). */
 function iljinCalendarNote(product: string): string {
   if (includesFortuneCalendar(product)) {
-    return '함께 드리는 2027 운세 캘린더 PDF(A4 가로 14쪽)는 매일 밤 9시에 만들기 시작합니다. 완성되면 이 주소로 메일을 보내 드리며, 같은 코드로 조회 화면에서 내려받을 수 있습니다.';
+    return '함께 드리는 2027 운세 캘린더 PDF(A4 가로 14쪽)는 매일 밤 9시(화·목은 11시)에 만들기 시작합니다. 완성되면 이 주소로 메일을 보내 드리며, 같은 코드로 조회 화면에서 내려받을 수 있습니다.';
   }
   const yearMatch = /^yearly(\d{4})$/.exec(product);
   return yearMatch
@@ -74,8 +74,8 @@ export function buildCodeEmail(params: { code: string; product: string; siteUrl:
     `사주 코드: ${params.code}`,
     '',
     lookupUrl
-      ? `리포트 조회 화면(${lookupUrl})에서 위 코드를 입력하면 언제든 리포트를 다시 볼 수 있습니다.`
-      : '사이트의 ‘리포트 조회’ 화면에서 위 코드를 입력하면 언제든 리포트를 다시 볼 수 있습니다.',
+      ? `리포트 조회 화면(${lookupUrl})에서 위 코드를 입력하면 생성 후 72시간 동안 리포트를 다시 볼 수 있습니다.`
+      : '사이트의 ‘리포트 조회’ 화면에서 위 코드를 입력하면 생성 후 72시간 동안 리포트를 다시 볼 수 있습니다.',
     '이 코드는 다음 리포트를 받으실 때도 그대로 쓰이니 이 메일을 보관해 주세요.',
     calendarNote,
     '',
@@ -87,7 +87,7 @@ export function buildCodeEmail(params: { code: string; product: string; siteUrl:
     <p style="font-size:12px;color:#777;margin:0 0 4px">사주 코드</p>
     <p style="font-size:26px;font-weight:bold;letter-spacing:4px;margin:0">${params.code}</p>
   </div>
-  <p style="font-size:14px;line-height:1.6;margin:0 0 16px">‘리포트 조회’ 화면에서 위 코드를 입력하면 언제든 리포트를 다시 볼 수 있습니다. 이 코드는 다음 리포트를 받으실 때도 그대로 쓰이니 이 메일을 보관해 주세요.</p>
+  <p style="font-size:14px;line-height:1.6;margin:0 0 16px">‘리포트 조회’ 화면에서 위 코드를 입력하면 생성 후 72시간 동안 리포트를 다시 볼 수 있습니다. 다음 리포트를 결제하실 때 이 코드를 넣으면 할인되니 이 메일을 보관해 주세요.</p>
   <p style="font-size:14px;line-height:1.6;margin:0 0 16px">${calendarNote}</p>
   ${lookupUrl ? `<p style="margin:0 0 24px"><a href="${lookupUrl}" style="display:inline-block;background:#1f1f1f;color:#fff;text-decoration:none;font-size:14px;font-weight:bold;padding:10px 20px;border-radius:10px">리포트 조회하러 가기</a></p>` : ''}
   <p style="font-size:12px;color:#777;line-height:1.6;margin:0">${privacyNote}</p>

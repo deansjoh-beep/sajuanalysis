@@ -352,7 +352,7 @@ export function HeroSajuTeaser({ currentSeoulYear, initialBirth, onSubmitted, on
               <button type="button" onClick={onOpenPrivacy} className="underline underline-offset-2 hover:text-ink-900">
                 개인정보 처리방침
               </button>
-              에 동의한 것으로 봅니다. 입력 정보는 서버로 전송·저장되지 않으며, 다음 방문을 위해 이 브라우저에만 보관됩니다.
+              에 동의한 것으로 봅니다. 생년월일은 이 브라우저에 보관되고, 요약을 만들 때는 계산된 사주만 AI로 보냅니다. 로그인하셨다면 만세력을 볼 때 계정에도 저장됩니다.
             </p>
           </>
         ) : (

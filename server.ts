@@ -953,7 +953,7 @@ async function startServer() {
       const db = await getDb();
       const toss = createTossClient();
       const result = await confirmPaymentAndPersist(db, toss, {
-        orderNo, paymentKey, amount, product, expectedAmount: sku === YEARLY_SOLO_SKU ? YEARLY_SOLO_PRICE : undefined, myeongsik: myeongsik ?? null, afterPersist: calendar.afterPersist,
+        orderNo, paymentKey, amount, product, expectedAmount: sku === YEARLY_SOLO_SKU ? YEARLY_SOLO_PRICE : undefined, discountCode: String(body.discountCode || '').trim() || undefined, myeongsik: myeongsik ?? null, afterPersist: calendar.afterPersist,
       });
       const emailSent = result.alreadyProcessed
         ? false
