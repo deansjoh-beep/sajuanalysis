@@ -63,6 +63,21 @@ try {
       assert.equal(await page.innerText('#result h1'), '<b>민지님의 여덟 글자');
       await page.click('[data-ans="4"]');
       assert.ok((await page.innerText('#ans')).length > 5);
+      // 고민마다 미리보기 하나와 유료 안내가 붙는다. 신년운세의 막대는 별점(5·4·3·2)에 비례하고 가장 긴 막대가 하나여야 한다
+      assert.equal(await page.locator('.flow').count(), topic === 'match' ? 0 : 1);
+      if (topic !== 'match') {
+        assert.ok(!/undefined|NaN|null/.test(await page.innerText('#result')), '빈 값');
+        assert.equal(await page.locator('.more .get li').count(), 4);
+        assert.match(await page.innerText('.more .know'), /AI가[^]*72시간[^]*환불/);
+        if (topic !== 'year') assert.ok((await page.locator('.years dt').count()) >= 2);
+      }
+      if (topic === 'year') {
+        const h = await page.locator('.bars i').evaluateAll((x) => x.map((i) => i.offsetHeight));
+        const want = await page.evaluate(() => UiSaju.flow2027({ date: '1992-04-18', time: '14:20', cal: 'solar', gender: 'F' }).months.map((m) => m.stars));
+        assert.deepEqual(h.map((v) => Math.round((v / Math.max(...h)) * 5)), want);
+        assert.equal(want.filter((v) => v === 5).length, 1);
+        assert.match(await page.innerText('.peek'), new RegExp(`${want.indexOf(5) + 1}월`));
+      }
       const href = await page.locator('#result a.go').evaluateAll((a) => a[0]?.getAttribute('href') ?? null);
       const want = { love: 'loveMarriage', match: null, work: 'jobCareer', money: 'jobCareer', year: 'yearly2027Solo', etc: 'premium' }[topic];
       assert.equal(href, want && `https://sajuanalysis.vercel.app/?tab=checkout&product=${want}&utm_source=character-site&utm_medium=referral&utm_campaign=free-reading&utm_content=${topic}`);

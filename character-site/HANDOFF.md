@@ -98,6 +98,11 @@ npx serve character-site/public                # 눈으로 보기
 - [ ] 공개한 뒤 구글 서치 콘솔에 새 주소를 등록하고 사이트맵을 낸다(OWNER 구글 계정)
 - [ ] 실제 아이폰과 안드로이드에서 시간 입력 칸과 사진 위치 확인
 
+### 구매 전 미리보기와 유료 안내
+- 무료 풀이 뒤에 계산 결과를 하나 보여 준다. 신년운세는 2027년 열두 달, 연애운·직업운·재물운은 2027년과 2028년 비교, 그 밖의 고민은 지금 지나는 10년이다.
+- 문구는 `copy.js`의 `YEAR_AHEAD`, `DECADE`, `PAID_GUIDE`에 있다. 유료 리포트 구성, 열람 기간, 환불 조건이 바뀌면 `PAID_GUIDE`도 고친다.
+- 2028년이 되면 `NEXT_YEARS`와 `HAP`, `CHUNG`(`app.js`)의 해를 바꾼다.
+
 ### 3. 배포
 - [x] Vercel 프로젝트 `uisaju`(기존 `sajuanalysis`와 별개). GitHub에 연결하지 않았으므로 **푸시해도 자동으로 배포되지 않는다.**
 - 고친 뒤 다시 배포: 커밋한 `character-site` 폴더에서 `vercel link --project uisaju`(처음 한 번) 뒤 `vercel deploy --prod`. 배포 전에 `check.mjs` 통과와 OWNER 확인을 받는다.
