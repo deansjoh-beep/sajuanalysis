@@ -144,17 +144,17 @@ export async function handleDiaryConfirm(rawBody: unknown, deps: DiaryDeps): Pro
 }
 
 /**
- * 신년운세(/api/payment/confirm)에 무조건 포함되는 운세 캘린더 — 토스 승인 **전에** 부른다.
+ * 신년운세 묶음(6,900원, /api/payment/confirm)에 포함되는 운세 캘린더 — 토스 승인 **전에** 부른다.
  * 정보가 모자라거나 대장을 쓸 수 없으면 error 를 돌려주고(돈이 빠져나가지 않는다), 괜찮으면 승인 직후 대장에
  * 캘린더 행을 넣는 afterPersist 를 준다. 기록이 실패하면 confirmPaymentAndPersist 가 결제를 자동 취소한다.
  */
 export async function prepareIncludedCalendar(
-  product: string,
+  sku: string,
   rawInfo: unknown,
   orderNo: string,
   tab?: SheetTab,
 ): Promise<{ error?: HandlerResult; afterPersist?: (issued: { code: string }) => Promise<void> }> {
-  if (!includesFortuneCalendar(product)) return {};
+  if (!includesFortuneCalendar(sku)) return {};
   const { info, missing } = normalizeDiaryInfo(rawInfo);
   if (missing.length) {
     return { error: { status: 400, body: { error: 'CALENDAR_INFO_REQUIRED', message: `운세 캘린더를 만들 정보가 부족해 결제를 진행하지 않았습니다(${missing.join(', ')}). 화면을 새로고침한 뒤 다시 시도해 주세요.` } } };
@@ -172,7 +172,7 @@ export async function prepareIncludedCalendar(
 
 export interface DiaryStatusBody {
   found: boolean;
-  /** 상품 — PDF(다이어리) / CAL(운세 캘린더) */
+  /** 상품 — PDF(다이어리 묶음) / DRY(다이어리 단품) / CAL(운세 캘린더) */
   kind?: FortuneKind;
   stage?: DiaryPublicStage;
   /** 결제일(YYYY-MM-DD) */
@@ -197,7 +197,7 @@ export async function handleDiaryStatus(code: string, tab?: SheetTab): Promise<H
   const out: DiaryStatusBody = { found: true, kind, stage, paidDate: row.get('결제일시').slice(0, 10) };
   if (stage === 'ready') {
     try {
-      out.files = await signDiaryLinks(row.get('PDF링크'), kind);
+      out.files = await signDiaryLinks(row.get('PDF링크'));
     } catch (error) {
       console.error('[diary-status] 서명 URL 생성 실패:', error instanceof Error ? error.message : error);
       out.stage = 'problem';

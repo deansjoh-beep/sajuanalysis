@@ -3,7 +3,7 @@ import { motion } from 'motion/react';
 import { loadTossPayments, ANONYMOUS } from '@tosspayments/tosspayments-sdk';
 import { TAB_TRANSITION } from '../../constants/styles';
 import { PaperBackground } from '../welcome/PaperBackground';
-import type { ProductType, ReportSection } from '../../lib/premiumOrderStore';
+import type { ReportSection } from '../../lib/premiumOrderStore';
 import type { BirthFormInput, ReportAskInput } from '../../lib/runReportGeneration';
 import { buildMyeongsikFromBirth } from '../../lib/buildMyeongsik';
 import { addSavedCode } from '../../lib/memberStore';
@@ -12,8 +12,9 @@ import { isValidBirthDate } from '../../utils/birthDate';
 import type { UserData } from '../../types/app';
 import { PRODUCT_ACCESS, FREE_OPEN } from '@/db/productAccess';
 import { TossTestModeNotice, isTossTestMode } from '../TossTestModeNotice';
-import { currentCalPrice, currentPdfPrice, priceDisplay } from '../../lib/diary/pricing';
-import { FORTUNE_PRODUCTS, includesFortuneCalendar, kindOfDbProduct, type FortuneKind } from '../../lib/diary/products';
+import { priceDisplay } from '../../lib/diary/pricing';
+import { FORTUNE_PRODUCTS, includesFortuneCalendar, YEARLY_SOLO_ORDER_PREFIX, YEARLY_SOLO_SKU, type FortuneKind } from '../../lib/diary/products';
+import { CATALOG_GROUPS, catalogItem as findCatalogItem, visibleCatalog, type CatalogId, type CatalogItem } from '../../lib/productCatalog';
 import { PHONE_RE, toDiaryFields, type DiaryFormFields } from '../../lib/diary/orderFields';
 
 const LazyReportGenerationProgress = lazy(() => import('../report/ReportGenerationProgress'));
@@ -24,30 +25,17 @@ const PAPER_CARD = 'rounded-3xl border border-ink-300/30 bg-white shadow-sm';
 // 소스다. FREE_OPEN을 false로 바꾸면 아래 토스 결제 경로가 활성화되고, 서버의 무료 발급 API도
 // 함께 닫힌다(프론트만 바꾸면 무료 발급 구멍이 남는다).
 
-// ⚠️ 가격은 서버 db/payment.ts PRODUCT_PRICES와 반드시 동기화(OWNER 확정 2026-07-09). 개방 상태는
-//    db/productAccess.ts PRODUCT_ACCESS와 동기화. 무료 개방 중에는 가격 대신 '무료'로 표기한다.
-const PRODUCT_CATALOG: Array<{ id: ProductType; label: string; price: number; desc: string }> = [
-  { id: 'yearly2027', label: '2027 신년운세 리포트', price: 6900, desc: '2027년 정미년 열두 달의 흐름과 시기별 조언 + 2027 운세 캘린더 PDF(A4 가로 14쪽)' },
-  // 2026 일년운세 — 판매 종료(PRODUCT_ACCESS 'closed'). 재열람·결제 복귀 라벨용으로만 유지한다.
-  { id: 'yearly2026', label: '2026 일년운세 리포트', price: 4900, desc: '2026년 열두 달의 흐름과 시기별 조언' },
-  { id: 'premium', label: '평생 사주 리포트', price: 9900, desc: '대운 전체를 관통하는 평생 인생 네비게이션' },
-  { id: 'jobCareer', label: '직업·재물운 리포트', price: 4900, desc: '적성·전직·재물의 때를 짚는 진로 가이드' },
-  { id: 'loveMarriage', label: '연애·결혼운 리포트', price: 4900, desc: '인연의 결과 시기, 3년 흐름을 담은 가이드' },
-  // 2027 운세 다이어리 — PRODUCT_ACCESS 'soon'(준비중) 동안은 카드만 노출되고, 누르면 다이어리 전용 페이지(DiaryTab)로 간다.
-  // 가격은 날짜로 정해진다(출시 기념가 → 정가, src/lib/diary/pricing.ts) — getter 라 볼 때마다 현재가.
-  { id: 'diary2027', label: '2027 운세 다이어리', get price() { return currentPdfPrice(); }, desc: '2027 신년운세 + A5 다이어리 5권(연간판 1권, 분기판 4권) + 2027 운세 캘린더, PDF 세트' },
-  { id: 'calendar2027', label: '2027 운세 캘린더', get price() { return currentCalPrice(); }, desc: '한 해 총정리와 열두 달 일진 달력을 담은 A4 가로 14쪽 PDF' },
-];
+// 상품 이름·구성·가격은 lib/productCatalog.ts (랜딩과 공용).
 
 const SESSION_KEY = 'sj_checkout_pending';
 
 interface PendingCheckout {
   birth: BirthFormInput;
-  product: ProductType;
+  product: CatalogId;
   ask?: ReportAskInput;
   /** 코드 안내 메일 수신 주소(선택). 서버는 발송 후 폐기하고 저장하지 않는다. */
   email?: string;
-  /** 신년운세에 포함된 운세 캘린더 제작 정보 — 동의를 받고 주문 대장에 남긴다. 승인되면 여기서 지운다. */
+  /** 신년운세에 포함된 운세캘린더 제작 정보 — 동의를 받고 주문 대장에 남긴다. 승인되면 여기서 지운다. */
   calendarInfo?: DiaryFormFields;
 }
 
@@ -56,7 +44,9 @@ const EMAIL_RE = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:"
 const isValidEmail = (v: string) => v.length <= 254 && EMAIL_RE.test(v);
 
 const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
-const isOpen = (p: ProductType) => PRODUCT_ACCESS[p] === 'open';
+const isOpen = (p: CatalogItem) => PRODUCT_ACCESS[p.dbProduct] === 'open';
+/** 승인·생성에 쓰는 DB 상품값 */
+const dbProductOf = (id: CatalogId) => findCatalogItem(id)?.dbProduct ?? 'premium';
 
 /** 전역 userData(랜딩·상담과 공유) → 생성/명식 파이프 입력. 공용 헬퍼 별칭(호출부 최소 변경). */
 const birthFromUserData = userDataToBirthForm;
@@ -122,7 +112,7 @@ function CheckoutDone({
 }: {
   code: string;
   orderId: string;
-  product: ProductType;
+  product: CatalogId;
   birth: BirthFormInput;
   ask?: ReportAskInput;
   onReportReady?: (code: string) => void;
@@ -166,7 +156,7 @@ function CheckoutDone({
         <CodeWithCopy code={code} />
         {includesFortuneCalendar(product) && (
           <p className="text-[14px] text-ink-700 leading-relaxed">
-            함께 드리는 <strong className="font-bold text-ink-900">2027 운세 캘린더 PDF</strong>는 매일 밤 9시에
+            함께 드리는 <strong className="font-bold text-ink-900">2027 운세캘린더 PDF</strong>는 매일 밤 9시에
             만들기 시작해 다음 날 아침까지 메일로 보내 드립니다. 같은 코드로 ‘리포트 조회’에서도 내려받을 수 있습니다.
           </p>
         )}
@@ -235,7 +225,7 @@ function CheckoutDone({
           <LazyReportGenerationProgress
             code={code}
             orderId={orderId}
-            product={product}
+            product={dbProductOf(product)}
             birth={birth}
             ask={ask}
             autoStart
@@ -257,7 +247,7 @@ interface CheckoutTabProps {
    * 건너뛰고 바로 생년월일 입력으로 간다. 네비 '리포트 구매'처럼 상품을 고르지 않고
    * 들어온 경로에서는 반드시 undefined여야 선택 화면이 뜬다.
    */
-  initialProduct?: ProductType;
+  initialProduct?: CatalogId;
   /** initialProduct를 소비했음을 알린다 — App이 값을 비워 다음 진입에 새지 않게 한다. */
   onPreselectConsumed?: () => void;
   /** 전역 생년월일시(App userData) — 랜딩·상담·만세력과 단일 소스 공유. */
@@ -273,7 +263,7 @@ interface CheckoutTabProps {
   /** 로그인한 회원의 uid — 코드 보관(옵트인) 기능 노출 조건 */
   memberUid?: string | null;
   /** 운세 다이어리 카드 — 리포트와 주문 흐름이 달라(밤 배치 제작) 전용 페이지로 보낸다. */
-  /** 다이어리·운세 캘린더 상품 페이지로 */
+  /** 다이어리·운세캘린더 상품 페이지로 */
   onOpenDiary?: (kind: FortuneKind) => void;
 }
 
@@ -292,13 +282,13 @@ export default function CheckoutTab({
   const clientKey = import.meta.env.VITE_TOSS_CLIENT_KEY as string | undefined;
 
   const [step, setStep] = useState<Step>('select');
-  const [product, setProduct] = useState<ProductType | null>(null);
+  const [product, setProduct] = useState<CatalogId | null>(null);
   // 가장 알고 싶은 것·가장 큰 고민 — 선택 입력, 리포트 프롬프트에만 사용.
   const [interest, setInterest] = useState('');
   const [concern, setConcern] = useState('');
   // 코드 안내 메일 수신 주소 — 선택 입력. 서버는 발송 직후 폐기(저장·로그 없음).
   const [email, setEmail] = useState('');
-  // 신년운세에 포함된 운세 캘린더 — 밤에 개별 제작해 메일로 보내므로 이름·휴대폰·이메일과 동의를 받는다.
+  // 신년운세에 포함된 운세캘린더 — 밤에 개별 제작해 메일로 보내므로 이름·휴대폰·이메일과 동의를 받는다.
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [agree, setAgree] = useState(false);
@@ -307,28 +297,27 @@ export default function CheckoutTab({
   const [done, setDone] = useState<{
     code: string;
     orderId: string;
-    product: ProductType;
+    product: CatalogId;
     birth: BirthFormInput;
     ask?: ReportAskInput;
     email?: string;
     emailSent?: boolean;
   } | null>(null);
 
-  const catalogItem = PRODUCT_CATALOG.find((p) => p.id === product) ?? null;
+  const catalogItem = findCatalogItem(product);
   const ask: ReportAskInput = { interest, concern };
   const trimmedEmail = email.trim();
   const emailInvalid = trimmedEmail !== '' && !isValidEmail(trimmedEmail);
   const withCalendar = !FREE_OPEN && includesFortuneCalendar(product);
 
-  const selectProduct = (id: ProductType) => {
-    const ledgerKind = kindOfDbProduct(id);
-    if (ledgerKind) {
-      onOpenDiary?.(ledgerKind);
+  const selectProduct = (item: CatalogItem) => {
+    if (item.kind) {
+      onOpenDiary?.(item.kind);
       return;
     }
-    if (!isOpen(id)) return; // 준비중 상품은 진행 불가
+    if (!isOpen(item)) return; // 준비중 상품은 진행 불가
     setError(null);
-    setProduct(id);
+    setProduct(item.id);
     setStep('birth');
   };
 
@@ -351,8 +340,9 @@ export default function CheckoutTab({
       void confirmReturn(paymentKey, orderId, Number(amount));
       return;
     }
-    if (initialProduct && isOpen(initialProduct)) {
-      setProduct(initialProduct);
+    const preset = findCatalogItem(initialProduct);
+    if (preset && !preset.kind && isOpen(preset)) {
+      setProduct(preset.id);
       setStep('birth');
       onPreselectConsumed?.();
     }
@@ -374,7 +364,7 @@ export default function CheckoutTab({
       const res = await fetch('/api/payment/free', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ product, myeongsik: buildMyeongsikFromBirth(birth), email: sendTo }),
+        body: JSON.stringify({ product: catalogItem.dbProduct, myeongsik: buildMyeongsikFromBirth(birth), email: sendTo }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.message || '발급에 실패했습니다.');
@@ -412,7 +402,7 @@ export default function CheckoutTab({
           paymentKey,
           orderId,
           amount,
-          product: pending.product,
+          product: dbProductOf(pending.product),
           gift: false,
           myeongsik: buildMyeongsikFromBirth(pending.birth),
           email: pending.email,
@@ -449,7 +439,7 @@ export default function CheckoutTab({
         : !PHONE_RE.test(phone.trim())
           ? '휴대폰 번호를 확인해 주세요.'
           : !trimmedEmail
-            ? '운세 캘린더를 받으실 이메일을 입력해 주세요.'
+            ? '운세캘린더를 받으실 이메일을 입력해 주세요.'
             : !agree
               ? '개인정보 수집·이용에 동의해 주세요.'
               : null;
@@ -460,7 +450,8 @@ export default function CheckoutTab({
     }
     setError(null);
     setBusy(true);
-    const orderNo = `sj-${crypto.randomUUID()}`;
+    // 신년운세 단품은 접두어로 구분한다 — 서버가 접두어를 보고 금액(4,900원)과 캘린더 포함 여부를 정한다
+    const orderNo = `${product === YEARLY_SOLO_SKU ? YEARLY_SOLO_ORDER_PREFIX : 'sj-'}${crypto.randomUUID()}`;
     const sendTo = trimmedEmail || undefined;
     const pending: PendingCheckout = { birth: birthFromUserData(userData), product, ask, email: sendTo, ...(withCalendar ? { calendarInfo: toDiaryFields(userData, name, phone, trimmedEmail) } : {}) };
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(pending));
@@ -471,7 +462,7 @@ export default function CheckoutTab({
         method: 'CARD',
         amount: { currency: 'KRW', value: catalogItem.price },
         orderId: orderNo,
-        orderName: catalogItem.label,
+        orderName: catalogItem.orderName,
         // 토스 결제창의 이메일 칸을 미리 채워 두 번 입력하지 않게 한다.
         ...(sendTo ? { customerEmail: sendTo } : {}),
         successUrl: `${window.location.origin}${window.location.pathname}?checkout=return`,
@@ -527,7 +518,7 @@ export default function CheckoutTab({
               {FREE_OPEN
                 ? '지금은 무료로 개방 중입니다. 발급되는 사주 코드로 리포트를 열람하며, 개인정보는 저장되지 않습니다.'
                 : withCalendar
-                  ? '결제 후 발급되는 사주 코드로 리포트를 열람합니다. 운세 캘린더는 밤에 만들어 메일로 보내 드립니다.'
+                  ? '결제 후 발급되는 사주 코드로 리포트를 열람합니다. 운세캘린더는 밤에 만들어 메일로 보내 드립니다.'
                   : '결제 후 발급되는 사주 코드로 리포트를 열람합니다. 개인정보는 저장되지 않으며, 코드가 유일한 열쇠입니다.'}
             </p>
           </header>
@@ -548,16 +539,20 @@ export default function CheckoutTab({
 
           {/* 1) 상품 선택 — 개방(무료) 상품은 선택 가능, 준비중 상품은 배지 표시 */}
           {!paymentBlocked && step === 'select' && (
+            <div className="space-y-8">
+              {CATALOG_GROUPS.map((g) => (
+            <section key={g.id} className="space-y-3">
+            <h3 className="font-serif text-[18px] font-bold text-ink-900">{g.title}</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {PRODUCT_CATALOG.filter((p) => PRODUCT_ACCESS[p.id] !== 'closed').map((p) => {
-                const open = isOpen(p.id);
+              {visibleCatalog(g.id).map((p) => {
+                const open = isOpen(p);
                 // 다이어리는 준비중이어도 상품 안내 페이지는 볼 수 있게 누를 수 있다.
-                const ledgerKind = kindOfDbProduct(p.id);
+                const ledgerKind = p.kind;
                 const clickable = open || (Boolean(ledgerKind) && Boolean(onOpenDiary));
                 return (
                   <button
                     key={p.id}
-                    onClick={() => selectProduct(p.id)}
+                    onClick={() => selectProduct(p)}
                     disabled={!clickable}
                     aria-disabled={!clickable}
                     className={`${PAPER_CARD} p-5 text-left transition-colors ${
@@ -597,13 +592,16 @@ export default function CheckoutTab({
                 );
               })}
             </div>
+            </section>
+              ))}
+            </div>
           )}
 
           {/* 2) 생년월일시 + 질문·고민 입력 — 랜딩 무료운세와 동일 UI, 전역 공유(1회 입력 재사용) */}
           {!paymentBlocked && step === 'birth' && catalogItem && (
             <section className={`${PAPER_CARD} p-6 space-y-5`}>
               <div className="flex items-center justify-between">
-                <h3 className="font-serif text-[18px] font-bold text-ink-900">{catalogItem.label}</h3>
+                <h3 className="font-serif text-[18px] font-bold text-ink-900">{catalogItem.orderName}</h3>
                 <button onClick={() => setStep('select')} className="text-[12px] text-ink-500 underline">
                   상품 변경
                 </button>
@@ -612,7 +610,7 @@ export default function CheckoutTab({
                 생년월일과 태어난 시간을 확인해 주세요. 사이트에서 이미 입력하셨다면 그대로 채워져
                 있습니다. 여기서 입력한 정보는 상담·만세력에서도 다시 입력할 필요 없이 그대로 사용되며,
                 {withCalendar
-                  ? '리포트와 운세 캘린더를 만드는 데 쓰입니다. 보관하는 정보는 다음 단계에서 동의를 받습니다.'
+                  ? '리포트와 운세캘린더를 만드는 데 쓰입니다. 보관하는 정보는 다음 단계에서 동의를 받습니다.'
                   : '사주 계산에만 쓰이고 서버에는 저장되지 않습니다.'}
               </p>
 
@@ -667,13 +665,13 @@ export default function CheckoutTab({
           {!paymentBlocked && step === 'pay' && catalogItem && (
             <section className={`${PAPER_CARD} p-6 space-y-4`}>
               <div className="flex items-center justify-between">
-                <h3 className="font-serif text-[18px] font-bold text-ink-900">{catalogItem.label}</h3>
+                <h3 className="font-serif text-[18px] font-bold text-ink-900">{catalogItem.orderName}</h3>
                 <span className="text-[14px] font-bold text-ink-900">{FREE_OPEN ? '무료' : won(catalogItem.price)}</span>
               </div>
               {withCalendar && (
                 <>
                   <p className="text-[14px] text-ink-700 leading-relaxed">
-                    리포트와 함께 2027 운세 캘린더 PDF(A4 가로 14쪽)를 드립니다. 캘린더는 매일 밤 9시에 만들기 시작해
+                    리포트와 함께 2027 운세캘린더 PDF(A4 가로 14쪽)를 드립니다. 캘린더는 매일 밤 9시에 만들기 시작해
                     다음 날 아침까지 메일로 보내 드리므로 아래 정보가 필요합니다.
                   </p>
                   <label className="block space-y-1">
@@ -696,7 +694,7 @@ export default function CheckoutTab({
                 </>
               )}
               <label className="block space-y-1">
-                <span className="text-[12px] text-ink-500">{withCalendar ? '코드와 운세 캘린더를 받을 이메일' : '코드 받을 이메일 (선택)'}</span>
+                <span className="text-[12px] text-ink-500">{withCalendar ? '코드와 운세캘린더를 받을 이메일' : '코드 받을 이메일 (선택)'}</span>
                 <input
                   type="email"
                   inputMode="email"
@@ -712,7 +710,7 @@ export default function CheckoutTab({
                 ) : (
                   <span className="block text-[12px] text-ink-500 leading-relaxed">
                     {withCalendar
-                      ? '발급된 사주 코드와 완성된 운세 캘린더 안내를 이 주소로 보내 드립니다.'
+                      ? '발급된 사주 코드와 완성된 운세캘린더 안내를 이 주소로 보내 드립니다.'
                       : '입력하시면 발급된 사주 코드를 메일로도 보내 드립니다. 주소는 발송에만 쓰이고 저장되지 않습니다.'}
                   </span>
                 )}
@@ -721,9 +719,9 @@ export default function CheckoutTab({
                 <div className="space-y-2 border-t border-ink-300/20 pt-3">
                   <p className="text-[12px] font-bold text-ink-700">개인정보 수집·이용 동의 (필수)</p>
                   <p className="text-[12px] text-ink-500 leading-relaxed">
-                    수집 항목: 이름, 성별, 생년월일, 양력·음력, 태어난 시각, 휴대폰 번호, 이메일. 이용 목적: 운세 캘린더
+                    수집 항목: 이름, 성별, 생년월일, 양력·음력, 태어난 시각, 휴대폰 번호, 이메일. 이용 목적: 운세캘린더
                     제작과 전달, 주문 안내 메일 발송. 보유 기간: 완성된 PDF 파일은 90일 뒤 삭제하며, 주문 기록은 관계
-                    법령이 정한 기간 동안 보관한 뒤 파기합니다. 동의하지 않으시면 운세 캘린더를 만들 수 없어 이 상품을
+                    법령이 정한 기간 동안 보관한 뒤 파기합니다. 동의하지 않으시면 운세캘린더를 만들 수 없어 이 상품을
                     구매하실 수 없습니다.
                   </p>
                   <label className="flex items-center gap-2 text-[14px] text-ink-900">

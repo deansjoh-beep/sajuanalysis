@@ -11,11 +11,11 @@ import { PRODUCT_ACCESS } from '@/db/productAccess';
 import { TossTestModeNotice, isTossTestMode } from '../TossTestModeNotice';
 import { KO } from '../../lib/diary/sajucal';
 import { priceDisplay } from '../../lib/diary/pricing';
-import { FORTUNE_PRODUCTS, type FortuneKind } from '../../lib/diary/products';
+import { FORTUNE_PRODUCTS, josa, type FortuneKind } from '../../lib/diary/products';
 import { PHONE_RE, toDiaryFields, type DiaryFormFields } from '../../lib/diary/orderFields';
 
 /**
- * 2027 운세 다이어리(kind PDF, /diary)·운세 캘린더(kind CAL, /calendar) — 상품 소개 · 주문 폼 · 명식 확인 ·
+ * 신년운세 종합 묶음(PDF, /diary)·운세다이어리 단품(DRY, /diary-only)·운세캘린더(CAL, /calendar) — 상품 소개 · 주문 폼 · 명식 확인 ·
  * 토스 결제 · 정보 입력(정보 대기 주문). 두 상품은 같은 흐름·같은 주문 대장을 쓰고 문구만 다르다(HANDOFF_PHASE2 9절).
  * 결제 복귀: {경로}?diary=return|fail. 정보 입력 링크: {경로}#info=사주코드.
  *
@@ -25,18 +25,18 @@ import { PHONE_RE, toDiaryFields, type DiaryFormFields } from '../../lib/diary/o
 
 const PAPER_CARD = 'rounded-3xl border border-ink-300/30 bg-white shadow-sm';
 const FIELD = 'w-full rounded-xl border border-ink-300/40 bg-white px-3 py-2 text-[14px] text-ink-900 placeholder:text-ink-300';
-const SESSION_KEY = (kind: FortuneKind) => (kind === 'CAL' ? 'sj_calendar_pending' : 'sj_diary_pending');
+const SESSION_KEY = (kind: FortuneKind) => (kind === 'CAL' ? 'sj_calendar_pending' : kind === 'DRY' ? 'sj_diary_only_pending' : 'sj_diary_pending');
 
 const EMAIL_RE = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:"]{2,}$/;
 const CODE_RE = /^[A-Z0-9]{2}-[A-Z0-9]{6}$/;
 
 /**
- * 환불 규정 — HANDOFF_PHASE2 7절 (2026-12-21 확정) 문구 그대로. 운세 캘린더는 9절(같은 환불 규정)에 따라
+ * 환불 규정 — HANDOFF_PHASE2 7절 (2026-12-21 확정) 문구 그대로. 운세캘린더는 9절(같은 환불 규정)에 따라
  * 상품 이름 자리만 바꾼다.
  */
 export const refundPolicy = (kind: FortuneKind) => [
   {
-    title: kind === 'CAL' ? '[PDF 운세 캘린더]' : '[PDF 다이어리]',
+    title: kind === 'CAL' ? '[PDF 운세캘린더]' : kind === 'DRY' ? '[PDF 운세다이어리]' : '[PDF 신년운세 종합 묶음]',
     lines: [
       '고객님의 생년월일시로 개별 제작되는 디지털 상품입니다.',
       `결제 당일 밤 9시 ${FORTUNE_PRODUCTS[kind].noun} 제작이 시작된 뒤에는 전자상거래법 제17조 제2항에 따라 청약철회가 제한됩니다.`,
@@ -56,28 +56,40 @@ export const DIARY_REFUND_POLICY = refundPolicy('PDF');
 /** 상품별 화면 문구 */
 const COPY: Record<FortuneKind, { subtitle: string; items: string[]; files: string; doneFiles: string; email: string }> = {
   PDF: {
-    subtitle: '내 사주로 날마다 좋은 날과 조심할 날을 미리 짚어 둔, 한 해를 함께 쓰는 다이어리예요. 2027 신년운세와 운세 캘린더도 함께 드려요.',
+    subtitle: '2027 신년운세, 운세다이어리, 운세캘린더를 한 번에 받는 묶음이에요. 내 사주로 한 해의 흐름과 좋은 날, 조심할 날을 미리 짚어 드려요.',
     items: [
       '2027 신년운세 리포트 (A4) — 한 해의 흐름과 열두 달 풀이',
       '다이어리 연간판 1권 (A5, 32쪽) — 한 해의 흐름, 열두 달 요약, 10년마다 바뀌는 큰 운 안내',
       '다이어리 분기판 4권 (A5) — 석 달씩 나눈 월간 달력과 주간 펼침면, 날마다 한 줄 조언',
-      '2027 운세 캘린더 (A4 가로, 14쪽) — 한 해 총정리와 열두 달 일진 달력',
+      '2027 운세캘린더 (A4 가로, 14쪽) — 한 해 총정리와 열두 달 일진 달력',
       '다이어리와 캘린더에는 날짜마다 좋은 날·조심할 날 표시와, 특히 중요한 날의 짧은 해설이 있어요',
     ],
     files: 'PDF 파일 일곱 개로 보내 드려요. 다이어리 다섯 권은 A5 크기로 양면 인쇄하면 바로 쓰실 수 있어요.',
-    doneFiles: '완성되면 신년운세, 다이어리 다섯 권, 운세 캘린더를 내려받을 수 있어요.',
+    doneFiles: '완성되면 신년운세, 다이어리 다섯 권, 운세캘린더를 내려받을 수 있어요.',
+    email: '이메일 (완성 안내를 받으실 주소)',
+  },
+  DRY: {
+    subtitle: '내 사주로 날마다 좋은 날과 조심할 날을 미리 짚어 둔, 한 해를 함께 쓰는 다이어리예요.',
+    items: [
+      '연간판 1권 (A5, 32쪽) — 한 해의 흐름, 열두 달 요약, 10년마다 바뀌는 큰 운 안내',
+      '분기판 4권 (A5) — 석 달씩 나눈 월간 달력과 주간 펼침면, 날마다 한 줄 조언',
+      '날짜마다 좋은 날·조심할 날 표시와, 특히 중요한 날의 짧은 해설이 있어요',
+      '신년운세 리포트와 운세캘린더는 들어 있지 않아요',
+    ],
+    files: 'PDF 파일 다섯 개로 보내 드려요. A5 크기로 양면 인쇄하면 바로 쓰실 수 있어요.',
+    doneFiles: '완성되면 다이어리 다섯 권을 내려받을 수 있어요.',
     email: '이메일 (완성된 다이어리 안내를 받으실 주소)',
   },
   CAL: {
-    subtitle: '내 사주로 열두 달의 흐름과 날마다의 일진을 한눈에 보는, 벽에 걸어 두는 운세 캘린더예요.',
+    subtitle: '내 사주로 열두 달의 흐름과 날마다의 일진을 한눈에 보는, 벽에 걸어 두는 운세캘린더예요.',
     items: [
       '한 해 총정리 1쪽 — 2027년 전체 흐름과 가장 좋은 달·조심할 달',
       '월별 요약 1쪽 — 열두 달을 카드 열두 장으로 정리',
       '월별 일진 달력 12쪽 — 날마다 좋은 날·조심할 날 표시와 짧은 해설',
     ],
     files: 'A4 가로 14쪽짜리 PDF 파일 한 개로 보내 드려요. A4 가로로 인쇄하면 바로 달력으로 쓰실 수 있어요.',
-    doneFiles: '완성되면 운세 캘린더를 내려받을 수 있어요.',
-    email: '이메일 (완성된 운세 캘린더 안내를 받으실 주소)',
+    doneFiles: '완성되면 운세캘린더를 내려받을 수 있어요.',
+    email: '이메일 (완성된 운세캘린더 안내를 받으실 주소)',
   },
 };
 
@@ -97,7 +109,7 @@ export interface DiaryTabProps {
   currentSeoulYear: number;
   onOpenPrivacy?: () => void;
   onOpenLookup?: (code: string) => void;
-  /** PDF = 다이어리(기본), CAL = 운세 캘린더 */
+  /** PDF = 신년운세 종합 묶음(기본), DRY = 다이어리 단품, CAL = 운세캘린더 */
   kind?: FortuneKind;
 }
 
@@ -284,7 +296,7 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
 
   return (
     <motion.div
-      key={kind === 'CAL' ? 'calendar' : 'diary'}
+      key={kind}
       initial={{ opacity: 0, x: 20 }}
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: -20 }}
@@ -420,7 +432,7 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
                 <p className="text-[12px] text-ink-500 leading-relaxed">
                   수집 항목: 이름, 성별, 생년월일, 양력·음력, 태어난 시각, 휴대폰 번호, 이메일. 이용 목적: {product.name.replace('2027 ', '')}
                   제작과 전달, 주문 안내 메일 발송. 보유 기간: 완성된 PDF 파일은 90일 뒤 삭제하며, 주문 기록은 관계 법령이
-                  정한 기간 동안 보관한 뒤 파기합니다. 동의하지 않으시면 {noun}를 만들 수 없어요. 자세한 내용은 {privacyLink}을
+                  정한 기간 동안 보관한 뒤 파기합니다. 동의하지 않으시면 {josa(noun, '을', '를')} 만들 수 없어요. 자세한 내용은 {privacyLink}을
                   확인해 주세요.
                 </p>
                 <label className="flex items-center gap-2 text-[14px] text-ink-900">
@@ -499,7 +511,7 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
             <section className={`${PAPER_CARD} p-6 space-y-4`}>
               <h3 className="font-serif text-[18px] font-bold text-ink-900">주문이 접수됐어요</h3>
               <p className="text-[14px] text-ink-700 leading-relaxed">
-                오늘 밤 9시에 {noun}를 만들기 시작해서, 내일 아침까지 받으실 수 있게 메일로 보내 드릴게요. 아래 사주
+                오늘 밤 9시에 {josa(noun, '을', '를')} 만들기 시작해서, 내일 아침까지 받으실 수 있게 메일로 보내 드릴게요. 아래 사주
                 코드로 ‘리포트 조회’에서 진행 상황을 볼 수 있고, {copy.doneFiles}
               </p>
               <div className="rounded-2xl border border-ink-300/40 bg-paper-50 px-5 py-4 text-center">
@@ -527,7 +539,7 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
             <section className={`${PAPER_CARD} p-6 space-y-5`}>
               <h3 className="font-serif text-[18px] font-bold text-ink-900">태어난 정보 입력</h3>
               <p className="text-[14px] text-ink-700 leading-relaxed">
-                사주 코드 <strong className="font-bold text-ink-900">{infoCode}</strong> 주문의 {noun}를 만들려면 태어난
+                사주 코드 <strong className="font-bold text-ink-900">{infoCode}</strong> 주문의 {josa(noun, '을', '를')} 만들려면 태어난
                 날짜와 시각이 필요해요. 입력해 주시면 그날 밤에 바로 만들어 드릴게요.
               </p>
               <BirthInputFields value={userData} onChange={setUserData} currentSeoulYear={currentSeoulYear} />
@@ -546,7 +558,7 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
             <section className={`${PAPER_CARD} p-6 space-y-3`}>
               <h3 className="font-serif text-[18px] font-bold text-ink-900">정보가 접수됐어요</h3>
               <p className="text-[14px] text-ink-700 leading-relaxed">
-                오늘 밤 9시에 {noun}를 만들기 시작해서, 내일 아침까지 메일로 보내 드릴게요.
+                오늘 밤 9시에 {josa(noun, '을', '를')} 만들기 시작해서, 내일 아침까지 메일로 보내 드릴게요.
               </p>
               {onOpenLookup && (
                 <button

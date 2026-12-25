@@ -21,7 +21,7 @@ import {
   type MyeongsikParams,
 } from './schema.js';
 import { recordUsageEvent } from './usage.js';
-import { kindOfDbProduct } from '../src/lib/diary/products.js';
+import { kindOfDbProduct, skuOf } from '../src/lib/diary/products.js';
 
 /** I, O, L, 0, 1 제외 — 육안 혼동 방지 */
 export const CODE_CHARSET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -106,6 +106,8 @@ export interface CodeLookupResult {
   orders: Array<{
     orderId: string;
     product: string;
+    /** 판매 단위 — 단품이면 yearly2027Solo·diary2027Solo, 아니면 product 와 같다 */
+    sku: string;
     status: string;
     amount: number;
     followupRemaining: number;
@@ -175,6 +177,7 @@ export async function lookupCode(db: Db, rawCode: string, now: Date = new Date()
     orders: orderRows.map((o) => ({
       orderId: o.id,
       product: o.product,
+      sku: skuOf(o.product, o.orderNo),
       status: o.status,
       amount: o.amount,
       followupRemaining: Math.max(0, FOLLOWUP_LIMIT - o.followupUsed),

@@ -31,8 +31,8 @@ export const DIARY_STATUS = {
 } as const;
 export type DiaryStatus = (typeof DIARY_STATUS)[keyof typeof DIARY_STATUS];
 
-/** 상품 열 값 — PDF(다이어리)·CAL(운세 캘린더), 실물은 5단계에서 추가. */
-export type LedgerProduct = 'PDF' | 'CAL' | '실물';
+/** 상품 열 값 — PDF(신년운세+다이어리+캘린더 종합 묶음)·DRY(다이어리 단품)·CAL(운세 캘린더), 실물은 5단계에서 추가. */
+export type LedgerProduct = 'PDF' | 'DRY' | 'CAL' | '실물';
 
 export interface LedgerRow {
   /** 시트의 1-based 행 번호(1행은 열 이름) */

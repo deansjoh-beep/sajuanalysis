@@ -37,6 +37,7 @@ import { serializeTimestamps } from "./api/_lib/serialize.ts";
 import { safeEqual } from "./api/_lib/safe-compare.ts";
 import { resolveSiteUrl, sendCodeEmail } from "./api/_lib/code-email.ts";
 import { isLedgerDbProduct, handleDiaryConfirm, handleDiaryInfo, handleDiaryIntent, handleDiaryStatus, prepareIncludedCalendar } from "./api/_lib/diary/handlers.ts";
+import { skuOf, YEARLY_SOLO_PRICE, YEARLY_SOLO_SKU } from "./src/lib/diary/products.ts";
 import { FORTUNE_ADMIN_ACTIONS, handleFortuneAdmin } from "./api/_lib/diary/adminActions.ts";
 import { generateDailyFortuneForSaju } from "./api/_lib/dailyFortune.ts";
 import { claudeStreamAggregate } from "./api/_lib/claude-stream.ts";
@@ -923,17 +924,18 @@ async function startServer() {
       }
       if (myeongsik) assertNoPersonalKeys(myeongsik as unknown as Record<string, unknown>);
 
-      const calendar = await prepareIncludedCalendar(product, body.calendarInfo, orderNo);
+      const sku = skuOf(product, orderNo);
+      const calendar = await prepareIncludedCalendar(sku, body.calendarInfo, orderNo);
       if (calendar.error) return res.status(calendar.error.status).json(calendar.error.body);
 
       const db = await getDb();
       const toss = createTossClient();
       const result = await confirmPaymentAndPersist(db, toss, {
-        orderNo, paymentKey, amount, product, myeongsik: myeongsik ?? null, afterPersist: calendar.afterPersist,
+        orderNo, paymentKey, amount, product, expectedAmount: sku === YEARLY_SOLO_SKU ? YEARLY_SOLO_PRICE : undefined, myeongsik: myeongsik ?? null, afterPersist: calendar.afterPersist,
       });
       const emailSent = result.alreadyProcessed
         ? false
-        : await sendCodeEmail({ to: body.email, code: result.code, product, siteUrl: resolveSiteUrl(req.headers) });
+        : await sendCodeEmail({ to: body.email, code: result.code, product: sku, siteUrl: resolveSiteUrl(req.headers) });
       return res.status(200).json({
         ok: true,
         alreadyProcessed: result.alreadyProcessed,

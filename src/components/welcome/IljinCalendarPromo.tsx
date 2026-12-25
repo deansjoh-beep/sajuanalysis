@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { getMonthIljin, getPromoMonthKst } from '../../lib/iljinCalendar';
 
 /**
- * 랜딩 — 일진 캘린더 무료 제공 안내 (구매자 부가 서비스 홍보).
+ * 무료 페이지(/free) — 일진 캘린더 무료 제공 안내 (구매자 부가 서비스 홍보).
  * 안내 달은 15일까지 이번 달, 16일부터 다음 달(getPromoMonthKst) — 월 후반에는
  * 이번 달이 얼마 남지 않아 다음 달을 먼저 보여주는 것이 더 매력적이다.
  * 실제 다운로드(리포트 조회 탭)는 이번 달·다음 달을 고객이 직접 고른다.
@@ -36,8 +36,8 @@ export function IljinCalendarPromo({ onGetReport, onGoLookup }: IljinCalendarPro
             중 원하는 달을 골라 언제든 내려받을 수 있습니다.
           </p>
           <p className="text-[13px] md:text-[14px] text-ink-700 max-w-xl mx-auto leading-relaxed">
-            2027 신년운세 리포트를 받으신 분께는 한 해 총정리와 열두 달 달력을 담은 2027 운세 캘린더
-            PDF(A4 가로 14쪽)를 함께 드립니다.
+            2027 신년운세 종합 묶음(9,900원)이나 운세캘린더가 포함된 2027 신년운세(6,900원)를 주문하신 분께는 한 해 총정리와 열두 달 달력을 담은
+            2027 운세캘린더 PDF(A4 가로 14쪽)도 함께 드립니다.
           </p>
         </div>
 

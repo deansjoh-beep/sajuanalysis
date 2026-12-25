@@ -146,28 +146,35 @@ describe('안내 메일 문구', () => {
   });
   it('세 종류 제목이 지시서 문구와 같다', () => {
     const p = { name: '홍길동', code: 'AB-CDEFGH', siteUrl: 'https://yuai.kr' };
-    expect(buildDiaryMail('received', p).subject).toBe('[유아이] 2027 운세 다이어리 주문이 접수됐어요');
-    expect(buildDiaryMail('infoRequest', p).subject).toBe('[유아이] 다이어리를 만들려면 태어난 정보가 필요해요');
-    expect(buildDiaryMail('delivered', p).subject).toBe('[유아이] 홍길동님의 2027 운세 다이어리가 도착했어요');
+    expect(buildDiaryMail('received', p).subject).toBe('[유아이] 2027 신년운세 종합 묶음 주문이 접수됐어요');
+    expect(buildDiaryMail('infoRequest', p).subject).toBe('[유아이] 신년운세 종합 묶음을 만들려면 태어난 정보가 필요해요');
+    expect(buildDiaryMail('delivered', p).subject).toBe('[유아이] 홍길동님의 2027 신년운세 종합 묶음이 도착했어요');
     const text = buildDiaryMail('delivered', p).lines.join('\n');
-    expect(text).toContain('2027 신년운세, 운세 다이어리, 운세 캘린더가 완성됐어요');
+    expect(text).toContain('신년운세, 다이어리 다섯 권, 운세캘린더를');
     expect(text).toContain('파일은 90일 동안 보관돼요.');
     expect(buildDiaryMail('received', p).lines.join('\n')).toContain('신년운세');
   });
+  it('운세다이어리 단품은 신년운세를 말하지 않는다', () => {
+    const p = { name: '홍길동', code: 'CD-EFGHJK', siteUrl: 'https://yuai.kr', product: 'DRY' as const };
+    expect(buildDiaryMail('received', p).subject).toBe('[유아이] 2027 운세다이어리 주문이 접수됐어요');
+    expect(buildDiaryMail('infoRequest', p).link).toBe('https://yuai.kr/diary-only#info=CD-EFGHJK');
+    expect(buildDiaryMail('delivered', p).lines[2]).toBe('다이어리는 A5 양면으로 인쇄하면 돼요. 파일은 90일 동안 보관돼요.');
+    for (const k of ['received', 'delivered'] as const) expect(buildDiaryMail(k, p).lines.join(' ')).not.toContain('신년운세');
+  });
   it('운세 캘린더는 "다이어리" 자리를 "운세 캘린더"로', () => {
     const p = { name: '홍길동', code: 'CD-EFGHJK', siteUrl: 'https://yuai.kr', product: 'CAL' as const };
-    expect(buildDiaryMail('received', p).subject).toBe('[유아이] 2027 운세 캘린더 주문이 접수됐어요');
-    expect(buildDiaryMail('received', p).lines[1]).toBe('오늘 밤 9시에 운세 캘린더를 만들기 시작해서, 내일 아침까지 받으실 수 있게 보내 드릴게요.');
-    expect(buildDiaryMail('infoRequest', p).subject).toBe('[유아이] 운세 캘린더를 만들려면 태어난 정보가 필요해요');
+    expect(buildDiaryMail('received', p).subject).toBe('[유아이] 2027 운세캘린더 주문이 접수됐어요');
+    expect(buildDiaryMail('received', p).lines[1]).toBe('오늘 밤 9시에 운세캘린더를 만들기 시작해서, 내일 아침까지 받으실 수 있게 보내 드릴게요.');
+    expect(buildDiaryMail('infoRequest', p).subject).toBe('[유아이] 운세캘린더를 만들려면 태어난 정보가 필요해요');
     expect(buildDiaryMail('infoRequest', p).link).toBe('https://yuai.kr/calendar#info=CD-EFGHJK');
-    expect(buildDiaryMail('delivered', p).subject).toBe('[유아이] 홍길동님의 2027 운세 캘린더가 도착했어요');
+    expect(buildDiaryMail('delivered', p).subject).toBe('[유아이] 홍길동님의 2027 운세캘린더가 도착했어요');
   });
   it('두 상품을 같이 받으면 메일 한 통에 두 링크', () => {
     const m = buildDiaryMail('delivered', {
       name: '홍길동', code: 'AB-CDEFGH', siteUrl: 'https://yuai.kr',
       items: [{ product: 'PDF', code: 'AB-CDEFGH' }, { product: 'CAL', code: 'CD-EFGHJK' }],
     });
-    expect(m.subject).toBe('[유아이] 홍길동님의 2027 운세 다이어리와 운세 캘린더가 도착했어요');
+    expect(m.subject).toBe('[유아이] 홍길동님의 2027 신년운세 종합 묶음과 운세캘린더가 도착했어요');
     const text = m.lines.join('\n');
     expect(text).toContain('#code=AB-CDEFGH');
     expect(text).toContain('#code=CD-EFGHJK');

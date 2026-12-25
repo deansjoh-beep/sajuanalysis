@@ -5,7 +5,7 @@ import type { FortuneKind } from '../../../src/lib/diary/products.js';
 /**
  * 다이어리 PDF 저장소(Firebase Storage) — 업로드(배치)·서명 URL(사주 코드 페이지)·90일 삭제(배치).
  *
- * 경로: diary/{사주코드}/{주문ID}/{파일}.pdf — 다이어리 묶음 yearly(신년운세)·annual·q1~q4·calendar 7개, 운세 캘린더 calendar 1개
+ * 경로: diary/{사주코드}/{주문ID}/{파일}.pdf — 신년운세 종합 묶음 yearly(신년운세)·annual·q1~q4·calendar 7개, 운세다이어리 단품 annual·q1~q4 5개, 운세캘린더 calendar 1개
  * 대장 PDF링크 열에는 폴더 경로(gs://버킷/diary/코드/주문ID/)만 적는다 — 서명 URL 은 요청 때마다 짧게 만든다.
  */
 
@@ -26,11 +26,14 @@ export type CalendarFile = (typeof CALENDAR_FILES)[number];
 /** yearly = 2027 신년운세 리포트(A4) */
 export type FortuneFile = DiaryEdition | CalendarFile | 'yearly';
 
-/** 상품별로 나가는 파일 — 다이어리는 신년운세 + 다이어리 5권 + 운세 캘린더 묶음(OWNER 2026-12-25). 화면 표시 순서이기도 하다. */
+/** 상품별로 나가는 파일(OWNER 2026-12-25) */
 export const FILES_BY_KIND: Record<FortuneKind, readonly FortuneFile[]> = {
   PDF: ['yearly', ...DIARY_EDITIONS, ...CALENDAR_FILES],
+  DRY: DIARY_EDITIONS,
   CAL: CALENDAR_FILES,
 };
+/** 화면 표시 순서 */
+const ALL_FILES: readonly FortuneFile[] = ['yearly', ...DIARY_EDITIONS, ...CALENDAR_FILES];
 
 const FILE_LABEL: Record<FortuneFile, string> = {
   yearly: '2027 신년운세 리포트 (A4)',
@@ -109,10 +112,9 @@ export async function uploadDiaryPdfs(
   return `gs://${b.name}/${folder}`;
 }
 
-/** 사주 코드 페이지: 대장 PDF링크(gs://버킷/폴더/) → 파일별 15분 서명 URL. 묶음이 되기 전에 보낸 주문은 있는 파일만 보인다. */
+/** 사주 코드 페이지: 대장 PDF링크(gs://버킷/폴더/) → 파일별 15분 서명 URL. 구성이 바뀌기 전에 보낸 주문도 저장된 파일을 그대로 보여 준다. */
 export async function signDiaryLinks(
   pdfLink: string,
-  kind: FortuneKind = 'PDF',
 ): Promise<Array<{ edition: FortuneFile; label: string; url: string }>> {
   const m = /^gs:\/\/[^/]+\/(diary\/.+\/)$/.exec(pdfLink.trim());
   if (!m) throw new Error('PDF링크 형식 오류');
@@ -120,7 +122,7 @@ export async function signDiaryLinks(
   const expires = Date.now() + SIGNED_URL_TTL_MS;
   const [stored] = await b.getFiles({ prefix: m[1] });
   const names = new Set(stored.map((f) => f.name));
-  const files = FILES_BY_KIND[kind].filter((f) => names.has(`${m[1]}${f}.pdf`));
+  const files = ALL_FILES.filter((f) => names.has(`${m[1]}${f}.pdf`));
   if (!files.length) throw new Error('저장된 PDF 없음');
   return Promise.all(
     files.map(async (edition) => {

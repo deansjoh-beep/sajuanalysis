@@ -1,0 +1,131 @@
+/**
+ * 구매 파이프라인 점검 — 판매 상품 8종을 실제 엔드포인트(api/payment)로 승인하고 대장·코드 조회·메일·밤 배치까지 태운다.
+ * 가짜는 토스·구글 시트·Resend(fetch)·PDF 생성기뿐이다.
+ */
+import { PGlite } from '@electric-sql/pglite';
+import { drizzle } from 'drizzle-orm/pglite';
+import { migrate } from 'drizzle-orm/pglite/migrator';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as schema from '../db/schema.ts';
+
+const h = vi.hoisted(() => ({ db: null as any, rows: [] as string[][], confirmed: [] as number[], mails: [] as any[] }));
+vi.mock('../db/client.js', () => ({ getDb: async () => h.db, isDbConfigured: () => true }));
+vi.mock('./_lib/toss.js', async (orig) => ({
+  ...(await orig<object>()),
+  isTossConfigured: () => true,
+  createTossClient: () => ({
+    confirmPayment: async (i: any) => { h.confirmed.push(i.amount); return { ...i, status: 'DONE', totalAmount: i.amount }; },
+    cancelPayment: async () => ({}),
+  }),
+}));
+vi.mock('./_lib/rate-limit.js', async (orig) => ({ ...(await orig<object>()), checkVercelRateLimit: () => true }));
+const tab = {
+  readAll: async () => h.rows.map((r) => [...r]),
+  append: async (r: string[]) => void h.rows.push([...r]),
+  updateCells: async (n: number, c: Record<number, string>) => { for (const [i, v] of Object.entries(c)) h.rows[n - 1][Number(i)] = v; },
+  overwrite: async () => {},
+};
+vi.mock('./_lib/diary/googleSheets.js', async (orig) => ({ ...(await orig<object>()), isDiarySheetConfigured: () => true, orderTab: async () => tab }));
+
+import handler from './payment.ts';
+import { lookupCode } from '../db/code.ts';
+import { LEDGER_COLUMNS } from './_lib/diary/ledger.ts';
+import { FILES_BY_KIND } from './_lib/diary/storage.ts';
+import { sendDiaryMail } from './_lib/diary/email.ts';
+import { runBatch } from '../scripts/diary/batchCore.ts';
+import { PRODUCT_CATALOG, catalogItem, type CatalogId } from '../src/lib/productCatalog.ts';
+
+const INFO = { name: '홍길동', gender: '여', birthDate: '1990-05-17', calendar: '양력', birthTime: '07:30', phone: '010-1234-5678', email: 'buyer@example.com' };
+const myeongsik = { pillars: { year: '庚午', month: '辛巳', day: '甲子', hour: '戊辰' }, gender: 'female', daeunsu: 5, daeunDirection: 'backward', birthYear: 1990, timeUnknown: false };
+const col = (r: string[], c: (typeof LEDGER_COLUMNS)[number]) => r[LEDGER_COLUMNS.indexOf(c)];
+const pdf = (n: number) => Buffer.from('<< /Type /Page >>\n'.repeat(n));
+
+async function call(action: string, body: object) {
+  const out = { status: 0, body: {} as any };
+  const res: any = { setHeader() {}, status(s: number) { out.status = s; return res; }, json(b: any) { out.body = b; return res; } };
+  await handler({ method: 'POST', query: { action }, headers: { origin: 'https://site.test' }, body } as any, res);
+  return out;
+}
+let seq = 0;
+/** 화면(CheckoutTab·DiaryTab)이 보내는 것과 같은 요청 */
+async function buy(id: CatalogId, over: Record<string, unknown> = {}) {
+  const p = catalogItem(id)!;
+  if (p.kind) {
+    const intent = await call('diary-intent', { kind: p.kind });
+    expect(intent.body.amount).toBe(p.price);
+    return call('diary-confirm', { paymentKey: `pk${++seq}`, orderId: intent.body.orderId, amount: intent.body.amount, diary: INFO, myeongsik, ...over });
+  }
+  return call('confirm', {
+    paymentKey: `pk${++seq}`, orderId: `${id === 'yearly2027Solo' ? 'ys-' : 'sj-'}${seq}`, amount: p.price, product: p.dbProduct, gift: false, myeongsik,
+    email: INFO.email, ...(id === 'yearly2027' ? { calendarInfo: INFO } : {}), ...over,
+  });
+}
+
+let client: PGlite;
+beforeAll(async () => {
+  Object.assign(process.env, { DIARY_INTENT_SECRET: 's', RESEND_API_KEY: 'k', FROM_EMAIL: 'a@site.test', APP_URL: 'https://site.test' });
+  client = new PGlite();
+  h.db = drizzle(client, { schema });
+  await migrate(h.db, { migrationsFolder: './drizzle' });
+  vi.stubGlobal('fetch', async (_u: string, init: any) => { h.mails.push(JSON.parse(init.body)); return new Response('{}', { status: 200 }); });
+}, 60_000);
+afterAll(async () => { vi.unstubAllGlobals(); await client.close(); });
+beforeEach(() => { h.rows.splice(0, h.rows.length, [...LEDGER_COLUMNS]); h.confirmed = []; h.mails = []; });
+
+const EXPECT: Record<CatalogId, { price: number; ledger: string | null; files: string[] }> = {
+  diary2027: { price: 9900, ledger: 'PDF', files: ['yearly', 'annual', 'q1', 'q2', 'q3', 'q4', 'calendar'] },
+  yearly2027: { price: 6900, ledger: 'CAL', files: ['calendar'] }, // 신년운세 본문은 결제 직후 화면에서 생성
+  yearly2027Solo: { price: 4900, ledger: null, files: [] },
+  diary2027Solo: { price: 4900, ledger: 'DRY', files: ['annual', 'q1', 'q2', 'q3', 'q4'] },
+  calendar2027: { price: 4900, ledger: 'CAL', files: ['calendar'] },
+  premium: { price: 9900, ledger: null, files: [] },
+  jobCareer: { price: 4900, ledger: null, files: [] },
+  loveMarriage: { price: 4900, ledger: null, files: [] },
+};
+
+describe('구매 파이프라인', () => {
+  beforeAll(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-10T12:00:00+09:00') }); });
+  afterAll(() => { vi.useRealTimers(); });
+
+  it.each(PRODUCT_CATALOG.map((p) => p.id))('%s — 승인 금액·대장·코드 조회·메일·배치 파일', async (id) => {
+    const want = EXPECT[id];
+    const item = catalogItem(id)!;
+    const out = await buy(id);
+    expect(out.status).toBe(200);
+    expect(h.confirmed).toEqual([want.price]);
+    expect(h.mails).toHaveLength(1);
+    const found = await lookupCode(h.db, out.body.code);
+    expect(found.orders.map((o) => [o.product, o.sku, o.amount, o.status])).toEqual([[item.dbProduct, id, want.price, 'paid']]);
+    expect(h.rows.slice(1).map((r) => [col(r, '상품'), col(r, '상태'), col(r, '사주코드')])).toEqual(want.ledger ? [[want.ledger, '접수', out.body.code]] : []);
+
+    const uploaded: string[] = [];
+    await runBatch({
+      tab,
+      generate: async (_j, kinds) => Object.fromEntries(kinds.map((k) => [k, { files: Object.fromEntries(FILES_BY_KIND[k].map((f) => [f, pdf(f === 'calendar' ? 14 : f === 'yearly' ? 10 : 32)])), issues: [] }])),
+      upload: async (_k, code, orderId, files) => { uploaded.push(...Object.keys(files)); return `gs://b/diary/${code}/${orderId}/`; },
+      sendMail: sendDiaryMail,
+      siteUrl: 'https://site.test',
+      log: () => {},
+    });
+    expect(uploaded).toEqual(want.files);
+    expect(h.mails).toHaveLength(want.ledger ? 2 : 1);
+    if (want.ledger) expect(col(h.rows[1], '상태')).toBe('전달 완료');
+  });
+
+  it('신년운세 — 단품 값으로 묶음을 받거나 묶음 값을 단품에 낼 수 없다', async () => {
+    expect((await buy('yearly2027', { amount: 4900 })).body.error).toBe('AMOUNT_MISMATCH');
+    expect((await buy('yearly2027Solo', { amount: 6900 })).body.error).toBe('AMOUNT_MISMATCH');
+    expect((await buy('yearly2027', { calendarInfo: undefined })).body.error).toBe('CALENDAR_INFO_REQUIRED');
+    // 단품 접두어를 다른 상품에 붙여도 값이 내려가지 않는다
+    expect((await buy('premium', { orderId: 'ys-premium', amount: 4900 })).body.error).toBe('AMOUNT_MISMATCH');
+    expect(h.confirmed).toEqual([]);
+    expect(h.rows).toHaveLength(1);
+  });
+
+  it('다이어리 단품 주문번호를 묶음으로 바꾸면 거부', async () => {
+    const intent = await call('diary-intent', { kind: 'DRY' });
+    const out = await call('diary-confirm', { paymentKey: 'pk', orderId: intent.body.orderId.replace(/^do-/, 'dy-'), amount: 4900, diary: INFO, myeongsik });
+    expect(out.body.error).toBe('INTENT_INVALID');
+    expect(h.confirmed).toEqual([]);
+  });
+});
