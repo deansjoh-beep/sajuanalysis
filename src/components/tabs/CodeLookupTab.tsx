@@ -14,6 +14,7 @@ import { buildIljinCalendarHtml, buildIljinYearCalendarHtml, getMonthIljin, getN
 import { addSavedCode, getSavedCodes, removeSavedCode } from '../../lib/memberStore';
 import LifeIndexCard from '../lifeIndex/LifeIndexCard';
 import { BirthInputFields, userDataToBirthForm } from '../BirthInputFields';
+import { AgeConfirm } from '../AgeConfirm';
 import { CompatInputFields, type CompatPartnerForm } from '../CompatInputFields';
 import { EMPTY_PARTNER, birthSummary, partnerProblem, partnerToAsk } from '../../lib/compatForm';
 import { DEFAULT_USER_DATA, type UserData } from '../../types/app';
@@ -210,8 +211,14 @@ function GiftRedeemForm({ code, onRedeemed }: { code: string; onRedeemed: (birth
   const [birth, setBirth] = useState<UserData>(DEFAULT_USER_DATA);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [age14, setAge14] = useState(false);
+  const [ageMissing, setAgeMissing] = useState(false);
 
   const submit = async () => {
+    if (!age14) {
+      setAgeMissing(true);
+      return;
+    }
     if (!isValidBirthDate(Number(birth.birthYear), Number(birth.birthMonth), Number(birth.birthDay), birth.calendarType)) {
       setError('존재하지 않는 날짜입니다. 생년월일을 확인해 주세요.');
       return;
@@ -256,6 +263,7 @@ function GiftRedeemForm({ code, onRedeemed }: { code: string; onRedeemed: (birth
         코드에 사주가 등록되고 리포트를 받을 수 있습니다. 한 번 등록하면 변경할 수 없습니다.
       </p>
       <BirthFields birth={birth} onChange={setBirth} />
+      <AgeConfirm checked={age14} onChange={setAge14} missing={ageMissing} />
       {error && <p className="text-[12px] text-red-600">{error}</p>}
       <button
         onClick={submit}
