@@ -21,6 +21,7 @@ import { CODE_PATTERN, normalizeCode, purgeByCode, purgeExpiredReports } from ".
 import { consumeFollowup, lookupCode, redeemGiftCode, saveReport } from "./db/code.ts";
 import { getAdminStats, sampleReportsForReview, saveReview } from "./db/admin.ts";
 import { getFeedbackStats, submitFeedback } from "./db/feedback.ts";
+import { getSalesDashboard } from "./api/_lib/salesDashboard.ts";
 import { createTossClient, isTossConfigured, TossApiError } from "./api/_lib/toss.ts";
 import {
   confirmPaymentAndPersist,
@@ -552,6 +553,18 @@ async function startServer() {
     } catch (error: any) {
       console.error('[payment:stats] failed:', error);
       return res.status(500).json({ error: 'STATS_FAILED', message: error?.message || 'stats failed' });
+    }
+  });
+
+  app.get("/api/payment/sales", async (req, res) => {
+    try {
+      if (!isDbConfigured()) return res.status(503).json({ error: 'DB_NOT_CONFIGURED' });
+      if (!isAdminReq(req)) return res.status(401).json({ error: 'UNAUTHORIZED', message: '관리자 토큰이 필요합니다.' });
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(200).json({ ok: true, ...(await getSalesDashboard(await getDb())) });
+    } catch (error) {
+      console.error('[payment:sales] failed:', error);
+      return res.status(500).json({ error: 'SALES_FAILED', message: '영업 현황을 불러오지 못했습니다.' });
     }
   });
 
