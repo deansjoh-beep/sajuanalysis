@@ -9,6 +9,7 @@ import { submitFeedback } from '../db/feedback.js';
 import { isPaidProduct } from '../db/payment.js';
 import { PersonalDataError, type MyeongsikParams } from '../db/schema.js';
 import { handleDiaryInfo, handleDiaryStatus } from './_lib/diary/handlers.js';
+import { handleReportCover } from './_lib/report-cover.js';
 import { handleFortuneAdmin, isFortuneAdminAction } from './_lib/diary/adminActions.js';
 
 /**
@@ -16,6 +17,7 @@ import { handleFortuneAdmin, isFortuneAdminAction } from './_lib/diary/adminActi
  *
  * - GET    /api/code?code=HW-3F9K2A     → 조회/재열람: 명식·주문·유효 리포트 로드.
  *   만료 리포트는 본문 미반환 + 무과금 재생성 대상(regenerable) 표시.
+ * - GET    /api/code/cover?code=       → 그 코드 일주의 리포트 표지 그림 (PDF 저장 때).
  * - GET    /api/code (Bearer CRON_SECRET) → 만료 리포트 청소 크론 (vercel.json crons).
  * - POST   /api/code/redeem              → 선물 코드 리딤 (code + myeongsik).
  * - POST   /api/code/followup            → 후속 질문 1회 차감 (code + orderId, 주문당 3회).
@@ -85,6 +87,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(out.status).json(out.body);
       }
       const db = await getDb();
+      if (action === 'cover') {
+        const out = await handleReportCover(code, db);
+        return res.status(out.status).json(out.body);
+      }
       const result = await lookupCode(db, code);
       if (!result.found) {
         return res.status(404).json({ error: 'CODE_NOT_FOUND', message: '해당 코드를 찾을 수 없습니다.' });

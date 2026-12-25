@@ -1,6 +1,7 @@
 import { calculateDeity, elementMap, yinYangMap } from '../utils/saju';
 import { getGanZhiInfo } from '../utils/sajuAlgorithm';
 import { PDF_SERIF_FONT_LINKS, PDF_SERIF_STACK } from './pdfFonts';
+import { REPORT_COVERS, REPORT_COVER_CSS, reportCoverPage, reportIdiomNote, type ReportCoverArt } from './reportCover';
 import type { MyeongsikParams } from './buildMyeongsik';
 import type { ReportSection } from './premiumOrderStore';
 
@@ -185,6 +186,8 @@ export function buildReportPdfHtml(opts: {
   issuedAt?: Date;
   /** 표지 코드 아래 안내 — 기본은 사이트 재열람 안내 */
   codeNote?: string;
+  /** 일주별 그림 표지 — 있으면 맨 앞에 한 쪽을 더하고, 아래 명식 표지는 2쪽이 된다 */
+  cover?: { product: string; art: ReportCoverArt } | null;
 }): string {
   const { code, productLabel, myeongsik, sections } = opts;
   const issuedAt = opts.issuedAt ?? new Date();
@@ -235,6 +238,9 @@ export function buildReportPdfHtml(opts: {
     </div>`;
   }
 
+  const ilju = iljuLabel(myeongsik);
+  const cover = opts.cover && ilju && REPORT_COVERS[opts.cover.product] ? opts.cover : null;
+
   // 폰트 링크는 반드시 실어 보낸다 — 서버리스 Chromium에는 한글 시스템 폰트가 없다(pdfFonts.ts 참고).
   return `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"/>
 ${PDF_SERIF_FONT_LINKS}
@@ -261,14 +267,14 @@ ${PDF_SERIF_FONT_LINKS}
   .summary { font-weight: bold; }
   table { border-collapse: collapse; margin: 8px 0 16px; }
   td { border: 1px solid #c9c4b4; padding: 4px 14px; text-align: center; }
-  tr:first-child td { font-weight: bold; background: #faf7ee; }
+  tr:first-child td { font-weight: bold; background: #faf7ee; }${cover ? REPORT_COVER_CSS : ''}
 </style></head><body>
-  <div class="cover">
+${cover ? reportCoverPage(cover.product, productLabel, ilju!, cover.art) : ''}  <div class="cover">
     <h1>${esc(productLabel)}</h1>
     <p class="issued">발행일 ${formatDateKo(issuedAt)}</p>
     <p class="welcome">고객님, 안녕하세요. 소중한 시간을 내어 이 리포트를 받아주셔서 감사합니다.<br/>
     이 리포트는 고객님의 명식이 품은 타고난 기질과 앞으로의 흐름을 차례로 짚어드립니다.</p>
-    ${manseBlock}
+    ${manseBlock}${cover ? reportIdiomNote(cover.product, cover.art) : ''}
     <p class="code">사주 코드 <strong>${esc(code)}</strong><br/>${esc(opts.codeNote ?? '코드를 입력하면 언제든 리포트를 다시 열람할 수 있습니다.')}</p>
   </div>
   ${body}
