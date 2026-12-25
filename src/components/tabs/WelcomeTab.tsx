@@ -44,6 +44,7 @@ interface WelcomeTabProps {
   reviewsRefreshKey?: number;
   recommendedPosts: BlogPostLite[];
   onPostClick: (post: BlogPostLite) => void;
+  onOpenBlog: () => void;
   /** 푸터 약관·정책 링크 → 가이드 서브페이지로 이동 */
   onOpenPolicy: (page: 'terms' | 'privacy' | 'refund') => void;
 }
@@ -57,6 +58,7 @@ export default function WelcomeTab({
   reviewsRefreshKey,
   recommendedPosts,
   onPostClick,
+  onOpenBlog,
   onOpenPolicy,
 }: WelcomeTabProps) {
   // 첫 섹션 다음으로 스크롤할 때 사용
@@ -121,7 +123,7 @@ export default function WelcomeTab({
             <WelcomeFooter
               recommendedPosts={recommendedPosts}
               onPostClick={onPostClick}
-              onOpenBlog={() => setActiveTab('blog')}
+              onOpenBlog={onOpenBlog}
               onOpenChat={() => setActiveTab('chat')}
               onOpenFree={() => setActiveTab('free')}
               onOpenPolicy={onOpenPolicy}
