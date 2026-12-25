@@ -21,7 +21,8 @@ import {
   GOLDEN_LIFENAV_EXAMPLE,
   REPORT_WRITING_STYLE_GUIDELINE,
 } from '../constants/guidelines';
-import { getCurrentYearPillarKST, getMonthPillarsForYear, getYearPillarsForRange } from './seoulDateGanji';
+import { FLOW_SEUN_TEXT } from '../constants/reportYears';
+import { getMonthPillarsForYear, getSeoulTodayParts, getYearPillarsForRange } from './seoulDateGanji';
 import {
   buildLifeNavReportPrompt,
   buildYearlyFortunePrompt,
@@ -464,7 +465,10 @@ export const assemblePremiumReportPrompt = (
     unknownTime: inputData.unknownTime,
   });
 
-  const currentYearPillar = getCurrentYearPillarKST();
+  // "올해" 간지 — 오늘 기준 연주는 입춘 전까지 지난해 간지라 "2027년 병오"처럼 세운 데이터와 어긋난다.
+  // 유료 리포트는 모두 세운 데이터와 똑같이 그 해의 세운(6월 1일 기준)으로 적는다.
+  const thisYear = getSeoulTodayParts().year;
+  const [currentYearPillar] = getYearPillarsForRange(thisYear, thisYear);
 
   // 2. 컨텍스트 문자열 생성 (어댑터 — diff 하네스: src/lib/analysis/promptContext.test.ts)
   const { sajuContext, daeunContext, yongshinContext, hapchungContext, shinsalContext, sipseungContext } =
@@ -498,13 +502,7 @@ export const assemblePremiumReportPrompt = (
   let user: string;
 
   if (isLoveMarriage) {
-    // 연애·결혼운 가이드북: 2026~2028 세운 고정 블록 주입
-    const seun3YText = [
-      '2026년: 병오(丙午) — 천간 丙(양화), 지지 午(화)',
-      '2027년: 정미(丁未) — 천간 丁(음화), 지지 未(토)',
-      '2028년: 무신(戊申) — 천간 戊(양토), 지지 申(금)',
-    ].join('\n');
-
+    // 연애·결혼운 가이드북: 3년 흐름 세운 고정 블록 주입(연도는 constants/reportYears.ts)
     const built = buildLoveMarriagePrompt({
       userName: inputData.name,
       gender: inputData.gender,
@@ -519,7 +517,7 @@ export const assemblePremiumReportPrompt = (
       currentAge,
       currentYearText: `${currentYearPillar.year}년 ${currentYearPillar.yearPillarHangul}(${currentYearPillar.yearPillarHanja})`,
       todayDateText,
-      seun3YText,
+      seun3YText: FLOW_SEUN_TEXT,
       relationshipStatus: inputData.relationshipStatus || '',
       loveConcern: inputData.concern || '',
       desiredDirection: inputData.interest || '',
@@ -528,13 +526,7 @@ export const assemblePremiumReportPrompt = (
     system = built.system;
     user = built.user;
   } else if (isJobCareer) {
-    // 직업운 리포트: 2026~2028 세운 고정 블록 주입
-    const seun3YText = [
-      '2026년: 병오(丙午) — 천간 丙(양화), 지지 午(화)',
-      '2027년: 정미(丁未) — 천간 丁(음화), 지지 未(토)',
-      '2028년: 무신(戊申) — 천간 戊(양토), 지지 申(금)',
-    ].join('\n');
-
+    // 직업운 리포트: 3년 흐름 세운 고정 블록 주입(연도는 constants/reportYears.ts)
     const built = buildJobCareerPrompt({
       userName: inputData.name,
       gender: inputData.gender,
@@ -549,7 +541,7 @@ export const assemblePremiumReportPrompt = (
       currentAge,
       currentYearText: `${currentYearPillar.year}년 ${currentYearPillar.yearPillarHangul}(${currentYearPillar.yearPillarHanja})`,
       todayDateText,
-      seun3YText,
+      seun3YText: FLOW_SEUN_TEXT,
       currentJob: inputData.currentJob || '',
       careerConcern: inputData.concern || '',
       careerGoal: inputData.interest || '',
