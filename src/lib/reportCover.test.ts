@@ -18,7 +18,7 @@ describe('리포트 그림 표지', () => {
     expect(h).toContain('class="manse"');
   });
 
-  it.each([['premium', '평생 사주'], ['jobCareer', '직업·재물운'], ['loveMarriage', '연애·결혼운']])('%s — 해가 없는 상품에는 연도·그해 글귀를 싣지 않는다', (product, title) => {
+  it.each([['premium', '인생가이드북'], ['jobCareer', '직업·재물운'], ['loveMarriage', '연애·결혼운']])('%s — 해가 없는 상품에는 연도·그해 글귀를 싣지 않는다', (product, title) => {
     const h = build(product, `${title} 리포트`);
     expect(h).toContain(`<div class="rc-title">${title}</div>`);
     expect(h).toContain('갑자일주');
@@ -26,7 +26,7 @@ describe('리포트 그림 표지', () => {
   });
 
   it('그림이 없는 상품·명식 없는 코드는 예전 글자 표지 그대로', () => {
-    for (const h of [build('yearly2026', '2026 일년운세 리포트'), build('premium', '평생 사주 리포트', null)]) {
+    for (const h of [build('yearly2026', '2026 일년운세 리포트'), build('premium', '인생가이드북', null)]) {
       expect(h).not.toContain('class="rc"');
       expect(h).not.toContain('@page rc');
     }

@@ -19,7 +19,7 @@ export const COVER_ART_YEAR = 2027;
 
 /** 그림 표지를 붙이는 상품. year 가 있으면 연도·사자성어를 함께 싣는다(그림의 해와 같아야 한다). */
 export const REPORT_COVERS: Record<string, { title: string; year?: number }> = {
-  premium: { title: '평생 사주' },
+  premium: { title: '인생가이드북' },
   yearly2027: { title: '신년운세', year: 2027 },
   jobCareer: { title: '직업·재물운' },
   loveMarriage: { title: '연애·결혼운' },
