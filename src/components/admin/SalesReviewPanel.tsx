@@ -66,7 +66,7 @@ const FEEDBACK_QUESTION_LABEL: Record<string, string> = {
 };
 
 const PRODUCT_LABEL: Record<string, string> = {
-  premium: '평생 사주',
+  premium: '인생가이드북',
   yearly2027: '2027 신년운세(묶음·단품)',
   yearly2026: '2026 일년운세',
   jobCareer: '직업·재물운',
