@@ -298,11 +298,11 @@ describe('assemblePremiumReportPrompt: 서술 원칙 v3 주입', () => {
   });
 
   // 새해 첫날~입춘 전에는 오늘 기준 연주가 아직 지난해 간지라 "2027년 병오"가 되어 [세운 데이터]와 어긋난다.
-  test.each(['jobCareer', 'loveMarriage'] as const)('%s: 입춘 전에 사도 올해 간지가 세운 데이터와 같다', (productType) => {
+  test.each(['premium', 'yearly2027', 'jobCareer', 'loveMarriage'] as const)('%s: 입춘 전에 사도 올해 간지가 세운 데이터와 같다', (productType) => {
     vi.useFakeTimers({ now: new Date('2027-01-02T12:00:00+09:00') });
     try {
       const { user } = assemblePremiumReportPrompt({ ...baseInput, productType });
-      expect(user).toContain('올해 세운: 2027년 정미(丁未)');
+      expect(user).toContain('2027년 정미(丁未)');
       expect(user).not.toContain('2027년 병오');
     } finally {
       vi.useRealTimers();

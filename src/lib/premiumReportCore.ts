@@ -22,7 +22,7 @@ import {
   REPORT_WRITING_STYLE_GUIDELINE,
 } from '../constants/guidelines';
 import { FLOW_SEUN_TEXT } from '../constants/reportYears';
-import { getCurrentYearPillarKST, getMonthPillarsForYear, getYearPillarsForRange } from './seoulDateGanji';
+import { getMonthPillarsForYear, getSeoulTodayParts, getYearPillarsForRange } from './seoulDateGanji';
 import {
   buildLifeNavReportPrompt,
   buildYearlyFortunePrompt,
@@ -465,7 +465,10 @@ export const assemblePremiumReportPrompt = (
     unknownTime: inputData.unknownTime,
   });
 
-  const currentYearPillar = getCurrentYearPillarKST();
+  // "올해" 간지 — 오늘 기준 연주는 입춘 전까지 지난해 간지라 "2027년 병오"처럼 세운 데이터와 어긋난다.
+  // 유료 리포트는 모두 세운 데이터와 똑같이 그 해의 세운(6월 1일 기준)으로 적는다.
+  const thisYear = getSeoulTodayParts().year;
+  const [currentYearPillar] = getYearPillarsForRange(thisYear, thisYear);
 
   // 2. 컨텍스트 문자열 생성 (어댑터 — diff 하네스: src/lib/analysis/promptContext.test.ts)
   const { sajuContext, daeunContext, yongshinContext, hapchungContext, shinsalContext, sipseungContext } =
@@ -494,10 +497,6 @@ export const assemblePremiumReportPrompt = (
   const isYearlyFortune = yearlyTargetYear !== null;
   const isJobCareer = inputData.productType === 'jobCareer';
   const isLoveMarriage = inputData.productType === 'loveMarriage';
-  // 연애·직업 리포트의 "올해" 간지 — 오늘 기준 연주는 입춘 전까지 지난해 간지라 [세운 데이터]의 같은 해와 어긋난다.
-  // 세운 데이터와 똑같이 그 해의 세운(6월 1일 기준)으로 적는다.
-  const [flowCurrentPillar] = getYearPillarsForRange(currentYearPillar.year, currentYearPillar.year);
-  const flowCurrentYearText = `${flowCurrentPillar.year}년 ${flowCurrentPillar.yearPillarHangul}(${flowCurrentPillar.yearPillarHanja})`;
 
   let system: string;
   let user: string;
@@ -516,7 +515,7 @@ export const assemblePremiumReportPrompt = (
       daeunContext,
       yongshinContext,
       currentAge,
-      currentYearText: flowCurrentYearText,
+      currentYearText: `${currentYearPillar.year}년 ${currentYearPillar.yearPillarHangul}(${currentYearPillar.yearPillarHanja})`,
       todayDateText,
       seun3YText: FLOW_SEUN_TEXT,
       relationshipStatus: inputData.relationshipStatus || '',
@@ -540,7 +539,7 @@ export const assemblePremiumReportPrompt = (
       daeunContext,
       yongshinContext,
       currentAge,
-      currentYearText: flowCurrentYearText,
+      currentYearText: `${currentYearPillar.year}년 ${currentYearPillar.yearPillarHangul}(${currentYearPillar.yearPillarHanja})`,
       todayDateText,
       seun3YText: FLOW_SEUN_TEXT,
       currentJob: inputData.currentJob || '',
