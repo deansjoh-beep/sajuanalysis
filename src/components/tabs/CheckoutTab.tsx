@@ -13,7 +13,6 @@ import { EMPTY_PARTNER, birthSummary, partnerProblem, partnerToAsk } from '../..
 import { isValidBirthDate } from '../../utils/birthDate';
 import type { UserData } from '../../types/app';
 import { PRODUCT_ACCESS, FREE_OPEN } from '@/db/productAccess';
-import { TossTestModeNotice, isTossTestMode } from '../TossTestModeNotice';
 import { priceDisplay } from '../../lib/diary/pricing';
 import { FORTUNE_PRODUCTS, includesFortuneCalendar, YEARLY_SOLO_ORDER_PREFIX, YEARLY_SOLO_SKU, type FortuneKind } from '../../lib/diary/products';
 import { CATALOG_GROUPS, catalogItem as findCatalogItem, visibleCatalog, type CatalogId, type CatalogItem } from '../../lib/productCatalog';
@@ -531,8 +530,6 @@ export default function CheckoutTab({
   // 무료 개방 중에는 토스 clientKey가 없어도 진행 가능. 정식 결제(FREE_OPEN=false) 시에만 키가 필요하다.
   const paymentBlocked = !FREE_OPEN && !clientKey;
 
-  const tossTestMode = isTossTestMode();
-
   return (
     <motion.div
       key="checkout"
@@ -563,12 +560,6 @@ export default function CheckoutTab({
           {paymentBlocked && step !== 'done' && (
             <section className={`${PAPER_CARD} p-6`}>
               <p className="text-[14px] text-ink-700">결제 준비 중입니다. 잠시 후 다시 이용해 주세요.</p>
-            </section>
-          )}
-
-          {tossTestMode && step !== 'done' && (
-            <section className={`${PAPER_CARD} p-6`}>
-              <TossTestModeNotice />
             </section>
           )}
 

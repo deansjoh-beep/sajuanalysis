@@ -1,11 +1,10 @@
-import { BirthInputFields } from './BirthInputFields';
+import { BirthInputFields, type BirthDraft } from './BirthInputFields';
 import { COMPAT_RELATIONSHIPS, type CompatRelationship } from '../lib/analysis/compat';
-import type { UserData } from '../types/app';
 
 /** 궁합 리포트의 상대 입력값. 이름은 받지 않는다. */
 export interface CompatPartnerForm {
   relationship: CompatRelationship | null;
-  birth: UserData;
+  birth: BirthDraft;
 }
 
 /**

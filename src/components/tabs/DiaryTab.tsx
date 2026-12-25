@@ -8,7 +8,6 @@ import { buildMyeongsikFromBirth, type MyeongsikParams } from '../../lib/buildMy
 import { isValidBirthDate } from '../../utils/birthDate';
 import type { UserData } from '../../types/app';
 import { PRODUCT_ACCESS } from '@/db/productAccess';
-import { TossTestModeNotice, isTossTestMode } from '../TossTestModeNotice';
 import { KO } from '../../lib/diary/sajucal';
 import { priceDisplay } from '../../lib/diary/pricing';
 import { DIARY_SOLO_SKU, FORTUNE_PRODUCTS, josa, type FortuneKind } from '../../lib/diary/products';
@@ -318,12 +317,6 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
               {copy.subtitle}
             </p>
           </header>
-
-          {isTossTestMode() && (step === 'intro' || step === 'form' || step === 'confirm') && (
-            <section className={`${PAPER_CARD} p-6`}>
-              <TossTestModeNotice />
-            </section>
-          )}
 
           {/* 1) 상품 소개 */}
           {step === 'intro' && (

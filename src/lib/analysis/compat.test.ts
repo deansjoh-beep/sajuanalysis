@@ -135,10 +135,13 @@ describe('궁합 리포트 프롬프트와 검사', () => {
 });
 
 describe('상대 입력 확인', () => {
-  const filled = { relationship: '연애 중' as const, birth: { ...EMPTY_PARTNER.birth, birthYear: '1990' } };
+  const filled = { relationship: '연애 중' as const, birth: { name: '', birthYear: '1990', birthMonth: '7', birthDay: '23', birthHour: '9', birthMinute: '0', calendarType: 'solar' as const, gender: 'M' as const, unknownTime: false } };
   it('관계와 생년월일을 고르지 않으면 넘어가지 못한다', () => {
     expect(partnerProblem(EMPTY_PARTNER)).toContain('어떤 사이');
-    expect(partnerProblem({ ...EMPTY_PARTNER, relationship: '연애 중' })).toContain('상대의 생년월일');
+    expect(partnerProblem({ ...EMPTY_PARTNER, relationship: '연애 중' })).toContain('년도, 월, 일, 시, 분, 양력·음력, 성별');
+    expect(partnerProblem({ ...filled, birth: { ...filled.birth, birthMonth: '' } })).toMatch(/: 월$/);
+    expect(partnerProblem({ ...filled, birth: { ...filled.birth, gender: null } })).toMatch(/: 성별$/);
+    expect(partnerProblem({ ...filled, birth: { ...filled.birth, birthHour: '', birthMinute: '', unknownTime: true } })).toBeNull();
     expect(partnerProblem({ ...filled, birth: { ...filled.birth, birthMonth: '2', birthDay: '30' } })).toContain('없는 날짜');
     expect(partnerProblem(filled)).toBeNull();
   });
