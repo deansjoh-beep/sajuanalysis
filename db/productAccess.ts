@@ -42,8 +42,8 @@ export const PRODUCT_ACCESS: Record<CommerceProduct, ProductAccess> = {
   diary2027: 'open',
   // 2027 운세 캘린더(A4 가로 14쪽) — 판매 오픈 (2026-12-22). 다이어리와 같은 엔진·작가 글(engine/calendar.ts).
   calendar2027: 'open',
-  // 궁합 리포트 — 준비중(2026-12-26 제작). 개인정보 처리방침 안내 + 운영 DB에 0007 마이그레이션 적용 뒤 'open'으로 바꾼다.
-  compat: 'soon',
+  // 궁합 리포트 — 판매 오픈 (2026-12-26, OWNER 승인).
+  compat: 'open',
 };
 
 /** 판매 중(개방된) 상품인지. 서버 무료 발급 경로에서 직접 게이트로 사용한다. */

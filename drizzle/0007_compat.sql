@@ -1,1 +1,1 @@
-ALTER TYPE "public"."product" ADD VALUE 'compat';
+ALTER TYPE "public"."product" ADD VALUE IF NOT EXISTS 'compat';
