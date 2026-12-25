@@ -8,7 +8,7 @@ import { DIARY_SOLO_SKU, FORTUNE_PRODUCTS, YEARLY_SOLO_PRICE, YEARLY_SOLO_SKU, t
  * ⚠️ 리포트 가격은 서버 db/payment.ts PRODUCT_PRICES 와 같아야 한다(productCatalog.test.ts 가 검사).
  *    다이어리·캘린더 가격은 날짜별 가격표(lib/diary/pricing.ts)에서 바로 읽는다.
  */
-export type CatalogId = 'diary2027' | 'yearly2027' | typeof YEARLY_SOLO_SKU | typeof DIARY_SOLO_SKU | 'calendar2027' | 'premium' | 'jobCareer' | 'loveMarriage';
+export type CatalogId = 'diary2027' | 'yearly2027' | typeof YEARLY_SOLO_SKU | typeof DIARY_SOLO_SKU | 'calendar2027' | 'premium' | 'jobCareer' | 'loveMarriage' | 'compat';
 export type CatalogGroup = 'bundle' | 'single' | 'report';
 
 export interface CatalogItem {
@@ -45,6 +45,7 @@ export const PRODUCT_CATALOG: readonly CatalogItem[] = [
   report('premium', 'premium', 'report', '인생가이드북', '사주 원국과 대운 전체를 한 권으로 정리한 종합 리포트', 9900),
   report('jobCareer', 'jobCareer', 'report', '직업·재물운 리포트', '적성·이직·재물의 때를 짚는 진로 리포트', 4900),
   report('loveMarriage', 'loveMarriage', 'report', '연애·결혼운 가이드북', '인연의 시기와 앞으로 3년의 관계 흐름', 4900),
+  report('compat', 'compat', 'report', '궁합 리포트', '두 사람의 사주를 견주어 보는 별점 5가지와 3년 흐름', 4900),
 ];
 
 export const CATALOG_GROUPS: ReadonlyArray<{ id: CatalogGroup; title: string }> = [

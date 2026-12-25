@@ -1,5 +1,5 @@
 /**
- * 구매 파이프라인 점검 — 판매 상품 8종을 실제 엔드포인트(api/payment)로 승인하고 대장·코드 조회·메일·밤 배치까지 태운다.
+ * 구매 파이프라인 점검 — 상품 9종을 실제 엔드포인트(api/payment)로 승인하고 대장·코드 조회·메일·밤 배치까지 태운다.
  * 가짜는 토스·구글 시트·Resend(fetch)·PDF 생성기뿐이다.
  */
 import { PGlite } from '@electric-sql/pglite';
@@ -82,6 +82,7 @@ const EXPECT: Record<CatalogId, { price: number; ledger: string | null; files: s
   premium: { price: 9900, ledger: null, files: [] },
   jobCareer: { price: 4900, ledger: null, files: [] },
   loveMarriage: { price: 4900, ledger: null, files: [] },
+  compat: { price: 4900, ledger: null, files: [] },
 };
 
 describe('구매 파이프라인', () => {

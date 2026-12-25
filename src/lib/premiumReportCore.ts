@@ -19,6 +19,7 @@ import {
   YEARLY_FORTUNE_2027_FINAL_RULES,
   JOB_CAREER_GUIDELINE,
   LOVE_MARRIAGE_GUIDELINE,
+  COMPAT_GUIDELINE,
   GOLDEN_LIFENAV_EXAMPLE,
   REPORT_WRITING_STYLE_GUIDELINE,
 } from '../constants/guidelines';
@@ -29,10 +30,12 @@ import {
   buildYearlyFortunePrompt,
   buildJobCareerPrompt,
   buildLoveMarriagePrompt,
+  buildCompatPrompt,
 } from './promptBuilders';
 import { getYearlyFortuneTargetYear, isYearlyFortuneProduct } from './yearlyFortuneProducts';
 import { buildSajuAnalysis, type SajuAnalysis } from './analysis/schema';
 import { applyYearlyFacts, buildYearlyFacts, checkYearlyText, yearlyFactsText, type YearlyFacts } from './diary/yearlyFacts';
+import { applyCompatFacts, buildCompatFacts, checkCompatText, compatFactsText, type CompatFacts } from './analysis/compat';
 import { sajuAnalysisToPromptContext } from './analysis/promptContext';
 import { buildCareerDriveContext, buildDriveContext, buildLoveDriveContext, buildYearlyDriveContext, driveCheckOf, type DriveCheck } from './analysis/driveProfile';
 import type { ReportInputData, ReportSection, DaeunBlock, LifeEvent, ProductType } from './premiumOrderStore';
@@ -90,6 +93,11 @@ const LOVE_MARRIAGE_REQUIRED_SECTION_IDS = [
   'action',
   'glossary',
 ] as const;
+
+/** 궁합 리포트 필수 섹션과 공백 뺀 최소 글자 수 */
+const COMPAT_MIN_CHARS: Record<string, number> = {
+  cover: 0, chart: 250, answer: 500, persons: 450, attraction: 380, talk: 520, home: 450, support: 380, timing: 450, action: 300, glossary: 100,
+};
 
 const stripCodeFence = (text: string): string => {
   const trimmed = text.trim();
@@ -299,6 +307,29 @@ const evaluateLoveMarriageQuality = (rawText: string): PremiumReportQuality => {
   return { score, issues, normalizedText, sections };
 };
 
+const evaluateCompatQuality = (rawText: string): PremiumReportQuality => {
+  const normalizedText = stripCodeFence(rawText);
+  const sections = parseLifeNavSections(normalizedText, []);
+  const issues: string[] = [];
+  if (sections.length === 0) issues.push('섹션 마커 파싱 실패');
+
+  for (const [id, min] of Object.entries(COMPAT_MIN_CHARS)) {
+    const section = sections.find((s) => s.id === id);
+    if (!section) {
+      issues.push(`필수 섹션 누락: ${id}`);
+      continue;
+    }
+    const len = section.content.replace(/\s+/g, '').length;
+    if (len < min) issues.push(`${id} 섹션 분량 부족: ${len}자 (${min}자 이상)`);
+    if (id === 'timing') {
+      const n = (section.content.match(/\[SEUN_BLOCK\]/g) || []).length;
+      if (n < 3) issues.push(`SEUN_BLOCK 부족: ${n}/3`);
+    }
+    if (id === 'action' && !section.content.includes('[ACTION_PLAN]')) issues.push('ACTION_PLAN 마커 누락');
+  }
+  return { score: Math.max(0, 100 - issues.length * 12), issues, normalizedText, sections };
+};
+
 // ─────────────────────────────────────────────────────────────────────────────
 // 금칙어(단정 표현) 검사 — OWNER 지시(2026-07-05)
 // "사망·이혼·파산 등 단정적 표현 금지"를 v1 규칙으로 넣고, 추후 아래 배열에 추가한다.
@@ -420,11 +451,13 @@ export const evaluatePremiumReportQuality = (
   lifeEvents: LifeEvent[],
   expectedDaeunCount: number,
   /** yearlyFacts: 신년운세 2027 — 별점·날짜 줄을 계산값으로 찍고, 글이 계산과 맞는지 본다 */
-  opts?: { reportLevel?: ReportInputData['reportLevel']; yearlyFacts?: YearlyFacts; driveCheck?: DriveCheck },
+  opts?: { reportLevel?: ReportInputData['reportLevel']; yearlyFacts?: YearlyFacts; driveCheck?: DriveCheck; compatFacts?: CompatFacts },
 ): PremiumReportQuality => {
   if (opts?.yearlyFacts) rawText = applyYearlyFacts(rawText, opts.yearlyFacts);
+  if (opts?.compatFacts) rawText = applyCompatFacts(rawText, opts.compatFacts);
   const quality =
     productType === 'loveMarriage' ? evaluateLoveMarriageQuality(rawText)
+    : productType === 'compat' ? evaluateCompatQuality(rawText)
     : productType === 'jobCareer' ? evaluateJobCareerQuality(rawText)
     : isYearlyFortuneProduct(productType) ? evaluateYearlyFortuneQuality(rawText, opts?.yearlyFacts ? 850 : undefined)
     : evaluateLifeNavReportQuality(rawText, lifeEvents, expectedDaeunCount);
@@ -433,6 +466,13 @@ export const evaluatePremiumReportQuality = (
     for (const { message, heavy } of checkYearlyText(quality.normalizedText, opts.yearlyFacts)) {
       quality.issues.push(message);
       quality.score = Math.max(0, quality.score - (heavy ? 24 : 12)); // heavy 는 하나만으로 보정(80점 미만)
+    }
+  }
+
+  if (opts?.compatFacts) {
+    for (const { message, heavy } of checkCompatText(quality.normalizedText, opts.compatFacts)) {
+      quality.issues.push(message);
+      quality.score = Math.max(0, quality.score - (heavy ? 24 : 12));
     }
   }
 
@@ -478,6 +518,8 @@ export type PremiumReportPromptBundle = {
   yearlyFacts?: YearlyFacts;
   /** 인생가이드북 drive 섹션 글 검사 기준 — 품질 평가에 그대로 넘긴다 */
   driveCheck?: DriveCheck;
+  /** 궁합 리포트의 계산된 판정 — 품질 평가에 그대로 넘긴다 */
+  compatFacts?: CompatFacts;
 };
 
 /**
@@ -537,8 +579,31 @@ export const assemblePremiumReportPrompt = (
   let user: string;
   let yearlyFacts: YearlyFacts | undefined;
   let driveCheck: DriveCheck | undefined;
+  let compatFacts: CompatFacts | undefined;
 
-  if (isLoveMarriage) {
+  if (inputData.productType === 'compat') {
+    const partner = inputData.partner;
+    if (!partner) throw new Error('상대의 생년월일이 없어 궁합을 볼 수 없습니다.');
+    const partnerAnalysis = buildSajuAnalysis({
+      dateStr: partner.birthDate, timeStr: partner.birthTime, isLunar: partner.isLunar,
+      isLeap: partner.isLeap, gender: partner.gender, unknownTime: partner.unknownTime,
+    });
+    compatFacts = buildCompatFacts(analysis, partnerAnalysis) ?? undefined;
+    if (!compatFacts) throw new Error('두 사람의 사주를 계산하지 못했습니다. 생년월일을 확인해 주세요.');
+    const built = buildCompatPrompt({
+      relationship: inputData.relationshipStatus || '',
+      question: inputData.interest || '',
+      concern: inputData.concern || '',
+      todayDateText,
+      currentYear: thisYear,
+      factsText: compatFactsText(compatFacts),
+      myDriveText: buildLoveDriveContext(analysis),
+      partnerDriveText: buildLoveDriveContext(partnerAnalysis),
+      guideline: COMPAT_GUIDELINE,
+    });
+    system = built.system;
+    user = built.user;
+  } else if (isLoveMarriage) {
     // 연애·결혼운 가이드북: 3년 흐름 세운 고정 블록 주입(연도는 constants/reportYears.ts)
     const built = buildLoveMarriagePrompt({
       userName: inputData.name,
@@ -709,5 +774,7 @@ export const assemblePremiumReportPrompt = (
   // 골든셋 예시·데이터 블록 라벨과 문체·비유 규정이 충돌할 때 이 원칙이 이기도록 system 말미에 배치한다.
   // 신년운세 2027은 말투(해요체)·제목 규칙이 달라 그 뒤에 전용 규칙을 한 번 더 붙인다(OWNER 지시 2026-12-26).
   const finalRules = yearlyFacts ? `\n\n${YEARLY_FORTUNE_2027_FINAL_RULES}` : '';
-  return { system: `${SAJU_GUIDELINE}\n\n${system}\n\n${REPORT_WRITING_STYLE_GUIDELINE}${finalRules}`, user, analysis, yearlyFacts, driveCheck };
+  // 궁합은 판정이 모두 계산돼 있어 간명 지침(SAJU_GUIDELINE)이 필요 없다 — 다시 판정하지 않게 하고 입력 비용도 줄인다.
+  const base = compatFacts ? '' : `${SAJU_GUIDELINE}\n\n`;
+  return { system: `${base}${system}\n\n${REPORT_WRITING_STYLE_GUIDELINE}${finalRules}`, user, analysis, yearlyFacts, driveCheck, compatFacts };
 };

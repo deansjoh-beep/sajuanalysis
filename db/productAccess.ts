@@ -11,7 +11,7 @@
  *    프론트 노출과 서버 발급 허용이 함께 반영된다(주간 단계적 오픈 워크플로).
  * ⚠️ 키 집합은 db/payment.ts PRODUCT_PRICES와 반드시 일치한다(db/productAccess.test.ts가 강제).
  */
-export type CommerceProduct = 'premium' | 'yearly2026' | 'jobCareer' | 'loveMarriage' | 'yearly2027' | 'diary2027' | 'calendar2027';
+export type CommerceProduct = 'premium' | 'yearly2026' | 'jobCareer' | 'loveMarriage' | 'yearly2027' | 'diary2027' | 'calendar2027' | 'compat';
 
 /**
  * 무료 개방 모드 — 프론트(CheckoutTab 결제 UI)와 서버(무료 발급 엔드포인트)가 공유하는 단일 스위치.
@@ -42,6 +42,8 @@ export const PRODUCT_ACCESS: Record<CommerceProduct, ProductAccess> = {
   diary2027: 'open',
   // 2027 운세 캘린더(A4 가로 14쪽) — 판매 오픈 (2026-12-22). 다이어리와 같은 엔진·작가 글(engine/calendar.ts).
   calendar2027: 'open',
+  // 궁합 리포트 — 준비중(2026-12-26 제작). 가격 확정 + 운영 DB에 0007 마이그레이션 적용 뒤 'open'으로 바꾼다.
+  compat: 'soon',
 };
 
 /** 판매 중(개방된) 상품인지. 서버 무료 발급 경로에서 직접 게이트로 사용한다. */

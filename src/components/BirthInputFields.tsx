@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type { UserData } from '../types/app';
 import type { BirthFormInput } from '../lib/runReportGeneration';
 import { BirthTimeQuiz } from './BirthTimeQuiz';
@@ -21,6 +22,9 @@ export function BirthInputFields({
   disabled?: boolean;
   currentSeoulYear: number;
 }) {
+  // 한 화면에 두 벌(나·상대)이 함께 뜰 수 있어 id를 따로 만든다.
+  const unknownTimeId = useId();
+
   // 년/월/달력종류가 바뀌어 선택된 일(日)이 그 달의 말일을 넘으면 말일로 자동 보정한다.
   const set = (patch: Partial<UserData>) => {
     const next = { ...value, ...patch };
@@ -120,13 +124,13 @@ export function BirthInputFields({
         <div className="flex items-center gap-2 ml-1">
           <input
             type="checkbox"
-            id="birthFieldsUnknownTime"
+            id={unknownTimeId}
             disabled={disabled}
             checked={value.unknownTime}
             onChange={(e) => set({ unknownTime: e.target.checked })}
             className="w-4 h-4 rounded border-ink-500 text-ink-900 focus:ring-ink-500"
           />
-          <label htmlFor="birthFieldsUnknownTime" className="text-[13px] font-medium text-ink-500">
+          <label htmlFor={unknownTimeId} className="text-[13px] font-medium text-ink-500">
             생시를 몰라요
           </label>
         </div>

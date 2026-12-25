@@ -6,7 +6,7 @@ export interface LifeEvent {
   description: string;
 }
 
-export type ProductType = 'premium' | 'yearly2026' | 'jobCareer' | 'loveMarriage' | 'yearly2027' | 'diary2027' | 'calendar2027';
+export type ProductType = 'premium' | 'yearly2026' | 'jobCareer' | 'loveMarriage' | 'yearly2027' | 'diary2027' | 'calendar2027' | 'compat';
 
 export interface ReportInputData {
   name: string;
@@ -25,6 +25,18 @@ export interface ReportInputData {
   currentJob?: string;
   workHistory?: string;
   relationshipStatus?: string;
+  /** 궁합 리포트의 상대 — 계산에만 쓰고 프롬프트에는 넣지 않는다(간지만 들어간다). */
+  partner?: ReportPartnerBirth;
+}
+
+/** 상대의 생년월일시. 이름은 받지 않는다. */
+export interface ReportPartnerBirth {
+  gender: 'M' | 'F';
+  birthDate: string;
+  birthTime: string;
+  isLunar: boolean;
+  isLeap: boolean;
+  unknownTime: boolean;
 }
 
 export interface ReportSection {
