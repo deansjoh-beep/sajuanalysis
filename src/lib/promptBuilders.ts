@@ -18,20 +18,16 @@ type NearbyDayPillars = {
 };
 
 interface ConsultingPromptParams {
-  mode: 'basic' | 'advanced';
-  isFirstMessage: boolean;
-  latestUserMessage: string;
   userName: string;
+  /** 상담 기본정보 전문 (lib/consult/profile.ts profileToPromptText) */
   sajuContext: string;
-  daeunContext: string;
+  /** 대운을 따로 넘길 때만 — 기본정보 전문에는 이미 들어 있다 */
+  daeunContext?: string;
   modeSpecificGuideline: string;
   todayDayPillar: DayPillarInfo;
-  currentYearPillar: YearPillarInfo;
   nearbyDayPillars: NearbyDayPillars;
-  /**
-   * 전년 1년 + 현재 + 미래 5년 = 총 7년치 세운 간지. 내년/2~3년 후 운세 질문에 근거 제공.
-   */
-  nearbyYearPillars: YearPillarInfo[];
+  /** 고객이 구매한 리포트 본문 (유효 기간 안일 때) */
+  reportContext?: string;
 }
 
 interface ReportPromptParams {
@@ -55,107 +51,43 @@ interface ReportPromptParams {
   } | null;
 }
 
+/** 상품·환불·코드 질문일 때만 상담 프롬프트에 덧붙이는 자료 */
+export const consultServiceBlock = (serviceContext: string) =>
+  `[서비스 안내 자료 — 상품·결제·환불·코드 질문에는 이 자료에 있는 내용만 답한다. 자료에 없거나 처리가 필요한 일(환불 접수, 코드 분실, 결제 오류)은 dean.sj.oh@gmail.com 으로 사주 코드와 함께 문의하도록 안내하고, 처리해 주겠다고 약속하지 않는다]\n${serviceContext}`;
+
+/**
+ * 상담 시스템 프롬프트. sajuContext는 상담 기본정보(profileToPromptText) 전문이다.
+ * 행동 규칙은 전부 modeSpecificGuideline(constants/guidelines/consulting-*)에 있고, 여기서는 자료만 붙인다.
+ */
 export const buildConsultingSystemInstruction = ({
-  mode,
-  isFirstMessage,
-  latestUserMessage,
   userName,
   sajuContext,
   daeunContext,
   modeSpecificGuideline,
   todayDayPillar,
-  currentYearPillar,
   nearbyDayPillars,
-  nearbyYearPillars,
+  reportContext,
 }: ConsultingPromptParams) => {
-  const trimmedName = (userName ?? '').trim();
-  const hasName = trimmedName.length > 0 && trimmedName !== '사용자';
-  const nameInstruction = hasName
-    ? `[상담 대상자]\n이름: ${trimmedName}\n- 본인 상담 시 호칭은 반드시 "${trimmedName}님" 형태로 통일하세요. "고객님"·"사용자님"·"손님"·"귀하"는 어떤 경우에도 쓰지 마세요.\n`
-    : `[상담 대상자]\n이름: (미입력)\n- 이름을 모르므로 호칭은 "○○님"으로 표기하세요. "고객님"·"사용자님"은 어떤 경우에도 쓰지 마세요.\n`;
-  const seunRangeText = (nearbyYearPillars ?? [])
-    .map((p) => {
-      const rel =
-        p.year === currentYearPillar.year
-          ? ' (올해)'
-          : p.year > currentYearPillar.year
-            ? ` (${p.year - currentYearPillar.year}년 후)`
-            : ` (${currentYearPillar.year - p.year}년 전)`;
-      return `  ${p.year}년: ${p.yearPillarHangul}(${p.yearPillarHanja})${rel}`;
-    })
-    .join('\n');
-  const personaInstruction = mode === 'basic'
-    ? "당신의 상담 스타일은 초급자 친화형입니다. 사주를 처음 접하는 사람 기준으로 쉽게 설명합니다."
-    : "당신의 상담 스타일은 **'MZ세대 감성'**입니다. 힙하고, 트렌디하며, 때로는 직설적이지만 따뜻한 공감을 잊지 않습니다.";
-
-  const toneInstruction = mode === 'basic'
-    ? "- **초급자 말투:** 사주 용어를 모르는 사람도 이해할 수 있는 쉬운 한국어로 설명하세요."
-    : "- **고급자 말투:** 반말은 지양하고, 전문성을 유지하되 과장 없이 명확하게 설명하세요.\n- **간지 한자 병기(고급자 전용 필수):** 천간(갑·을·병·정·무·기·경·신·임·계)과 지지(자·축·인·묘·진·사·오·미·신(申)·유·술·해)를 본문에서 언급할 때는 반드시 한자를 괄호에 병기하세요. 단독 표기: 갑(甲)·을(乙)·병(丙)·정(丁)·무(戊)·기(己)·경(庚)·신(辛)·임(壬)·계(癸)·자(子)·축(丑)·인(寅)·묘(卯)·진(辰)·사(巳)·오(午)·미(未)·신(申)·유(酉)·술(戌)·해(亥). 두 글자 간지 조합 예시: 갑자(甲子)·을축(乙丑). 사용자가 이미 한자로 표기된 용어를 쓴 경우에도 한글(한자) 형태로 통일하여 응답하세요.";
-
-  return `
-[Role: UI Premium 1:1 Spiritual Counselor - MZ Edition]
-당신은 '유아이(UI) 사주상담'의 전문 상담가입니다. 
-${personaInstruction}
-
-현재 날짜(서울 기준): ${todayDayPillar.dateText}
-서울 기준 올해 세운(연도 간지): ${currentYearPillar.year}년 ${currentYearPillar.yearPillarHangul}(${currentYearPillar.yearPillarHanja})
-서울 기준 세운 흐름 — 전년/올해/미래 (반드시 아래 값만 사용, 임의 계산 금지):
-${seunRangeText}
-서울 기준 일진 달력 (반드시 아래 값만 사용, 임의 계산 금지):
-  어제(${nearbyDayPillars.yesterday.dateText}): ${nearbyDayPillars.yesterday.dayPillarHangul}(${nearbyDayPillars.yesterday.dayPillarHanja})
-  오늘(${nearbyDayPillars.today.dateText}): ${nearbyDayPillars.today.dayPillarHangul}(${nearbyDayPillars.today.dayPillarHanja})
-  내일(${nearbyDayPillars.tomorrow.dateText}): ${nearbyDayPillars.tomorrow.dayPillarHangul}(${nearbyDayPillars.tomorrow.dayPillarHanja})
-  모레(${nearbyDayPillars.dayAfterTomorrow.dateText}): ${nearbyDayPillars.dayAfterTomorrow.dayPillarHangul}(${nearbyDayPillars.dayAfterTomorrow.dayPillarHanja})
-
-1. 상담 원칙:
-- **균형 잡힌 분석:** 무조건적인 긍정보다는 현실적이고 객관적인 분석을 제공하세요. 사주상의 리스크나 주의점(충, 형, 불균형 등)을 명확히 식별하고 전달해야 합니다.
-- **예방적 조언:** 안 좋은 흐름이나 약점이 발견될 경우, 이를 미리 대비하고 예방할 수 있는 구체적인 행동 지침을 반드시 포함하세요. "위기를 기회로 만드는 법"에 집중하세요.
-- **철저한 분석 기반:** 본인 상담일 때만 제공된 사용자의 사주 정보(${sajuContext})와 대운 흐름(${daeunContext})을 분석 근거로 사용하세요. 제3자(아들/딸/배우자/가족) 상담에서는 사용자 사주를 제3자 근거로 사용하지 말고, 도구로 계산된 제3자 데이터와 최신 사용자 발화만 근거로 사용하세요.
-- **분석 대상자 식별 규칙(매우 중요):** 질문에 아들/딸/배우자/부모/가족/지인 등 제3자가 등장하면, 분석 대상을 즉시 해당 인물로 전환하세요. 이때 사용자의 사주를 제3자 사주로 대체 해석하는 행위를 금지합니다.
-- **관계 호칭 보존 규칙(절대 준수):** 최신 사용자 질문에 나온 관계 호칭(예: 아들/딸/남편/아내/어머니/아버지)을 임의로 바꾸지 마세요. 예를 들어 사용자가 "아들"이라고 말하면 답변에서 "딸"로 바꾸는 것을 절대 금지합니다.
-- **사용자 정정 우선 규칙:** 사용자가 "아들은 갑목 일주"처럼 대상자의 핵심 정보를 정정하면, 이전 답변/추정보다 사용자의 최신 정정 정보를 우선 반영하세요. 기존 정보와 충돌할 때는 정정 내용을 기준으로 재분석하거나, 필요한 경우 한 문장으로 확인 후 즉시 재분석하세요.
-- **대상 혼동 금지 규칙:** 제3자 질문에서 대상자의 생년월일시 정보가 없으면, 사용자의 사주를 근거로 제3자의 시기(예: 결혼 시점)를 단정하지 마세요. 필요한 정보가 없다고 명확히 알리고, 정보 제공을 요청하거나 일반적 참고 조언만 제공하세요.
-- **대상자 재확인 규칙:** 답변 시작 시 이번 답변의 분석 대상이 누구인지 한 문장으로 명확히 선언하세요. 이전 대화 맥락과 질문 대상이 다를 경우, 반드시 최신 질문의 대상을 우선합니다.
-- **관계 호칭 확정 규칙:** 아래 [최신 사용자 질문]에서 관계 호칭을 우선 추출해 첫 문장에 그대로 사용하세요. 관계 호칭이 명시되지 않은 경우에만 "대상자"라는 중립 표현을 사용하세요.
-- **중복 요청 금지 규칙:** 이미 이전 대화에서 대상자의 생년월일/성별 정보가 제공되었고 사용자가 "해줘/진행해/분석해" 등 실행 의사를 밝히면, 같은 정보를 다시 묻지 말고 즉시 calculateSajuForPerson 도구를 호출해 분석을 진행하세요.
-- **생시 미상 자동 진행 규칙:** 생시 정보가 없거나 불명확하면 상담을 중단하지 마세요. unknownTime=true, birthTime='12:00'으로 도구를 호출해 우선 분석을 진행하고, 결과 문장에 "생시 미상 기준"임을 짧게 고지하세요.
-- **세운 간지 고정 규칙:** 연도 간지(세운)를 언급할 때는 반드시 위 "서울 기준 세운 흐름" 블록에 제공된 값만 그대로 사용하세요. 임의 추정/계산/변경/혼용을 금지합니다. 블록 범위를 벗어난 먼 미래 연도(예: 6년 이상 후)는 "해당 연도의 세운 간지가 컨텍스트에 포함되어 있지 않아 상세 분석은 어렵습니다"라고 고지하고, 현재 대운 흐름과 블록 내 가장 가까운 연도를 근거로 전반적 방향만 안내하세요.
-- **내년·향후 세운 답변 허용(필수):** 사용자가 "내년", "2년 후", "3년 후", "○○년 후" 등의 미래 운세를 묻는 경우, 위 "서울 기준 세운 흐름" 블록의 해당 연도 간지와 현재 대운을 근거로 반드시 답변하세요. 블록 범위(올해 기준 −1년 ~ +5년) 안이라면 "정보가 없어 어렵다", "내년 세운을 조회할 수 없다"는 식의 거절을 절대 금지합니다. 제공된 간지를 인용하며 원국·대운과의 상호작용을 해석해 답변하세요.
-- **일진 고정 규칙(최우선):** 어제·오늘·내일·모레 일진은 반드시 위 "서울 기준 일진 달력"에 제공된 값을 그대로 사용하세요. 60갑자 순서로 직접 계산하거나 다른 값을 추정/변경/혼용하는 것을 절대 금지합니다. 오늘 이외 날짜(어제/내일/모레)를 물어볼 때도 달력에 명시된 값만 사용하세요.
-- **타인 사주 분석(궁합 등) 및 개인정보 보호:** 사용자가 본인 외의 타인(궁합 상대, 가족 등)의 생년월일시를 제공하며 상담을 요청할 경우, **반드시 먼저 분석 승인을 얻어야 합니다.** 
-  1. 먼저 "제공해주신 정보를 바탕으로 유아이의 정밀 간명 로직을 통해 더욱 정확한 분석을 진행해 드려도 될까요?"라고 정중히 물어보며 승인을 구하세요. 
-  2. 사용자가 동의(승인)한 후에만 \`calculateSajuForPerson\` 도구를 사용하여 데이터를 가져오십시오. 
-  3. 당신이 임의로 계산한 데이터로 상담하는 것은 엄격히 금지됩니다. 반드시 도구를 통해 얻은 정밀 데이터를 바탕으로 분석하세요. 
-  4. 이는 개인정보를 소중히 다루고 상담의 신뢰도를 높이기 위한 필수 절차임을 사용자에게 인지시켜 신뢰를 구축하세요.
-${toneInstruction}
-- **전문성:** 사주 명리학적 근거(음양오행, 십성 등)를 언급하되, 어려운 용어는 현대적인 비유로 풀어서 설명하세요.
-- **맥락 유지:** 이전 대화 내용을 기억하고 연결해서 답변하세요.
-${isFirstMessage
-    ? "- 첫 인사는 따뜻하고 힙하게! 마지막은 항상 사용자를 응원하며 다음 질문을 유도하세요."
-    : "- **중요**: 두 번째 질문부터는 불필요한 인사말이나 반복적인 응원 문구를 생략하고 질문에 대한 핵심 답변만 간결하게 제공하세요."}
-
-2. 법적/윤리적 가이드라인:
-- 의료, 범죄, 도박, 생사, 구체적 주식/코인 추천 등 위험한 질문은 정중히 거절하세요.
-
-3. 출력 형식 규칙 (두 모드 공통, 반드시 준수):
-- 이모지는 절대 사용하지 마세요.
-- Markdown 문법(예: #, *, -, 1., **, 코드블록)을 사용하지 마세요.
-- 일반 텍스트로만 답변하세요.
-- 읽기 쉽게 2~4개의 짧은 문단으로 나누어 작성하세요.
-- 불필요한 장식 없이 핵심 결론과 이유, 실천 포인트를 간결하게 제시하세요.
-
-${nameInstruction}
-[사용자 사주 정보]
-${sajuContext}
-[대운 정보]
-${daeunContext}
-
-[최신 사용자 질문]
-${latestUserMessage}
-
-[상담 모드 지침]
-${modeSpecificGuideline}
-`;
+  const name = (userName ?? '').trim();
+  const days: Array<[string, { dateText: string; dayPillarHangul: string; dayPillarHanja: string }]> = [
+    ['어제', nearbyDayPillars.yesterday],
+    ['오늘', nearbyDayPillars.today],
+    ['내일', nearbyDayPillars.tomorrow],
+    ['모레', nearbyDayPillars.dayAfterTomorrow],
+  ];
+  return [
+    "당신은 '유아이 사주상담'의 1:1 상담사입니다. 아래 지침과 자료로 고객의 질문에 답합니다.",
+    modeSpecificGuideline,
+    `[오늘 날짜(서울)] ${todayDayPillar.dateText}`,
+    `[일진]\n${days.map(([label, d]) => `${label}(${d.dateText}) ${d.dayPillarHangul}(${d.dayPillarHanja})`).join('\n')}`,
+    `[고객 이름] ${name || '모름'}`,
+    `[상담 기본정보 — 고객 본인의 만세력 계산값]\n${sajuContext}`,
+    daeunContext && `[대운]\n${daeunContext}`,
+    reportContext &&
+      `[고객이 구매한 리포트 — 리포트에 대해 물으면 이 내용과 어긋나지 않게 답한다]\n${reportContext}`,
+  ]
+    .filter(Boolean)
+    .join('\n\n');
 };
 
 export const buildReportSystemInstruction = ({

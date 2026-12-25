@@ -5,6 +5,8 @@ import { getDb, isDbConfigured } from '../db/client.js';
 import { CODE_PATTERN, normalizeCode, purgeByCode, purgeExpiredReports } from '../db/purge.js';
 import { consumeFollowup, lookupCode, redeemGiftCode, saveReport } from '../db/code.js';
 import { sampleReportsForReview, saveReview } from '../db/admin.js';
+import { handleConsultStart, purgeExpiredConsultCodes } from '../db/consult.js';
+import { handleConsultReply } from '../db/consultReply.js';
 import { submitFeedback } from '../db/feedback.js';
 import { isPaidProduct } from '../db/payment.js';
 import { PersonalDataError, type MyeongsikParams } from '../db/schema.js';
@@ -20,6 +22,8 @@ import { handleFortuneAdmin, isFortuneAdminAction } from './_lib/diary/adminActi
  * - GET    /api/code/cover?code=       → 그 코드 일주의 리포트 표지 그림 (PDF 저장 때).
  * - GET    /api/code (Bearer CRON_SECRET) → 만료 리포트 청소 크론 (vercel.json crons).
  * - POST   /api/code/redeem              → 선물 코드 리딤 (code + myeongsik).
+ * - POST   /api/code/consult             → 상담 시작: code로 상담 기본정보 로드, 코드가 없으면 myeongsik으로 새 코드 발급.
+ * - POST   /api/code/consult-reply       → 상담 답변: 구매 코드 확인 → 질문 1회 차감 → Claude 답변.
  * - POST   /api/code/followup            → 후속 질문 1회 차감 (code + orderId, 주문당 3회).
  * - POST   /api/code/save-report         → 생성 완료 리포트 저장 + 주문 generated 전이 (code + orderId + content).
  * - POST   /api/code/feedback            → 베타 피드백 제출 (code + product + rating + answers + comment).
@@ -71,8 +75,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
         const db = await getDb();
         const purged = await purgeExpiredReports(db);
-        console.log(`[purge-cron] expired reports purged: ${purged}`);
-        return res.status(200).json({ ok: true, expiredReportsPurged: purged });
+        const consultPurged = await purgeExpiredConsultCodes(db);
+        console.log(`[purge-cron] expired reports purged: ${purged}, consult codes purged: ${consultPurged}`);
+        return res.status(200).json({ ok: true, expiredReportsPurged: purged, expiredConsultCodesPurged: consultPurged });
       }
 
       // 조회/재열람
@@ -131,6 +136,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       if (!checkVercelRateLimit(req, res, codeLookupLimiter)) return;
+
+      // 상담 시작 — 코드 없이도 부를 수 있어 코드 형식 검사보다 앞에 둔다
+      if (action === 'consult') {
+        const out = await handleConsultStart(body, await getDb());
+        return res.status(out.status).json(out.body);
+      }
+
+      if (action === 'consult-reply') {
+        const out = await handleConsultReply(body, await getDb());
+        return res.status(out.status).json(out.body);
+      }
+
       const code = normalizeCode(String(body.code || ''));
       if (!CODE_PATTERN.test(code)) {
         return res.status(400).json({ error: 'CODE_INVALID', message: '코드 형식이 올바르지 않습니다. (예: HW-3F9K2A)' });

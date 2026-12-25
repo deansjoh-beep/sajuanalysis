@@ -14,10 +14,10 @@
 import {
   STEM_ELEMENT, PRODUCES, PRODUCED_BY, CONTROLS, CONTROLLED_BY, branchMainStem, ELEMENT_KO,
   type Ohaeng, type RulesInput,
-} from './tables';
-import type { StrengthScore } from './strength-score';
-import type { JohooResult } from './johoo';
-import type { GyeokResult } from './gyeok';
+} from './tables.js';
+import type { StrengthScore } from './strength-score.js';
+import type { JohooResult } from './johoo.js';
+import type { GyeokResult } from './gyeok.js';
 
 export type YongshinMethod = '조후' | '억부(억제)' | '억부(부조)' | '격국';
 

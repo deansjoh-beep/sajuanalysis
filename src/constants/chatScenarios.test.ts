@@ -3,6 +3,7 @@ import { CHAT_SCENARIOS, getScenarioById, ScenarioCardKind } from './chatScenari
 
 const VALID_CARD_KINDS: ScenarioCardKind[] = [
   'yearly',
+  'nextYear',
   'monthly',
   'daily',
   'wealth',
@@ -14,8 +15,8 @@ const VALID_CARD_KINDS: ScenarioCardKind[] = [
 ];
 
 describe('CHAT_SCENARIOS 무결성', () => {
-  it('Phase B 주제 9종이 정의돼 있다(자유 질문은 입력창 담당)', () => {
-    expect(CHAT_SCENARIOS).toHaveLength(9);
+  it('주제 10종이 정의돼 있다(자유 질문은 입력창 담당)', () => {
+    expect(CHAT_SCENARIOS).toHaveLength(10);
   });
 
   it('id가 고유하다', () => {

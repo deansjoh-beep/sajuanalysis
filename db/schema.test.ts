@@ -14,6 +14,7 @@ import * as schema from './schema.ts';
 import {
   assertNoPersonalKeys,
   codes,
+  consultProfiles,
   orders,
   reports,
   REPORT_TTL_HOURS,
@@ -37,7 +38,7 @@ const FORBIDDEN_COLUMN_FRAGMENTS = [
 ];
 
 describe('스키마 — 개인 식별 컬럼 금지 원칙', () => {
-  const tables = { codes, orders, reports };
+  const tables = { codes, consultProfiles, orders, reports };
 
   for (const [tableName, table] of Object.entries(tables)) {
     it(`${tableName} 테이블에 개인 식별 컬럼이 없다`, () => {

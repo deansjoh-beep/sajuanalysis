@@ -14,8 +14,8 @@
 import {
   HIDDEN_STEM_DAYS, STEM_ELEMENT, PRODUCED_BY, branchMainStem,
   type Ohaeng, type PillarPos, type RulesInput,
-} from './tables';
-import type { ChungEffect } from './hapchung-effect';
+} from './tables.js';
+import type { ChungEffect } from './hapchung-effect.js';
 
 /** §2.2.1 */
 const WEIGHTS = {

@@ -164,6 +164,8 @@ A→B→C 순차, 각 Phase 별도 브랜치+PR. C는 OWNER 가격/한도 확정
 
 **Phase D 결과 & 스코프 조정**: 세 항목 중 **간지 후처리 검증**을 구현했다(`ganjiValidation.ts`). LLM 답변이 "20XX년 …간지"로 세운을 언급하면 엔진의 `nearbyYearPillars`와 대조하고, 불일치 시 정정 지시를 붙여 **1회 재생성**한다(정밀도 우선: 연도 앵커 없는 간지는 검사 안 해 오탐 최소화). 검증 결과는 `[GANJI_MISMATCH]`/`[GANJI_VALIDATION]` 콘솔 텔레메트리로 남겨 오답률을 측정한다. handleSend·handleScenarioSelect 양쪽에 배선. — **스트리밍은 유보**: 시나리오 응답이 4~6문장으로 짧아져 체감 이득이 작고, 모델 폴백·툴루프·Claude 폴백과의 결합 복잡도가 높다(기획안 §5.4 이미 우선순위 하락). **AI 추천 질문의 시나리오 교체도 유보**: 시나리오 후속 선택지(`related`/`followups`)가 사실상 그 역할을 대체하고 있어, 기존 인라인 추천 UI 제거는 회귀 위험 대비 이득이 낮다.
 
+**정책 변경(OWNER 2026-12-25~26)**: 무료 상담을 없애고, 별도 상품 "프리미엄 사주상담"(7일, 횟수 제한 없음, 가격 미정)으로 바꾼다. 기준은 `src/lib/consult/plan.ts`. 자격 확인·횟수 차감·모델 호출은 서버 `db/consultReply.ts`(`POST /api/code/consult-reply`)가 맡고 모델은 `claude-opus-5-6`. 아래 Phase C 정책은 이전 기록이다.
+
 **Phase C 확정 정책(OWNER 2026-07-11)**: 무료 사용자는 하루 **5회**의 LLM 턴(시나리오 버튼 + 자유 질문 모두 포함, localStorage `chat_free_usage_v1`, KST 자정 리셋). 소진 시 gate(리포트 CTA + 코드 입력). 코드 보유자는 **자유 질문 1건당 followup 1회 차감**(구매당 3회, `POST /api/code/followup`), **시나리오 버튼 턴은 무료·무제한**. followup 소진 시 재구매 gate(할인 `newYearDiscountPercent`=30%). ⚠️ followup 차감 감소는 유닛+배선 검증 완료, 실코드 E2E는 시드 코드 확보 후.
 
 **Phase B 스코프 조정 메모**: 로드맵 초안의 "JSON 컨텍스트 교체"는 `sajuContext` 문자열이 상담+리포트 프롬프트에 공유되고 프롬프트 본문 여러 곳에서 참조되어(promptBuilders.ts), 전역 JSON 전환은 위험 대비 이득이 낮다고 판단해 **보류**. 대신 그라운딩은 시나리오 경로에 집중 — 주제별로 슬라이스된 카드 근거(`summarizeCard`)를 시스템 지침의 `[사용자에게 이미 표시된 카드]` 블록으로 주입하고, 시나리오 지침에 "카드에 있는 값만 근거로 인용" 규칙을 명문화. 카드 자체는 엔진 값을 React가 직접 렌더하므로 환각이 원천 차단됨.

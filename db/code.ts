@@ -23,6 +23,7 @@ import {
 } from './schema.js';
 import { recordUsageEvent } from './usage.js';
 import { kindOfDbProduct, skuOf } from '../src/lib/diary/products.js';
+import { consultAccess, includedQuestions, NO_ACCESS, QUESTIONS_PER_ORDER, type ConsultAccess } from '../src/lib/consult/plan.js';
 
 /** I, O, L, 0, 1 제외 — 육안 혼동 방지 */
 export const CODE_CHARSET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -81,7 +82,7 @@ export function isUniqueViolation(error: unknown): boolean {
 // ─── 조회 / 재열람 ──────────────────────────────────────────────────────────
 
 /** 후속 질문 한도 — 리포트 구매(주문)당 3회 (OWNER 확정안) */
-export const FOLLOWUP_LIMIT = 3;
+export const FOLLOWUP_LIMIT = QUESTIONS_PER_ORDER;
 
 /** 재구매 할인율 — 값은 src/lib/repurchaseDiscount.ts 단일 소스 */
 export const NEW_YEAR_DISCOUNT_PERCENT = REPURCHASE_DISCOUNT_PERCENT;
@@ -126,6 +127,7 @@ export interface CodeLookupResult {
     status: string;
     amount: number;
     followupRemaining: number;
+    consultStartedAt: Date | null;
     createdAt: Date;
   }>;
   /** 유효(미만료) 리포트만 본문 포함 */
@@ -140,6 +142,8 @@ export interface CodeLookupResult {
   regenerable: Array<{ orderId: string; product: string }>;
   /** 구매 이력 보유 → 리포트 재구매 30% 할인 */
   newYearDiscountPercent: number | null;
+  /** 상담 이용 자격 */
+  consultAccess: ConsultAccess;
   /** 무료 제공 시기 발급 코드의 유효기간 경과 여부 — true면 나머지 필드는 비운다 */
   codeExpired: boolean;
   /** 코드 만료 시각 — 유료 구매 이력 보유 코드는 null(무기한) */
@@ -154,17 +158,24 @@ const EMPTY_LOOKUP: CodeLookupResult = {
   reports: [],
   regenerable: [],
   newYearDiscountPercent: null,
+  consultAccess: NO_ACCESS,
   codeExpired: false,
   codeExpiresAt: null,
 };
 
-export async function lookupCode(db: Db, rawCode: string, now: Date = new Date()): Promise<CodeLookupResult> {
+export async function lookupCode(
+  db: Db,
+  rawCode: string,
+  now: Date = new Date(),
+  /** false면 이용현황의 '열람'으로 세지 않는다 (상담 시작 조회) */
+  countLookup = true,
+): Promise<CodeLookupResult> {
   const code = rawCode.trim().toUpperCase();
   const [codeRow] = await db.select().from(codes).where(eq(codes.code, code));
   if (!codeRow) return EMPTY_LOOKUP;
 
   // 이용현황 지표 — 실재 코드 조회만 열람 1건으로 집계(실패해도 조회 흐름은 계속).
-  await recordUsageEvent(db, 'lookup');
+  if (countLookup) await recordUsageEvent(db, 'lookup');
 
   const orderRows = await db.select().from(orders).where(eq(orders.codeId, codeRow.id));
 
@@ -185,19 +196,22 @@ export async function lookupCode(db: Db, rawCode: string, now: Date = new Date()
     .filter((o) => o.status === 'generated' && kindOfDbProduct(o.product) === null && !validProducts.has(o.product))
     .map((o) => ({ orderId: o.id, product: o.product }));
 
+  const orderList = orderRows.map((o) => ({
+    orderId: o.id,
+    product: o.product,
+    sku: skuOf(o.product, o.orderNo),
+    status: o.status,
+    amount: o.amount,
+    followupRemaining: Math.max(0, includedQuestions(o.product, o.createdAt) - o.followupUsed),
+    consultStartedAt: o.consultStartedAt,
+    createdAt: o.createdAt,
+  }));
+
   return {
     found: true,
     giftPending: codeRow.myeongsik === null,
     myeongsik: codeRow.myeongsik,
-    orders: orderRows.map((o) => ({
-      orderId: o.id,
-      product: o.product,
-      sku: skuOf(o.product, o.orderNo),
-      status: o.status,
-      amount: o.amount,
-      followupRemaining: Math.max(0, FOLLOWUP_LIMIT - o.followupUsed),
-      createdAt: o.createdAt,
-    })),
+    orders: orderList,
     reports: validReports.map((r) => ({
       reportId: r.id,
       product: r.product,
@@ -207,6 +221,7 @@ export async function lookupCode(db: Db, rawCode: string, now: Date = new Date()
     })),
     regenerable,
     newYearDiscountPercent: repurchaseDiscount(orderRows),
+    consultAccess: consultAccess(orderList, now),
     codeExpired: false,
     codeExpiresAt: expiry,
   };
@@ -355,4 +370,20 @@ export async function consumeFollowup(db: Db, rawCode: string, orderId: string):
     .where(and(eq(orders.id, orderId), eq(orders.codeId, codeRow.id)));
   if (!order) return { ok: false, reason: 'order_not_found', remaining: 0 };
   return { ok: false, reason: 'limit_exhausted', remaining: 0 };
+}
+
+/** 상담 이용권의 7일을 시작한다. 이미 시작했으면 그대로 둔다. */
+export async function startConsultPass(db: Db, orderId: string, now: Date): Promise<void> {
+  await db
+    .update(orders)
+    .set({ consultStartedAt: now })
+    .where(and(eq(orders.id, orderId), sql`${orders.consultStartedAt} IS NULL`));
+}
+
+/** 잡아 둔 질문 1회를 돌려준다 — 답변을 만들지 못했거나 되묻기만 했을 때. */
+export async function releaseFollowup(db: Db, orderId: string): Promise<void> {
+  await db
+    .update(orders)
+    .set({ followupUsed: sql`greatest(${orders.followupUsed} - 1, 0)` })
+    .where(eq(orders.id, orderId));
 }

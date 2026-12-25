@@ -1,5 +1,5 @@
-import { buildSajuAnalysis } from './analysis/schema';
-import type { BirthFormInput } from './runReportGeneration';
+import { buildSajuAnalysis } from './analysis/schema.js';
+import type { BirthFormInput } from './runReportGeneration.js';
 
 /**
  * 생년월일 입력 → 저장용 MyeongsikParams(pillars/대운 방향 등, 개인정보 없음).

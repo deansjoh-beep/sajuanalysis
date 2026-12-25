@@ -7,7 +7,7 @@
  *        t = +2 조열(수 희신) / t ≥ +3 극조열(수 주 용신)
  * §4.1.1 조습(燥濕)은 v1.5 범위 제외 — 한열만 판정한다.
  */
-import { COLD_BRANCHES, HOT_BRANCHES, type Ohaeng, type RulesInput } from './tables';
+import { COLD_BRANCHES, HOT_BRANCHES, type Ohaeng, type RulesInput } from './tables.js';
 
 export type JohooStatus = '극한랭' | '한랭' | '평온' | '조열' | '극조열';
 

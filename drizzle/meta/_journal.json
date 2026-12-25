@@ -50,6 +50,20 @@
       "when": 1797852150950,
       "tag": "0006_calendar-2027",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798196745853,
+      "tag": "0007_consult-profiles",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798212651379,
+      "tag": "0008_consult-pass",
+      "breakpoints": true
     }
   ]
 }

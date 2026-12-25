@@ -9,6 +9,7 @@
  *   읽기 경로에서도 expires_at 초과분은 만료로 취급할 것(크론 주기 사이의 공백 방어).
  * - 호스팅 중립: 표준 Postgres 기능만 사용 (Neon/Supabase/Vercel Postgres 어디든 DATABASE_URL만 교체).
  */
+import type { ConsultProfile } from '../src/lib/consult/profile.js';
 import { relations, sql } from 'drizzle-orm';
 import {
   index,
@@ -34,6 +35,8 @@ export const productEnum = pgEnum('product', [
   // 2027 운세 다이어리 — 연간판 1권 + 분기판 4권 PDF 세트 (2026-12-21 추가)
   'diary2027',
   'calendar2027',
+  // 프리미엄 사주상담 — 첫 답변부터 7일 이용권 (2026-12-26 추가)
+  'consult',
 ]);
 
 /** 주문 상태 — paid(결제승인) → generated(리포트 생성됨) / refunded(환불) */
@@ -131,6 +134,22 @@ export const codes = pgTable(
   (table) => [index('codes_code_idx').on(table.code)],
 );
 
+/**
+ * 상담 기본정보 — 코드(고객)별 만세력·사주팔자·대운·세운·월운 계산 결과 1건.
+ * codes.myeongsik에서 언제든 다시 만들 수 있는 파생값이며, 생년월일시 원문은 담지 않는다.
+ * 계산 버전이나 기준 연도가 지나면 다음 상담 때 갱신한다(db/consult.ts). 코드 파기 시 함께 지워진다.
+ */
+export const consultProfiles = pgTable('consult_profiles', {
+  codeId: uuid('code_id')
+    .primaryKey()
+    .references(() => codes.id, { onDelete: 'cascade' }),
+  version: integer('version').notNull(),
+  baseYear: integer('base_year').notNull(),
+  profile: jsonb('profile').$type<ConsultProfile>().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** 주문 — PG(토스페이먼츠) 주문번호와 코드의 연결. 금액 단위는 원(KRW 정수). */
 export const orders = pgTable(
   'orders',
@@ -147,6 +166,8 @@ export const orders = pgTable(
     amount: integer('amount').notNull(),
     /** 후속 질문 사용 횟수 — 구매(주문)당 3회 한도 (FOLLOWUP_LIMIT, OWNER 확정안) */
     followupUsed: integer('followup_used').notNull().default(0),
+    /** 상담 이용권(consult)의 첫 답변 시각 — 이때부터 7일(src/lib/consult/plan.ts) */
+    consultStartedAt: timestamp('consult_started_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),

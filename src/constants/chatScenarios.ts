@@ -9,6 +9,7 @@
  */
 export type ScenarioCardKind =
   | 'yearly'
+  | 'nextYear'
   | 'monthly'
   | 'daily'
   | 'wealth'
@@ -42,9 +43,19 @@ export const CHAT_SCENARIOS: ChatScenario[] = [
     cardKind: 'yearly',
     seedQuestion: '올해 전체적인 운의 흐름이 어떤가요?',
     promptFocus:
-      '제시된 [세운 카드]의 천간십성·지지십성·지지운성만 근거로 올해의 큰 흐름을 짚는다. 카드에 없는 월별 예측이나 다른 연도는 언급하지 않는다.',
+      '올해의 흐름에서 가장 큰 변화 한두 가지와, 남은 달 가운데 움직이기 좋은 때·조심할 때를 월운으로 짚는다. 연말이면 올해를 정리하고 내년으로 이어지는 점을 말한다.',
     followups: ['올해 재물운은 어떤가요?', '올해 조심해야 할 부분이 있을까요?'],
     related: ['monthly', 'wealth'],
+  },
+  {
+    id: 'nextYear',
+    label: '내년 운세',
+    cardKind: 'nextYear',
+    seedQuestion: '내년 운의 흐름은 어떤가요?',
+    promptFocus:
+      '내년이 올해와 무엇이 달라지는지 먼저 말하고, 일·돈·사람 가운데 변화가 가장 큰 쪽을 짚는다. 내년 월운에서 움직이기 좋은 때와 조심할 때를 고르고, 지금부터 준비할 것을 말한다.',
+    followups: ['내년에 이직이나 새 일을 시작해도 될까요?', '내년에 돈 관리는 어떻게 하면 좋을까요?'],
+    related: ['yearly', 'daeun'],
   },
   {
     id: 'monthly',
@@ -52,7 +63,7 @@ export const CHAT_SCENARIOS: ChatScenario[] = [
     cardKind: 'monthly',
     seedQuestion: '이번 달 운의 흐름은 어떤가요?',
     promptFocus:
-      '제시된 [월운 카드]의 천간십성·지지십성·지지운성만 근거로 이번 달 흐름을 짧게 짚는다. 카드에 없는 날짜별 예측은 하지 않는다.',
+      '이번 달에 힘을 쓸 일과 미룰 일을 하나씩 짚는다. 날짜별로 예측하지 않는다.',
     followups: ['이번 달 어떤 일에 집중하면 좋을까요?', '이번 달 인간관계는 어떤가요?'],
     related: ['yearly', 'daily'],
   },
@@ -62,7 +73,7 @@ export const CHAT_SCENARIOS: ChatScenario[] = [
     cardKind: 'daily',
     seedQuestion: '오늘의 운은 어떤가요?',
     promptFocus:
-      '제시된 [일진 카드]의 천간십성·지지십성·지지운성만 근거로 오늘 하루의 기운을 가볍게 짚는다. 과도한 단정은 피하고 실천 팁 한 가지를 곁들인다.',
+      '오늘 하면 좋은 일과 조심할 일을 한 가지씩 가볍게 말한다. 단정하지 않는다.',
     followups: ['오늘 무엇을 하면 좋을까요?', '오늘 조심할 점이 있나요?'],
     related: ['monthly', 'yearly'],
   },
@@ -72,7 +83,7 @@ export const CHAT_SCENARIOS: ChatScenario[] = [
     cardKind: 'wealth',
     seedQuestion: '제 사주에서 재물운은 어떤가요?',
     promptFocus:
-      '먼저 재성(정재·편재)이 무엇인지 1~2문장의 일반 설명을 하고, 문단을 바꿔 [재물 구조 카드]에 드러난 이 사주의 재성 위치와 용신 관계를 별도로 해석한다. 일반 이론과 사용자 적용을 한 문단에 섞지 않는다.',
+      '돈이 들어오는 방식(월급·사업·기술·부업)과 새는 이유를 이 사주에 맞춰 말하고, 앞으로 2~3년 가운데 벌이를 키울 때와 지킬 때를 세운으로 짚는다.',
     followups: ['저는 사업이 맞나요, 직장이 맞나요?', '돈이 모이는 시기는 언제인가요?'],
     related: ['career', 'yearly'],
   },
@@ -82,7 +93,7 @@ export const CHAT_SCENARIOS: ChatScenario[] = [
     cardKind: 'career',
     seedQuestion: '제게 맞는 직업이나 진로는 어떤가요?',
     promptFocus:
-      '먼저 격국과 관성(정관·편관)·인성(정인·편인)이 진로에서 뜻하는 바를 1~2문장 일반 설명하고, 문단을 바꿔 [직업 구조 카드]의 격국·십성 분포·관성/인성 위치를 근거로 이 사주에 맞는 방향을 해석한다.',
+      '맞는 일의 방식(조직·전문직·독립)과 구체적인 직업 예를 들고, 이직·승진·독립을 생각하기 좋은 때를 세운과 월운으로 짚는다.',
     followups: ['조직 생활이 맞을까요, 프리랜서가 맞을까요?', '이직을 고민 중인데 어떤가요?'],
     related: ['wealth', 'relations'],
   },
@@ -92,7 +103,7 @@ export const CHAT_SCENARIOS: ChatScenario[] = [
     cardKind: 'love',
     seedQuestion: '제 연애운과 결혼운은 어떤가요?',
     promptFocus:
-      '배우자궁(일지)과 지장간, 도화·홍염 신살이 관계운에서 뜻하는 바를 1~2문장 일반 설명하고, 문단을 바꿔 [연애·결혼 카드]에 드러난 이 사주의 일지·신살을 근거로 관계 성향을 해석한다. 결혼 시점을 단정하지 않는다.',
+      '연애와 결혼에서 되풀이되기 쉬운 모습과 맞는 상대의 특징을 말하고, 인연이 움직이기 쉬운 때를 세운으로 짚는다. 결혼 날짜를 단정하지 않는다.',
     followups: ['어떤 사람과 잘 맞을까요?', '결혼 시기는 대략 언제쯤일까요?'],
     related: ['relations', 'yearly'],
   },
@@ -102,7 +113,7 @@ export const CHAT_SCENARIOS: ChatScenario[] = [
     cardKind: 'health',
     seedQuestion: '제 사주로 본 건강은 어떤가요?',
     promptFocus:
-      '오행 분포의 과다·부족과 조후(한난)가 건강에서 뜻하는 바를 1~2문장 일반 설명하고, 문단을 바꿔 [건강 카드]의 오행 분포·부족 오행·조후를 근거로 주의할 부분과 보완 방향을 해석한다. 의학적 진단·처방은 하지 않는다.',
+      '지치기 쉬운 부분과 생활 습관을 말하고, 무리하지 말아야 할 때를 짚는다. 병을 진단하거나 치료법을 말하지 않는다.',
     followups: ['어떤 생활 습관이 도움이 될까요?', '계절이나 시기별로 조심할 점이 있나요?'],
     related: ['yearly', 'daeun'],
   },
@@ -112,7 +123,7 @@ export const CHAT_SCENARIOS: ChatScenario[] = [
     cardKind: 'relations',
     seedQuestion: '제 대인관계 성향은 어떤가요?',
     promptFocus:
-      '비겁(형제·동료·경쟁)·관성(윗사람·조직)·인성(조력자)이 대인관계에서 뜻하는 바를 1~2문장 일반 설명하고, 문단을 바꿔 [대인관계 카드]에 드러난 이 사주의 십성 배치를 근거로 관계 패턴을 해석한다.',
+      '사람을 대하는 습관, 부딪히기 쉬운 상황, 도움이 되는 사람의 특징을 말하고 이번 달에 해 볼 행동 한 가지를 준다.',
     followups: ['직장에서 사람 관계는 어떤가요?', '저와 잘 맞는 유형은 어떤 사람인가요?'],
     related: ['career', 'love'],
   },
@@ -122,7 +133,7 @@ export const CHAT_SCENARIOS: ChatScenario[] = [
     cardKind: 'daeun',
     seedQuestion: '제 대운의 큰 흐름을 짚어주세요.',
     promptFocus:
-      '제시된 [대운 흐름 카드]의 각 대운 간지·십성과 현재 대운(←현재) 표시만 근거로 인생 큰 흐름을 설명한다. 현재 대운을 중심으로 직전·직후 대운과의 변화를 짚는다.',
+      '지금의 10년이 어떤 때인지 먼저 말하고, 바로 앞 10년과 다음 10년에 무엇이 달라지는지, 지금 준비할 것을 말한다.',
     followups: ['지금 대운은 저에게 어떤 시기인가요?', '제 인생의 전성기는 언제인가요?'],
     related: ['yearly', 'health'],
   },

@@ -15,8 +15,8 @@ import { calculateDeity } from '../../../utils/saju.js';
 import {
   HIDDEN_STEM_DAYS, STEM_ELEMENT, PRODUCES, PRODUCED_BY, CONTROLS, CONTROLLED_BY,
   branchMainStem, type Ohaeng, type RulesInput,
-} from './tables';
-import type { ChungEffect } from './hapchung-effect';
+} from './tables.js';
+import type { ChungEffect } from './hapchung-effect.js';
 
 export type GyeokName =
   | '건록격' | '양인격' | '식신격' | '상관격' | '편재격'
