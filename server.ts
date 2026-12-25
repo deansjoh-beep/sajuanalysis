@@ -38,6 +38,7 @@ import { safeEqual } from "./api/_lib/safe-compare.ts";
 import { resolveSiteUrl, sendCodeEmail } from "./api/_lib/code-email.ts";
 import { isLedgerDbProduct, handleDiaryConfirm, handleDiaryInfo, handleDiaryIntent, handleDiaryStatus, prepareIncludedCalendar } from "./api/_lib/diary/handlers.ts";
 import { skuOf, YEARLY_SOLO_PRICE, YEARLY_SOLO_SKU } from "./src/lib/diary/products.ts";
+import { handleReportCover } from "./api/_lib/report-cover.ts";
 import { FORTUNE_ADMIN_ACTIONS, handleFortuneAdmin } from "./api/_lib/diary/adminActions.ts";
 import { generateDailyFortuneForSaju } from "./api/_lib/dailyFortune.ts";
 import { claudeStreamAggregate } from "./api/_lib/claude-stream.ts";
@@ -600,6 +601,22 @@ async function startServer() {
     } catch (error: any) {
       console.error('[code:diary-status] failed:', error?.message || error);
       return res.status(500).json({ error: 'CODE_API_FAILED', message: '상태를 불러오지 못했어요.' });
+    }
+  });
+
+  // 리포트 표지 그림 — api/code.ts `cover`와 동일(공유 핸들러).
+  app.get("/api/code/cover", expressRateLimit(codeLookupLimiter), async (req, res) => {
+    try {
+      if (!isDbConfigured()) return res.status(503).json({ error: 'DB_NOT_CONFIGURED' });
+      const code = normalizeCode(String(req.query.code || ''));
+      if (!CODE_PATTERN.test(code)) {
+        return res.status(400).json({ error: 'CODE_INVALID', message: '코드 형식이 올바르지 않습니다. (예: HW-3F9K2A)' });
+      }
+      const out = await handleReportCover(code, await getDb());
+      return res.status(out.status).json(out.body);
+    } catch (error: any) {
+      console.error('[code:cover] failed:', error?.message || error);
+      return res.status(500).json({ error: 'CODE_API_FAILED', message: '표지를 불러오지 못했어요.' });
     }
   });
 

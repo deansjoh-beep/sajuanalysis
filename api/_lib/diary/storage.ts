@@ -77,7 +77,7 @@ function loadServiceAccount(): ServiceAccountLike | null {
   return null;
 }
 
-async function bucket() {
+export async function storageBucket() {
   const sa = loadServiceAccount();
   if (!sa) throw new Error('Firebase 서비스 계정 미설정 — 다이어리 저장소를 쓸 수 없습니다');
   const { cert, getApps, initializeApp } = await import('firebase-admin/app');
@@ -99,7 +99,7 @@ export async function uploadDiaryPdfs(
   files: Partial<Record<FortuneFile, Buffer>>,
   name: string,
 ): Promise<string> {
-  const b = await bucket();
+  const b = await storageBucket();
   const folder = diaryFolder(code, orderId);
   for (const file of FILES_BY_KIND[kind]) {
     const buf = files[file];
@@ -118,7 +118,7 @@ export async function signDiaryLinks(
 ): Promise<Array<{ edition: FortuneFile; label: string; url: string }>> {
   const m = /^gs:\/\/[^/]+\/(diary\/.+\/)$/.exec(pdfLink.trim());
   if (!m) throw new Error('PDF링크 형식 오류');
-  const b = await bucket();
+  const b = await storageBucket();
   const expires = Date.now() + SIGNED_URL_TTL_MS;
   const [stored] = await b.getFiles({ prefix: m[1] });
   const names = new Set(stored.map((f) => f.name));
@@ -134,7 +134,7 @@ export async function signDiaryLinks(
 
 /** 배치: 업로드 후 90일 지난 다이어리 파일 삭제. 지운 파일 수. */
 export async function purgeOldDiaryPdfs(now = Date.now()): Promise<number> {
-  const b = await bucket();
+  const b = await storageBucket();
   const [files] = await b.getFiles({ prefix: 'diary/' });
   const cutoff = now - DIARY_RETENTION_DAYS * 86_400_000;
   let n = 0;
