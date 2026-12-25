@@ -5,6 +5,7 @@
  */
 import { analyzeByRulesFromGanzhi } from '../../../src/lib/analysis/rules/index.ts';
 import type { DayResult, Element } from '../../../src/lib/diary/sajucal.ts';
+import { monthPillarOf, monthStars } from '../../../src/lib/diary/yearlyFacts.ts';
 import { hg, termMap } from '../engine/common.ts';
 import type { DiaryPlan } from '../engine/plan.ts';
 import { diaryTemperature } from '../engine/profile.ts';
@@ -93,9 +94,6 @@ function pillarPlain(gz: string, w: Record<Element, number>): string {
   return s === b ? `${s}(${rs})${ga(s)} 겹쳐 들어와요` : `${s}(${rs})${wa(s)} ${b}(${rb})${ga(b)} 들어와요`;
 }
 
-/** 달 기운(월건 천간+지지)이 나와 맞는 정도 — 별점 기준(원본 손 별점과 순위 상관 0.94) */
-const pillarScore = (gz: string, w: Record<Element, number>) => w[STEM_EL[gz[0]]] + w[BRANCH_EL[gz[1]]];
-
 function tagHint(name: string, good = true): string {
   if (name.endsWith('복음')) return '같은 고민이 되풀이돼요';
   if (name.endsWith('국')) return good ? '반가운 기운이 크게 모여요' : '부담스러운 기운이 크게 모여요';
@@ -134,12 +132,10 @@ export function buildFacts(plan: DiaryPlan, year: number): YearFacts {
   });
 
   const avg = (m: number) => { const rs = days.filter((r) => Number(r.date.slice(5, 7)) === m); return rs.reduce((s, r) => s + r.score, 0) / rs.length; };
-  const monthPillar = (m: number) => days.filter((r) => Number(r.date.slice(5, 7)) === m).at(-1)!.month_p; // 그달 절입 뒤
-  // 별점: 달 기운 맞음 순위(같으면 날 평균) — 원본 분포대로 ★5 1달, ★4 4달, ★3 3달, ★2 4달
-  const order = [...Array(12).keys()].map((i) => i + 1)
-    .sort((a, b) => pillarScore(monthPillar(b), w) - pillarScore(monthPillar(a), w) || avg(b) - avg(a) || a - b);
-  const STAR_BY_RANK = [5, 4, 4, 4, 4, 3, 3, 3, 2, 2, 2, 2];
-  const starOf = (m: number) => STAR_BY_RANK[order.indexOf(m)];
+  const monthPillar = (m: number) => monthPillarOf(days, m);
+  // 별점은 신년운세 리포트와 같은 함수 — 묶음 안에서 서로 어긋나지 않게
+  const { stars } = monthStars(days, w);
+  const starOf = (m: number) => stars[m - 1];
 
   const terms = termMap(year, 1, year + 1, 1);
   const months: MonthFacts[] = [];

@@ -16,6 +16,7 @@ import {
   ADVANCED_REPORT_GUIDELINE,
   YEARLY_FORTUNE_2026_GUIDELINE,
   YEARLY_FORTUNE_2027_GUIDELINE,
+  YEARLY_FORTUNE_2027_FINAL_RULES,
   JOB_CAREER_GUIDELINE,
   LOVE_MARRIAGE_GUIDELINE,
   GOLDEN_LIFENAV_EXAMPLE,
@@ -31,7 +32,9 @@ import {
 } from './promptBuilders';
 import { getYearlyFortuneTargetYear, isYearlyFortuneProduct } from './yearlyFortuneProducts';
 import { buildSajuAnalysis, type SajuAnalysis } from './analysis/schema';
+import { applyYearlyFacts, buildYearlyFacts, checkYearlyText, yearlyFactsText, type YearlyFacts } from './diary/yearlyFacts';
 import { sajuAnalysisToPromptContext } from './analysis/promptContext';
+import { buildCareerDriveContext, buildDriveContext, buildLoveDriveContext, buildYearlyDriveContext, driveCheckOf, type DriveCheck } from './analysis/driveProfile';
 import type { ReportInputData, ReportSection, DaeunBlock, LifeEvent, ProductType } from './premiumOrderStore';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -43,6 +46,7 @@ const LIFE_NAV_REQUIRED_SECTION_IDS = [
   'fourpillars',
   'yongshin',
   'profile',
+  'drive',
   'daeun',
   'hapchung',
   'sinsal',
@@ -187,7 +191,8 @@ const evaluateLifeNavReportQuality = (
   return { score, issues, normalizedText, sections };
 };
 
-const evaluateYearlyFortuneQuality = (rawText: string): PremiumReportQuality => {
+/** minAnswer: Part I 최소 글자 수(공백 제외) — 2027은 Part I 비중이 25~30%라 낮다 */
+const evaluateYearlyFortuneQuality = (rawText: string, minAnswer = 1200): PremiumReportQuality => {
   const normalizedText = stripCodeFence(rawText);
   const sections = parseLifeNavSections(normalizedText, []);
   const issues: string[] = [];
@@ -202,7 +207,7 @@ const evaluateYearlyFortuneQuality = (rawText: string): PremiumReportQuality => 
   sections.forEach((section) => {
     if (section.id === 'cover') return;
     const contentLen = section.content.replace(/\s+/g, '').length;
-    if (section.id === 'answer' && contentLen < 1200) {
+    if (section.id === 'answer' && contentLen < minAnswer) {
       issues.push(`Part I(answer) 분량 부족: ${contentLen}자 (2,000자 권장)`);
     } else if (section.id === 'monthly' && contentLen < 2000) {
       issues.push(`Part III(monthly) 분량 부족: ${contentLen}자`);
@@ -241,6 +246,8 @@ const evaluateJobCareerQuality = (rawText: string): PremiumReportQuality => {
     const contentLen = section.content.replace(/\s+/g, '').length;
     if (section.id === 'answer' && contentLen < 800) {
       issues.push(`answer 섹션 분량 부족: ${contentLen}자 (1,200자 권장)`);
+    } else if (section.id === 'foundation' && !section.content.includes('일할 의욕이 나는 조건')) {
+      issues.push('foundation 섹션에 [일할 의욕이 나는 조건] 누락');
     } else if (section.id === 'timing') {
       const seunBlockCount = (section.content.match(/\[SEUN_BLOCK\]/g) || []).length;
       if (seunBlockCount < 3) issues.push(`SEUN_BLOCK 부족: ${seunBlockCount}/3`);
@@ -273,6 +280,8 @@ const evaluateLoveMarriageQuality = (rawText: string): PremiumReportQuality => {
     const contentLen = section.content.replace(/\s+/g, '').length;
     if (section.id === 'answer' && contentLen < 800) {
       issues.push(`answer 섹션 분량 부족: ${contentLen}자 (1,200자 권장)`);
+    } else if (section.id === 'partner' && !section.content.includes('끌리는 사람과 편안한 사람')) {
+      issues.push('partner 섹션에 [끌리는 사람과 편안한 사람] 누락');
     } else if (section.id === 'love') {
       const seunBlockCount = (section.content.match(/\[SEUN_BLOCK\]/g) || []).length;
       if (seunBlockCount < 3) issues.push(`love SEUN_BLOCK 부족: ${seunBlockCount}/3`);
@@ -410,13 +419,35 @@ export const evaluatePremiumReportQuality = (
   rawText: string,
   lifeEvents: LifeEvent[],
   expectedDaeunCount: number,
-  opts?: { reportLevel?: ReportInputData['reportLevel'] },
+  /** yearlyFacts: 신년운세 2027 — 별점·날짜 줄을 계산값으로 찍고, 글이 계산과 맞는지 본다 */
+  opts?: { reportLevel?: ReportInputData['reportLevel']; yearlyFacts?: YearlyFacts; driveCheck?: DriveCheck },
 ): PremiumReportQuality => {
+  if (opts?.yearlyFacts) rawText = applyYearlyFacts(rawText, opts.yearlyFacts);
   const quality =
     productType === 'loveMarriage' ? evaluateLoveMarriageQuality(rawText)
     : productType === 'jobCareer' ? evaluateJobCareerQuality(rawText)
-    : isYearlyFortuneProduct(productType) ? evaluateYearlyFortuneQuality(rawText)
+    : isYearlyFortuneProduct(productType) ? evaluateYearlyFortuneQuality(rawText, opts?.yearlyFacts ? 850 : undefined)
     : evaluateLifeNavReportQuality(rawText, lifeEvents, expectedDaeunCount);
+
+  if (opts?.yearlyFacts) {
+    for (const { message, heavy } of checkYearlyText(quality.normalizedText, opts.yearlyFacts)) {
+      quality.issues.push(message);
+      quality.score = Math.max(0, quality.score - (heavy ? 24 : 12)); // heavy 는 하나만으로 보정(80점 미만)
+    }
+  }
+
+  const drive = quality.sections.find((s) => s.id === 'drive');
+  if (drive && opts?.driveCheck) {
+    const wrong = [...new Set((`${drive.summary}\n${drive.content}`.match(/(?:19|20)\d\d(?=\s*(?:년|[~∼-]))/g) ?? []).map(Number))].filter((y) => !opts.driveCheck!.years.includes(y));
+    if (wrong.length > 0) {
+      quality.issues.push(`drive 섹션에 판정에 없는 연도: ${wrong.map((y) => `${y}년`).join(', ')} → [동기·행복 판정]의 연도만 쓸 것`);
+      quality.score = Math.max(0, quality.score - 24); // 틀린 연도는 하나만으로 보정(80점 미만)
+    }
+    if (!opts.driveCheck.coLead && /거의 (?:같은|비슷한) (?:크기|힘|무게|세기)|(?:같은|비슷한) (?:크기|힘|세기)(?:로|의)/.test(drive.content)) {
+      quality.issues.push('drive 섹션: 두 번째 동기는 첫째보다 약한데 비등하다고 씀 → "그다음으로는"으로 고칠 것');
+      quality.score = Math.max(0, quality.score - 24);
+    }
+  }
 
   const violations = checkForbiddenExpressions(quality.normalizedText);
   if (violations.length > 0) {
@@ -443,6 +474,10 @@ export type PremiumReportPromptBundle = {
   system: string;
   user: string;
   analysis: SajuAnalysis;
+  /** 신년운세 2027의 계산된 근거 — 품질 평가에 그대로 넘긴다 */
+  yearlyFacts?: YearlyFacts;
+  /** 인생가이드북 drive 섹션 글 검사 기준 — 품질 평가에 그대로 넘긴다 */
+  driveCheck?: DriveCheck;
 };
 
 /**
@@ -500,6 +535,8 @@ export const assemblePremiumReportPrompt = (
 
   let system: string;
   let user: string;
+  let yearlyFacts: YearlyFacts | undefined;
+  let driveCheck: DriveCheck | undefined;
 
   if (isLoveMarriage) {
     // 연애·결혼운 가이드북: 3년 흐름 세운 고정 블록 주입(연도는 constants/reportYears.ts)
@@ -521,6 +558,7 @@ export const assemblePremiumReportPrompt = (
       relationshipStatus: inputData.relationshipStatus || '',
       loveConcern: inputData.concern || '',
       desiredDirection: inputData.interest || '',
+      driveContext: buildLoveDriveContext(analysis),
       loveMarriageGuideline: LOVE_MARRIAGE_GUIDELINE,
     });
     system = built.system;
@@ -546,6 +584,7 @@ export const assemblePremiumReportPrompt = (
       careerConcern: inputData.concern || '',
       careerGoal: inputData.interest || '',
       workHistory: inputData.workHistory || '',
+      driveContext: buildCareerDriveContext(analysis),
       jobCareerGuideline: JOB_CAREER_GUIDELINE,
     });
     system = built.system;
@@ -582,7 +621,10 @@ export const assemblePremiumReportPrompt = (
     const productTitle = targetYear === 2026 ? '프리미엄 일년운세 2026' : `프리미엄 신년운세 ${targetYear}`;
     const yearlyFortuneGuideline = targetYear === 2027 ? YEARLY_FORTUNE_2027_GUIDELINE : YEARLY_FORTUNE_2026_GUIDELINE;
 
+    if (targetYear === 2027) yearlyFacts = buildYearlyFacts(analysis, inputData, targetYear);
+
     const built = buildYearlyFortunePrompt({
+      factsText: yearlyFacts && [yearlyFactsText(yearlyFacts), buildYearlyDriveContext(analysis)].filter(Boolean).join('\n\n'),
       userName: inputData.name,
       gender: inputData.gender,
       birthDate: inputData.birthDate,
@@ -635,10 +677,13 @@ export const assemblePremiumReportPrompt = (
       concern: inputData.concern,
       interest: inputData.interest,
       adminNotes: inputData.adminNotes,
+      driveContext: buildDriveContext(analysis),
       levelGuideline,
     });
     system = built.system;
     user = built.user;
+
+    driveCheck = driveCheckOf(analysis);
 
     // 골든셋 few-shot 주입 (D-2-4, OWNER 위임 선정 2026-07-05) — 인생네비 전용.
     // 형식·톤·깊이의 기준 예시일 뿐, 간지·해석은 실제 고객 데이터에서만 도출하도록 명시한다.
@@ -647,6 +692,7 @@ export const assemblePremiumReportPrompt = (
       '',
       '[골든셋 모범 예시 — 구성·분량·깊이 기준]',
       '아래는 섹션 구성·분량·깊이를 보여주는 예시다. 구성과 깊이는 이 예시에 맞춰라.',
+      '단, 예시에는 drive 섹션이 없다. drive 섹션은 위 [출력 형식]의 지침대로 profile 다음에 반드시 작성하라.',
       '단, 예시의 문체·용어·비유는 옛 기준이므로 따르지 마라. 예시에 나오는 십성 이름·신강/신약·희신/기신·살 이름·십이운성 이름은',
       '말미 [유료 리포트 공통 서술 원칙]의 번역표대로 생활 언어로 바꿔 쓰고, 예시의 자연물 비유(보석·태양·나무 등)는',
       '쓰지 말고 실제 생활에서 보이는 행동·습관·선택으로 바꿔 써야 한다.',
@@ -661,5 +707,7 @@ export const assemblePremiumReportPrompt = (
 
   // 서술 원칙 v3(OWNER 지시 2026-10-15; v2 2026-09-09, v1 2026-08-17)는 유료 4종 공통. 상품별 지침·
   // 골든셋 예시·데이터 블록 라벨과 문체·비유 규정이 충돌할 때 이 원칙이 이기도록 system 말미에 배치한다.
-  return { system: `${SAJU_GUIDELINE}\n\n${system}\n\n${REPORT_WRITING_STYLE_GUIDELINE}`, user, analysis };
+  // 신년운세 2027은 말투(해요체)·제목 규칙이 달라 그 뒤에 전용 규칙을 한 번 더 붙인다(OWNER 지시 2026-12-26).
+  const finalRules = yearlyFacts ? `\n\n${YEARLY_FORTUNE_2027_FINAL_RULES}` : '';
+  return { system: `${SAJU_GUIDELINE}\n\n${system}\n\n${REPORT_WRITING_STYLE_GUIDELINE}${finalRules}`, user, analysis, yearlyFacts, driveCheck };
 };

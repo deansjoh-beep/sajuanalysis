@@ -1,4 +1,5 @@
 import { FLOW_YEARS_TEXT } from '../constants/reportYears.js';
+import { DRIVE_SECTION_GUIDELINE } from '../constants/guidelines/drive-section.js';
 type DayPillarInfo = {
   dateText: string;
   dayPillarHanja: string;
@@ -252,6 +253,8 @@ export interface LifeNavReportParams {
   concern: string;
   interest: string;
   adminNotes: string;
+  /** [동기·행복 판정] 블록 — analysis/driveProfile.buildDriveContext */
+  driveContext: string;
   levelGuideline: string;
 }
 
@@ -259,7 +262,7 @@ export const buildLifeNavReportPrompt = (p: LifeNavReportParams): { system: stri
   const levelNote = p.reportLevel === 'advanced'
     ? '고급 분석 모드: 천간(甲乙丙丁戊己庚辛壬癸)·지지(子丑寅卯辰巳午未申酉戌亥) 한자를 반드시 모든 간지에 병기하세요. 전문 명리 용어를 직접 사용하고, 논리적 근거를 명시하세요.'
     : p.reportLevel === 'both'
-    ? `초급+고급 병행 모드: 각 섹션을 먼저 고급 방식(한자 병기, 전문 명리 용어, 논리적 근거 명시)으로 완전히 작성하세요. 그런 다음 반드시 [EASY_START] 태그로 시작하고 [EASY_END] 태그로 끝나는 블록을 추가하여 같은 내용을 초등학생도 이해할 수 있는 쉬운 한국어로 재설명하세요. [EASY_START] 블록은 cover 섹션을 제외한 모든 섹션(fourpillars, yongshin, profile, daeun, hapchung, sinsal, fortune, fields, concern, admin, glossary)의 [CONTENT] 끝에 포함되어야 합니다. 또한 [DAEUN_END] 바로 앞에도 각 대운별로 포함되어야 합니다. [EASY_START] 블록 내에서는 어려운 용어를 사용하지 말고, 구체적인 비유와 예시로 설명하세요.`
+    ? `초급+고급 병행 모드: 각 섹션을 먼저 고급 방식(한자 병기, 전문 명리 용어, 논리적 근거 명시)으로 완전히 작성하세요. 그런 다음 반드시 [EASY_START] 태그로 시작하고 [EASY_END] 태그로 끝나는 블록을 추가하여 같은 내용을 초등학생도 이해할 수 있는 쉬운 한국어로 재설명하세요. [EASY_START] 블록은 cover 섹션을 제외한 모든 섹션(fourpillars, yongshin, profile, drive, daeun, hapchung, sinsal, fortune, fields, concern, admin, glossary)의 [CONTENT] 끝에 포함되어야 합니다. 또한 [DAEUN_END] 바로 앞에도 각 대운별로 포함되어야 합니다. [EASY_START] 블록 내에서는 어려운 용어를 사용하지 말고, 구체적인 비유와 예시로 설명하세요.`
     : '초급 분석 모드: 본문에 사주 전문 용어를 쓰지 않습니다. 데이터 블록의 용어(십성명·희신/기신/구신·신강/신약·격 이름·신살명·십이운성명)는 말미 [유료 리포트 공통 서술 원칙]의 번역표대로 생활 언어로 바꿔 쓰세요. 괄호 해설로 용어를 남기지 말고, 본문 문장에서는 한자 병기와 간지 글자 사용을 피하세요(원국표·대운 라벨 제외). 고등학교 선생님이 학생에게 설명하듯 쉽고 따뜻하게 씁니다.';
 
   const system = `당신은 30년 경력의 최고 수준 사주명리학자이자 인생 코치입니다.
@@ -303,6 +306,8 @@ ${levelNote}
 6. 지금 지나고 있는 10년의 큰 흐름 (현재 대운의 영향)
 마지막에 이 섹션의 결론을 약 100자 정도로 간결하게 요약하세요.
 [END]
+
+${DRIVE_SECTION_GUIDELINE}
 
 [SECTION] daeun [TITLE] 대운 세부 분석 [SUMMARY] 1~2줄 전체 인생 흐름 요약 [CONTENT]
 (아래 형식으로 0세부터 120세까지 각 대운을 순서대로 작성)
@@ -390,6 +395,9 @@ ${p.daeunContext}
 [용신 분석]
 ${p.yongshinContext}
 
+[동기·행복 판정]
+${p.driveContext}
+
 [연도별 인생 이벤트]
 ${p.lifeEventsText || '없음'}
 
@@ -441,6 +449,8 @@ export interface YearlyFortuneParams {
   interest: string;
   /** 상품명. 예: "프리미엄 신년운세 2027" */
   productTitle: string;
+  /** 코드가 계산한 달 별점·날짜·부딪힘(2027 신년운세) — 있으면 [계산된 근거] 블록으로 넣는다 */
+  factsText?: string;
   yearlyFortuneGuideline: string; // YEARLY_FORTUNE_2026_GUIDELINE | YEARLY_FORTUNE_2027_GUIDELINE
 }
 
@@ -455,9 +465,10 @@ export const buildYearlyFortunePrompt = (
 - **원천 데이터 우선 규칙(최우선):** 리포트의 모든 해석 근거는 "사용자 입력값(생년월일·생시·성별·음력/양력·윤달·생시 미상)"으로 먼저 계산된 만세력/사주/대운/세운/월주 데이터에만 기반해야 합니다.
 - **재계산/치환 금지 규칙:** 모델이 임의로 만세력·대운·월주를 재계산하거나, 제공된 값을 다른 값으로 치환하는 행위를 절대 금지합니다.
 - **연도·월 간지 고정 규칙(최우선):** ${Y}년 세운을 언급할 때는 [${Y} 세운] 블록의 값만, 월별 월주를 언급할 때는 [${Y} 월별 간지] 블록의 값만 그대로 사용하세요. 임의 추정·변경·혼용을 절대 금지합니다.
-- **질문 우선 원칙:** Part I(질문 답변 + 고민 조언)을 Part II/III/IV보다 앞에 배치하고, 전체 분량의 가장 큰 비중을 할당하세요.
+${p.factsText ? `- **계산된 근거 우선:** 달의 좋고 나쁨, 날짜, 요일, 10년 흐름이 바뀌는 날은 [계산된 근거] 블록의 값만 쓰세요.
+- **currentJob 반영:** [현재 하는 일]이 입력되어 있으면 그 직업의 장면으로 쓰세요.` : `- **질문 우선 원칙:** Part I(질문 답변 + 고민 조언)을 Part II/III/IV보다 앞에 배치하고, 전체 분량의 가장 큰 비중을 할당하세요.
 - **currentJob 반영:** [현재 하는 일] 정보를 분야별 운세와 월별 흐름 해석에 반드시 구체적으로 반영하세요. 직업 일반론 금지.
-- **대운 전환 인식:** ${Y}년이 대운 전환기에 해당하는지 확인하고, 전환기라면 고민 해설에서 반드시 비중 있게 다루세요.
+- **대운 전환 인식:** ${Y}년이 대운 전환기에 해당하는지 확인하고, 전환기라면 고민 해설에서 반드시 비중 있게 다루세요.`}
 - **균형:** 긍정과 리스크를 함께 서술. 좋은 말만 쓰지 마세요.
 - **건강:** 질병 진단·치료법 언급 금지. 생활 관리만.
 - **출생시간 미상 처리:** 시간 미상인 경우 시주 기반 해석을 생략하고 1회만 한계를 안내하세요.
@@ -513,7 +524,7 @@ ${p.seunRangeText}
 
 [${Y} 월별 간지]
 ${p.monthPillarsText}
-
+${p.factsText ? `\n[계산된 근거]\n${p.factsText}\n` : ''}
 [현재 하는 일]
 ${p.currentJob || '미입력'}
 
@@ -523,8 +534,8 @@ ${p.interest || '미입력'}
 [가장 큰 고민]
 ${p.concern || '미입력'}
 
-위 정보를 바탕으로 ${p.userName}님의 「${p.productTitle}」 리포트를 지정된 섹션 형식으로 작성해주세요.
-특히 Part I(질문 답변 + 고민 조언)을 가장 먼저, 가장 풍부한 분량으로 작성하고, Part III(월별 흐름)에서는 1월부터 12월까지 모든 월을 빠짐없이 [MONTH_START]/[MONTH_END] 마커로 작성하세요.`;
+위 정보를 바탕으로 ${p.factsText && !p.userName ? '이 고객' : `${p.userName}님`}의 「${p.productTitle}」 리포트를 지정된 섹션 형식으로 작성해주세요.
+${p.factsText ? '해요체로, 날짜는 [계산된 근거]의 것만 쓰고,' : '특히 Part I(질문 답변 + 고민 조언)을 가장 먼저, 가장 풍부한 분량으로 작성하고,'} Part III(월별 흐름)에서는 1월부터 12월까지 모든 월을 빠짐없이 [MONTH_START]/[MONTH_END] 마커로 작성하세요.`;
 
   return { system, user };
 };
@@ -552,6 +563,8 @@ export interface JobCareerReportParams {
   careerConcern: string;
   careerGoal: string;
   workHistory: string;
+  /** 동기·행복 판정 — analysis/driveProfile */
+  driveContext: string;
   jobCareerGuideline: string;
 }
 
@@ -604,6 +617,9 @@ ${p.daeunContext}
 [용신 분석]
 ${p.yongshinContext}
 
+[일할 때의 동기 판정]
+${p.driveContext}
+
 [세운 데이터] (반드시 아래 값만 사용, 임의 계산 금지)
 ${p.seun3YText}
 
@@ -644,6 +660,8 @@ interface LoveMarriageReportParams {
   relationshipStatus: string;
   loveConcern: string;
   desiredDirection: string;
+  /** 동기·행복 판정 — analysis/driveProfile */
+  driveContext: string;
   loveMarriageGuideline: string;
 }
 
@@ -697,6 +715,9 @@ ${p.daeunContext}
 
 [용신 분석]
 ${p.yongshinContext}
+
+[끌림과 편안함 판정]
+${p.driveContext}
 
 [세운 데이터] (반드시 아래 값만 사용, 임의 계산 금지)
 ${p.seun3YText}
