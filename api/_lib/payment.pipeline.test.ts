@@ -6,11 +6,11 @@ import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import * as schema from '../db/schema.ts';
+import * as schema from '../../db/schema.ts';
 
 const h = vi.hoisted(() => ({ db: null as any, rows: [] as string[][], confirmed: [] as number[], mails: [] as any[] }));
-vi.mock('../db/client.js', () => ({ getDb: async () => h.db, isDbConfigured: () => true }));
-vi.mock('./_lib/toss.js', async (orig) => ({
+vi.mock('../../db/client.js', () => ({ getDb: async () => h.db, isDbConfigured: () => true }));
+vi.mock('./toss.js', async (orig) => ({
   ...(await orig<object>()),
   isTossConfigured: () => true,
   createTossClient: () => ({
@@ -18,22 +18,22 @@ vi.mock('./_lib/toss.js', async (orig) => ({
     cancelPayment: async () => ({}),
   }),
 }));
-vi.mock('./_lib/rate-limit.js', async (orig) => ({ ...(await orig<object>()), checkVercelRateLimit: () => true }));
+vi.mock('./rate-limit.js', async (orig) => ({ ...(await orig<object>()), checkVercelRateLimit: () => true }));
 const tab = {
   readAll: async () => h.rows.map((r) => [...r]),
   append: async (r: string[]) => void h.rows.push([...r]),
   updateCells: async (n: number, c: Record<number, string>) => { for (const [i, v] of Object.entries(c)) h.rows[n - 1][Number(i)] = v; },
   overwrite: async () => {},
 };
-vi.mock('./_lib/diary/googleSheets.js', async (orig) => ({ ...(await orig<object>()), isDiarySheetConfigured: () => true, orderTab: async () => tab }));
+vi.mock('./diary/googleSheets.js', async (orig) => ({ ...(await orig<object>()), isDiarySheetConfigured: () => true, orderTab: async () => tab }));
 
-import handler from './payment.ts';
-import { lookupCode } from '../db/code.ts';
-import { LEDGER_COLUMNS } from './_lib/diary/ledger.ts';
-import { FILES_BY_KIND } from './_lib/diary/storage.ts';
-import { sendDiaryMail } from './_lib/diary/email.ts';
-import { runBatch } from '../scripts/diary/batchCore.ts';
-import { PRODUCT_CATALOG, catalogItem, type CatalogId } from '../src/lib/productCatalog.ts';
+import handler from '../payment.ts';
+import { lookupCode } from '../../db/code.ts';
+import { LEDGER_COLUMNS } from './diary/ledger.ts';
+import { FILES_BY_KIND } from './diary/storage.ts';
+import { sendDiaryMail } from './diary/email.ts';
+import { runBatch } from '../../scripts/diary/batchCore.ts';
+import { PRODUCT_CATALOG, catalogItem, type CatalogId } from '../../src/lib/productCatalog.ts';
 
 const INFO = { name: '홍길동', gender: '여', birthDate: '1990-05-17', calendar: '양력', birthTime: '07:30', phone: '010-1234-5678', email: 'buyer@example.com' };
 const myeongsik = { pillars: { year: '庚午', month: '辛巳', day: '甲子', hour: '戊辰' }, gender: 'female', daeunsu: 5, daeunDirection: 'backward', birthYear: 1990, timeUnknown: false };
