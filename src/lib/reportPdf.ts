@@ -22,7 +22,8 @@ const MARKER_PATTERNS: RegExp[] = [
   /\[\s*\/?\s*EASY_(?:START|END)\s*\]/gi,
   /\[\s*\/?\s*MONTH_(?:START|CONTENT|END)\s*\]/gi,
   /\[\s*SEUN_BLOCK\s*\]/gi,
-  /\[\s*\/?\s*SUB(?:\s+[^\]]*)?\s*\]/gi,
+  /\[\s*\/?\s*SUB(?:\s+[^\]]*)?\s*\](?:[ \t]*(?:question|concern)\b)?/gi,
+  /^[ \t]*제목:[ \t]*/gm,
 ];
 
 export function stripMarkers(input: string): string {
@@ -155,6 +156,7 @@ function buildElementCounts(myeongsik: MyeongsikParams): Array<{ name: string; c
 // ─── PDF HTML ───────────────────────────────────────────────────────────────
 
 const inlineHtml = (t: string) => esc(t).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+const MONTH_LABEL = /^\d{1,2}월 [\u4e00-\u9fff]{2}\([가-힣]{2}\)$/;
 const isTableLine = (l: string) => /^\s*\|.*\|\s*$/.test(l);
 
 /** 문단 하나 → HTML. 마크다운 표(원국표 등)는 표로, 나머지는 줄바꿈을 살린 문단으로. */
@@ -167,7 +169,10 @@ function blockHtml(block: string): string {
     while (i < lines.length && isTableLine(lines[i]) === table) i++;
     const chunk = lines.slice(start, i);
     if (!table) {
-      out.push(`<p>${chunk.map(inlineHtml).join('<br/>')}</p>`);
+      // 달 라벨("5월 乙巳(을사)")과 별점 줄은 눈에 띄게 — 달끼리 구분된다
+      const only = chunk.length === 1 ? chunk[0].trim() : '';
+      const cls = MONTH_LABEL.test(only) ? ' class="month"' : /^★/.test(only) ? ' class="stars"' : '';
+      out.push(`<p${cls}>${chunk.map(inlineHtml).join('<br/>')}</p>`);
       continue;
     }
     const rows = chunk
@@ -265,6 +270,9 @@ ${PDF_SERIF_FONT_LINKS}
   section { page-break-inside: avoid; margin-bottom: 28px; }
   h2 { font-size: 14pt; border-bottom: 1px solid #c9c4b4; padding-bottom: 6px; }
   .summary { font-weight: bold; }
+  .month { margin: 26px 0 0; padding-top: 12px; border-top: 1px solid #e2ddd0; font-size: 12.5pt; font-weight: bold; color: #8a5a2b; break-after: avoid; }
+  .month + p { margin-top: 2px; break-after: avoid; }
+  .stars { margin: -4px 0 8px; font-size: 10pt; color: #8a5a2b; }
   table { border-collapse: collapse; margin: 8px 0 16px; }
   td { border: 1px solid #c9c4b4; padding: 4px 14px; text-align: center; }
   tr:first-child td { font-weight: bold; background: #faf7ee; }${cover ? REPORT_COVER_CSS : ''}

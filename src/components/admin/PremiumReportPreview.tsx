@@ -271,7 +271,8 @@ const MARKER_PATTERNS: RegExp[] = [
   // 세운 연도별 블록 (직업운·연애결혼운)
   /\[\s*SEUN_BLOCK\s*\]/gi,
   // 답변 하위 블록
-  /\[\s*\/?\s*SUB(?:\s+[^\]]*)?\s*\]/gi,
+  /\[\s*\/?\s*SUB(?:\s+[^\]]*)?\s*\](?:[ \t]*(?:question|concern)\b)?/gi,
+  /^[ \t]*제목:[ \t]*/gm,
 ];
 
 const stripAllMarkers = (input: string): string => {
@@ -599,6 +600,7 @@ const PREMIUM_SECTION_NAV = [
   { id: 'fourpillars', short: '원국' },
   { id: 'yongshin',   short: '용신' },
   { id: 'profile',    short: '핵심' },
+  { id: 'drive',      short: '동기·행복' },
   { id: 'daeun',      short: '대운' },
   { id: 'hapchung',   short: '합충' },
   { id: 'sinsal',     short: '신살' },
@@ -620,8 +622,8 @@ const YEARLY_SECTION_NAV = [
 ];
 
 const PREMIUM_SECTION_NUMBERS: Record<string, string> = {
-  fourpillars: '一', yongshin: '二', profile: '三', daeun: '四', hapchung: '五',
-  sinsal: '六', fortune: '七', fields: '八', concern: '九', admin: '十', glossary: '十一',
+  fourpillars: '一', yongshin: '二', profile: '三', drive: '四', daeun: '五', hapchung: '六',
+  sinsal: '七', fortune: '八', fields: '九', concern: '十', admin: '十一', glossary: '十二',
 };
 
 const YEARLY_SECTION_NUMBERS: Record<string, string> = {

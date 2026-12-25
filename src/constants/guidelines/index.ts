@@ -17,6 +17,7 @@
  *   직업운 리포트    → job-career.ts
  *   연애결혼운 리포트 → love-marriage.ts
  *   골든셋 모범예시(인생네비) → golden-lifenav.ts
+ *   동기·행복 섹션(인생네비) → drive-section.ts
  */
 export { SAJU_GUIDELINE } from './saju';
 export { CONSULTING_GUIDELINE } from './consulting-common';
@@ -28,7 +29,8 @@ export { BASIC_REPORT_GUIDELINE } from './report-basic';
 export { ADVANCED_REPORT_GUIDELINE } from './report-advanced';
 export { REPORT_WRITING_STYLE_GUIDELINE } from './report-writing-style';
 export { YEARLY_FORTUNE_2026_GUIDELINE } from './yearly-fortune-2026';
-export { YEARLY_FORTUNE_2027_GUIDELINE } from './yearly-fortune-2027';
+export { YEARLY_FORTUNE_2027_GUIDELINE, YEARLY_FORTUNE_2027_FINAL_RULES } from './yearly-fortune-2027';
 export { JOB_CAREER_GUIDELINE } from './job-career';
 export { LOVE_MARRIAGE_GUIDELINE } from './love-marriage';
 export { GOLDEN_LIFENAV_EXAMPLE } from './golden-lifenav';
+export { DRIVE_SECTION_GUIDELINE } from './drive-section';

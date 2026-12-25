@@ -26,7 +26,7 @@ export const generateLifeNavReport = async (
   generationCostKrw: number | null;
 }> => {
   // 1. 프롬프트 조립 — SajuAnalysis 단일 소스(코어 모듈, 벤치 하네스와 동일 경로).
-  const { system, user, analysis } = assemblePremiumReportPrompt(inputData);
+  const { system, user, analysis, yearlyFacts, driveCheck } = assemblePremiumReportPrompt(inputData);
 
   // 미리보기 UI(PremiumReportPreview)는 아직 레거시 saju 배열 형태를 소비하므로 반환용으로만 유지.
   const saju = getSajuData(
@@ -155,7 +155,7 @@ export const generateLifeNavReport = async (
     { maxOutputTokens: 32768, temperature: 0.5, topP: 0.9 }
   );
 
-  let quality = evaluatePremiumReportQuality(inputData.productType, rawText, inputData.lifeEvents, daeun.length, { reportLevel: inputData.reportLevel });
+  let quality = evaluatePremiumReportQuality(inputData.productType, rawText, inputData.lifeEvents, daeun.length, { reportLevel: inputData.reportLevel, yearlyFacts, driveCheck });
 
   // 품질 점수가 낮으면 1회 보정 생성 시도
   if (quality.score < 80) {
@@ -175,7 +175,7 @@ export const generateLifeNavReport = async (
         user,
         { maxOutputTokens: 32768, temperature: 0.3, topP: 0.85 }
       );
-      const repairedQuality = evaluatePremiumReportQuality(inputData.productType, repairedRawText, inputData.lifeEvents, daeun.length, { reportLevel: inputData.reportLevel });
+      const repairedQuality = evaluatePremiumReportQuality(inputData.productType, repairedRawText, inputData.lifeEvents, daeun.length, { reportLevel: inputData.reportLevel, yearlyFacts, driveCheck });
       if (repairedQuality.score >= quality.score) {
         quality = repairedQuality;
       }
