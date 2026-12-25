@@ -4,6 +4,7 @@ import ReactMarkdown from 'react-markdown';
 import rehypeRaw from 'rehype-raw';
 import { motion } from 'motion/react';
 import { BlogPost } from '../../constants/blog';
+import { blogPostBody } from '../../lib/blogRoutes';
 
 interface BlogDetailViewProps {
   post: BlogPost;
@@ -13,7 +14,7 @@ interface BlogDetailViewProps {
 const PAPER_CARD_SHADOW = '0 1px 0 rgba(168, 138, 74, 0.1), 0 12px 28px -12px rgba(58, 53, 48, 0.1)';
 
 export const BlogDetailView: React.FC<BlogDetailViewProps> = ({ post, onBackToList }) => {
-  const body = post.content.startsWith('# ') ? post.content.split('\n').slice(1).join('\n').trim() : post.content;
+  const body = blogPostBody(post.content);
 
   return (
     <motion.div

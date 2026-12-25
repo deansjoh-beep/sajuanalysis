@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { handleBlogPage, handleBlogView, handleSitemap, toPlainParagraphs } from './blog';
-import { BLOG_LIST_META, SITE_DESCRIPTION, SITE_OG_IMAGE, SITE_TITLE, parseBlogPath } from '../../src/lib/blogRoutes';
+import { handleBlogPage, handleBlogView, handleSitemap, renderPostBody, toPlainParagraphs } from './blog';
+import { BLOG_LIST_META, SITE_DESCRIPTION, SITE_OG_IMAGE, SITE_TITLE, blogPostBody, parseBlogPath } from '../../src/lib/blogRoutes';
 
 const template = fs.readFileSync('index.html', 'utf-8');
 const loadTemplate = async () => template;
@@ -45,7 +45,8 @@ describe('글 페이지', () => {
     expect(result.body).toContain('<link rel="canonical" href="https://sajuanalysis.vercel.app/blog/p1" />');
     expect(result.body).toContain('<meta property="og:image" content="https://img.example/a.jpg" />');
     expect(result.body).toContain('<p>첫 문단</p>');
-    expect(result.body).toContain('<p>둘째 문단</p>');
+    expect(result.body).toContain('<p><strong>둘째</strong> 문단</p>');
+    expect(result.body).toContain('<img src="https://img.example/a.jpg" alt="운 &quot;$&amp;&quot; &lt;b&gt;"');
     expect(result.body).not.toContain('alert(1)');
     expect(result.body).not.toContain('유아이(UI) 사주상담 서비스 소개');
     expect(result.body).toContain('src="/src/main.tsx"');
@@ -81,6 +82,36 @@ describe('글 페이지', () => {
     const { body } = await handleBlogPage(undefined, loadTemplate);
     expect(body).toContain('<a href="/blog/p1">글 하나</a>');
     expect(body).toContain(`<link rel="canonical" href="${BLOG_LIST_META.url}" />`);
+  });
+
+  it('본문의 소제목·표·사진·링크를 그대로 담는다', () => {
+    const html = renderPostBody(
+      '# 글 제목\n\n### ### 1. 소제목\n\n* [안내](/blog/p2)\n\n<table><tbody><tr><td>칸<br>둘</td></tr></tbody></table>\n\n<img src="https://img.example/b.png" alt="그림">',
+    );
+    expect(html).toContain('<h3>1. 소제목</h3>');
+    expect(html).toContain('<li><a href="/blog/p2">안내</a></li>');
+    expect(html).toContain('<table><tbody><tr><td>칸<br/>둘</td></tr></tbody></table>');
+    expect(html).toContain('<img src="https://img.example/b.png" alt="그림" loading="lazy"/>');
+    expect(html).not.toContain('글 제목');
+  });
+
+  it('본문의 h1 은 h2 로 낮추고 실행될 수 있는 것은 뺀다', () => {
+    const html = renderPostBody(
+      '<h1>큰 제목</h1><p onclick="alert(1)">글</p><a href="javascript:alert(2)">링크</a><iframe src="https://x.example"></iframe><script>alert(3)</script>',
+    );
+    expect(html).toContain('<h2>큰 제목</h2>');
+    expect(html).not.toMatch(/alert|iframe|onclick/i);
+  });
+
+  it('조사가 붙은 굵은 글씨도 별표 없이 굵게 나온다', () => {
+    expect(renderPostBody("**'정관격(正官格)'**이라는 **격**")).toBe(
+      '<p><strong>&#x27;정관격(正官格)&#x27;</strong>이라는 <strong>격</strong></p>',
+    );
+    expect(renderPostBody('* **갑(甲):** 나무')).toContain('<li><strong>갑(甲):</strong> 나무</li>');
+  });
+
+  it('소제목이 아닌 본문은 건드리지 않는다', () => {
+    expect(blogPostBody('본문 ### ### 그대로\n## 정상 소제목')).toBe('본문 ### ### 그대로\n## 정상 소제목');
   });
 
   it('본문을 문단 텍스트로 바꾼다', () => {

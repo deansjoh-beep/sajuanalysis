@@ -23,6 +23,16 @@ export const parseBlogPath = (pathname: string): { isBlog: boolean; postId: stri
   return { isBlog: true, postId: isBlogPostId(match[1]) ? match[1] : null };
 };
 
+/**
+ * 화면에 그릴 본문. 제목을 되풀이하는 첫 줄(# 제목)과 "### ### 1." 처럼 겹쳐 쓴 소제목 표시를 정리한다.
+ * 굵은 글씨는 직접 <strong> 으로 바꾼다 — 마크다운 규칙상 **'정관격'**이라는 처럼
+ * 따옴표·괄호로 끝나고 조사가 바로 붙으면 별표가 그대로 보인다.
+ */
+export const blogPostBody = (content: string): string =>
+  (content.startsWith('# ') ? content.split('\n').slice(1).join('\n').trim() : content)
+    .replace(/^(#{1,6})[ \t]+(?:#{1,6}[ \t]+)+/gm, '$1 ')
+    .replace(/\*\*([^\s*](?:[^*\n]*[^\s*])?)\*\*/g, '<strong>$1</strong>');
+
 export interface PageMeta {
   title: string;
   /** og:title·twitter:title — 사이트 이름을 뺀 제목 */
