@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>유아이 사주 캐릭터 안내 시안</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&family=Noto+Serif+KR:wght@700&display=swap">
+<style>
+body{margin:0}
+a{color:#FFB25C}a:hover{color:#FFD09A}
+.ui-btn{font-family:inherit;cursor:pointer;border:0;transition:filter .15s}
+.ui-btn:hover{filter:brightness(1.08)}
+.ui-btn:focus-visible,.ui-in:focus-visible{outline:3px solid #FFB25C;outline-offset:2px}
+.ui-in::placeholder{color:#8A7A73}
+.ui-breathe{animation:uiBreathe 9s ease-in-out infinite alternate}
+.ui-rise{animation:uiRise .5s ease-out}
+@keyframes uiBreathe{from{transform:scale(1)}to{transform:scale(1.035)}}
+@keyframes uiRise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.ui-breathe,.ui-rise{animation:none}}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: {{rootH}}; min-height: 844px; overflow: hidden; background: #1C0F0C; color: #FFFFFF; font-family: 'Noto Sans KR', sans-serif; word-break: keep-all; line-height: 1.5">
+
+<sc-if value="{{isIntro}}" hint-placeholder-val="{{ true }}">
+<section style="position: absolute; inset: 0; overflow: hidden">
+<img class="ui-breathe" src="/_blob/a5322037a037525e7d46c129b566c3bb" alt="부채를 펼쳐 들고 정면을 바라보는 명 선생" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover">
+<div style="position: absolute; left: 0; right: 0; top: 0; height: 110px; background: linear-gradient(rgba(28,15,12,.7), rgba(28,15,12,0))"></div>
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 430px; background: linear-gradient(rgba(28,15,12,0), rgba(28,15,12,.86) 46%, #1C0F0C 78%)"></div>
+<p style="position: absolute; left: 24px; top: 22px; margin: 0; font-size: 17px; font-weight: 800">유아이 사주</p>
+<div class="ui-rise" style="position: absolute; left: 24px; right: 24px; bottom: 22px; display: flex; flex-direction: column; gap: 14px">
+<p style="margin: 0; font-size: 14px; font-weight: 700; color: #FFB25C">명 선생</p>
+<h1 style="margin: 0; font-size: 31px; line-height: 1.32; font-weight: 800; letter-spacing: -.02em">앉으시죠.<br>고민부터 듣겠습니다.</h1>
+<button class="ui-btn" onClick="{{goTopic}}" style="margin-top: 6px; height: 58px; border-radius: 12px; background: #F7912F; color: #1C0F0C; font-size: 18px; font-weight: 800">네, 선생님</button>
+<button class="ui-btn" onClick="{{goTopic}}" style="height: 44px; background: transparent; color: #F1E4DC; font-size: 15px; font-weight: 500; text-decoration: underline; text-underline-offset: 4px">사주 코드로 지난 풀이 다시 보기</button>
+<p style="margin: 0; text-align: center; font-size: 12px; color: #C9B5AB">등장인물은 AI로 만들었습니다</p>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{isTopic}}" hint-placeholder-val="{{ false }}">
+<section style="position: absolute; inset: 0; display: flex; flex-direction: column">
+<div style="position: relative; height: 396px; flex: none; overflow: hidden">
+<img src="/_blob/d27127a14b1f8aecb0fa949d606f9c6a" alt="부채를 접어 상에 내려놓은 명 선생" style="position: absolute; left: 0; top: -58px; width: 390px; height: 844px; object-fit: cover">
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 130px; background: linear-gradient(rgba(28,15,12,0), rgba(28,15,12,.9) 45%, #1C0F0C 96%)"></div>
+<h1 style="position: absolute; left: 20px; right: 20px; bottom: 4px; margin: 0; font-size: 25px; line-height: 1.35; font-weight: 800; letter-spacing: -.02em">무엇이 궁금해서<br>오셨습니까?</h1>
+</div>
+<div style="flex: 1; padding: 20px 20px 22px; display: flex; flex-direction: column; justify-content: space-between; gap: 18px">
+<div style="display: flex; flex-direction: column; gap: 11px">
+<div style="display: flex; align-items: center; gap: 12px">
+<div style="width: 60px; height: 60px; border-radius: 50%; overflow: hidden; position: relative; flex: none"><img src="/_blob/0dd8ff6010a2794a23cc5cc4c592b78a" alt="지우" style="position: absolute; width: 105px; left: -22px; top: -38px"></div>
+<div><p style="margin: 0; font-size: 17px; font-weight: 800">지우</p><p style="margin: 0; font-size: 14px; color: #E3D3CA">사랑 이야기는 제가 들을게요</p></div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{jiwooTopics}}" as="t" hint-placeholder-count="2"><button class="ui-btn" onClick="{{t.pick}}" style="height: 54px; border-radius: 12px; background: #F5EDE6; color: #1C0F0C; font-size: 17px; font-weight: 700">{{t.label}}</button></sc-for>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 11px">
+<div style="display: flex; align-items: center; gap: 12px">
+<div style="width: 60px; height: 60px; border-radius: 50%; overflow: hidden; position: relative; flex: none"><img src="/_blob/5ec4eb6862781446c18195a5ce59d605" alt="콩이" style="position: absolute; width: 100px; left: -23px; top: -57px"></div>
+<div><p style="margin: 0; font-size: 17px; font-weight: 800">콩이</p><p style="margin: 0; font-size: 14px; color: #E3D3CA">나머지는 제가 볼게요</p></div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{kongTopics}}" as="t" hint-placeholder-count="4"><button class="ui-btn" onClick="{{t.pick}}" style="height: 54px; border-radius: 12px; background: #A9403A; color: #FFFFFF; font-size: 17px; font-weight: 700">{{t.label}}</button></sc-for>
+</div>
+</div>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{isGreet}}" hint-placeholder-val="{{ false }}">
+<section style="position: absolute; inset: 0; overflow: hidden">
+<sc-if value="{{byJiwoo}}" hint-placeholder-val="{{ true }}"><img class="ui-breathe" src="/_blob/0dd8ff6010a2794a23cc5cc4c592b78a" alt="가슴에 두 손을 얹은 지우" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover"></sc-if>
+<sc-if value="{{byKong}}" hint-placeholder-val="{{ false }}"><img class="ui-breathe" src="/_blob/63516959edae39ab01b47229defba5b5" alt="안경을 쓰고 부채로 앞을 가리키는 콩이" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover"></sc-if>
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 400px; background: linear-gradient(rgba(28,15,12,0), rgba(28,15,12,.86) 44%, #1C0F0C 80%)"></div>
+<button class="ui-btn" onClick="{{goTopic}}" aria-label="고민 다시 고르기" style="position: absolute; left: 14px; top: 14px; width: 44px; height: 44px; border-radius: 50%; background: rgba(28,15,12,.72); display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6"></path></svg></button>
+<div class="ui-rise" style="position: absolute; left: 24px; right: 24px; bottom: 28px; display: flex; flex-direction: column; gap: 12px">
+<p style="margin: 0; font-size: 14px; font-weight: 700; color: #FFB25C">{{guideName}}</p>
+<h1 style="margin: 0; font-size: 27px; line-height: 1.38; font-weight: 800; letter-spacing: -.02em; white-space: pre-line">{{greet}}</h1>
+<button class="ui-btn" onClick="{{goForm}}" style="margin-top: 10px; height: 58px; border-radius: 12px; background: #F7912F; color: #1C0F0C; font-size: 18px; font-weight: 800">{{reply}}</button>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{isForm}}" hint-placeholder-val="{{ false }}">
+<section style="position: absolute; inset: 0; overflow-y: auto; box-sizing: border-box; padding: 18px 20px 24px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; align-items: center; gap: 12px">
+<div style="width: 68px; height: 68px; border-radius: 50%; overflow: hidden; position: relative; flex: none">
+<sc-if value="{{byJiwoo}}" hint-placeholder-val="{{ true }}"><img src="/_blob/0dd8ff6010a2794a23cc5cc4c592b78a" alt="지우" style="position: absolute; width: 119px; left: -25px; top: -43px"></sc-if>
+<sc-if value="{{byKong}}" hint-placeholder-val="{{ false }}"><img src="/_blob/5ec4eb6862781446c18195a5ce59d605" alt="콩이" style="position: absolute; width: 113px; left: -26px; top: -65px"></sc-if>
+</div>
+<h1 style="margin: 0; flex: 1; padding: 13px 16px; border-radius: 4px 16px 16px 16px; background: #F5EDE6; color: #1C0F0C; font-size: 17px; line-height: 1.45; font-weight: 700">{{formLine}}</h1>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="uiName" style="font-size: 15px; font-weight: 700">이름</label>
+<input class="ui-in" id="uiName" onInput="{{setName}}" placeholder="풀이에서 불러 드릴 이름" style="height: 52px; box-sizing: border-box; width: 100%; padding: 0 14px; border-radius: 10px; border: 1px solid #7C6157; background: #2B1A16; color: #FFFFFF; font: 500 16px 'Noto Sans KR', sans-serif">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; align-items: center"><label for="uiBirth" style="font-size: 15px; font-weight: 700">생년월일</label>
+<div style="display: flex; gap: 6px"><sc-for list="{{calOpts}}" as="o" hint-placeholder-count="2"><button class="ui-btn" onClick="{{o.pick}}" aria-pressed="{{o.on}}" style="height: 44px; padding: 0 14px; border-radius: 22px; background: {{o.bg}}; color: {{o.fg}}; font-size: 14px; font-weight: 700">{{o.label}}</button></sc-for></div></div>
+<input class="ui-in" id="uiBirth" inputmode="numeric" placeholder="예: 1992.04.18" style="height: 52px; box-sizing: border-box; width: 100%; padding: 0 14px; border-radius: 10px; border: 1px solid #7C6157; background: #2B1A16; color: #FFFFFF; font: 500 16px 'Noto Sans KR', sans-serif">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="uiTime" style="font-size: 15px; font-weight: 700">태어난 시간</label>
+<div style="display: flex; gap: 8px">
+<input class="ui-in" id="uiTime" placeholder="{{timeHint}}" style="height: 52px; box-sizing: border-box; flex: 1; min-width: 0; padding: 0 14px; border-radius: 10px; border: 1px solid #7C6157; background: #2B1A16; color: #FFFFFF; font: 500 16px 'Noto Sans KR', sans-serif">
+<button class="ui-btn" onClick="{{toggleTime}}" aria-pressed="{{noTime}}" style="height: 52px; padding: 0 16px; border-radius: 10px; background: {{noTimeBg}}; color: {{noTimeFg}}; font-size: 15px; font-weight: 700">모름</button>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<p style="margin: 0; font-size: 15px; font-weight: 700">성별</p>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px"><sc-for list="{{sexOpts}}" as="o" hint-placeholder-count="2"><button class="ui-btn" onClick="{{o.pick}}" aria-pressed="{{o.on}}" style="height: 52px; border-radius: 10px; background: {{o.bg}}; color: {{o.fg}}; font-size: 16px; font-weight: 700">{{o.label}}</button></sc-for></div>
+</div>
+<sc-if value="{{isMatch}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="uiPartner" style="font-size: 15px; font-weight: 700">상대방 생년월일</label>
+<input class="ui-in" id="uiPartner" inputmode="numeric" placeholder="예: 1995.06.14" style="height: 52px; box-sizing: border-box; width: 100%; padding: 0 14px; border-radius: 10px; border: 1px solid #7C6157; background: #2B1A16; color: #FFFFFF; font: 500 16px 'Noto Sans KR', sans-serif">
+</div>
+</sc-if>
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 10px">
+<button class="ui-btn" onClick="{{goLoad}}" style="height: 58px; border-radius: 12px; background: #F7912F; color: #1C0F0C; font-size: 18px; font-weight: 800">명 선생에게 보여 드리기</button>
+<p style="margin: 0; text-align: center; font-size: 13px; color: #D6C4BA">회원가입 없이 볼 수 있습니다</p>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{isLoad}}" hint-placeholder-val="{{ false }}">
+<section style="position: absolute; inset: 0; overflow: hidden">
+<img src="/_blob/d27127a14b1f8aecb0fa949d606f9c6a" alt="명식을 살피는 명 선생" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover">
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 520px; background: linear-gradient(rgba(28,15,12,0), rgba(28,15,12,.9) 34%, #1C0F0C 70%)"></div>
+<div style="position: absolute; left: 24px; right: 24px; bottom: 30px; display: flex; flex-direction: column; gap: 18px">
+<h1 style="margin: 0; font-size: 25px; line-height: 1.35; font-weight: 800; letter-spacing: -.02em">여덟 글자를<br>펼쳐 보겠습니다.</h1>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{cells}}" as="c" hint-placeholder-count="8"><div style="height: 82px; border-radius: 8px; background: #F5EDE6; color: {{c.color}}; opacity: {{c.op}}; transition: opacity .35s; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif KR', serif; font-size: 42px; font-weight: 700">{{c.ch}}</div></sc-for>
+</div>
+<button class="ui-btn" onClick="{{goResult}}" style="height: 54px; border-radius: 12px; background: #F7912F; color: #1C0F0C; font-size: 17px; font-weight: 800">무료 풀이 보기</button>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{isResult}}" hint-placeholder-val="{{ false }}">
+<section style="position: {{resPos}}; inset: 0; overflow-y: auto; background: #F8F4F0; color: #1C0F0C">
+<div style="padding: 26px 20px 28px; display: flex; flex-direction: column; gap: 16px">
+<div><p style="margin: 0 0 4px; font-size: 14px; font-weight: 700; color: #A9403A">무료 풀이</p>
+<h1 style="margin: 0; font-size: 26px; line-height: 1.35; font-weight: 800; letter-spacing: -.02em">{{who}} 여덟 글자</h1></div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; text-align: center">
+<sc-for list="{{pillars}}" as="p" hint-placeholder-count="4"><p style="margin: 0; font-size: 13px; font-weight: 500; color: #6B5850">{{p}}</p></sc-for>
+<sc-for list="{{cells}}" as="c" hint-placeholder-count="8"><div style="padding: 6px 0 8px; border-radius: 8px; background: {{c.color}}; color: #FFFFFF"><p style="margin: 0; font-family: 'Noto Serif KR', serif; font-size: 36px; line-height: 1.3; font-weight: 700">{{c.ch}}</p><p style="margin: 0; font-size: 13px">{{c.ko}}</p></div></sc-for>
+</div>
+<p style="margin: 0; font-size: 13px; color: #6B5850">시안용 예시 명식입니다 (양력 1992.4.18 오후 2:20). 입력한 정보로 계산한 결과가 아닙니다.</p>
+</div>
+
+<div style="position: relative; height: 470px; overflow: hidden">
+<sc-if value="{{byJiwoo}}" hint-placeholder-val="{{ true }}"><img src="/_blob/19b5eae57de2d0f5a7e9bfa287b80352" alt="정면을 빤히 바라보는 지우" style="position: absolute; left: 0; top: 0; width: 390px"></sc-if>
+<sc-if value="{{byKong}}" hint-placeholder-val="{{ false }}"><img src="/_blob/4afde715bd4124e664a72bc293ffacef" alt="귤을 까다가 고개를 든 콩이" style="position: absolute; left: 0; top: -100px; width: 390px"></sc-if>
+</div>
+<div style="position: relative; margin: -58px 20px 0; padding: 18px 20px; border-radius: 4px 18px 18px 18px; background: #1C0F0C; color: #FFFFFF">
+<p style="margin: 0 0 4px; font-size: 14px; font-weight: 700; color: #FFB25C">{{guideName}}</p>
+<p style="margin: 0; font-size: 23px; line-height: 1.4; font-weight: 800; letter-spacing: -.02em; white-space: pre-line">{{line}}</p>
+</div>
+
+<div style="padding: 34px 20px 36px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 21px; line-height: 1.42; font-weight: 800; letter-spacing: -.01em">신(申), 자(子), 진(辰).<br>물의 글자 셋이 한데 모였습니다.</h2>
+<p style="margin: 0; font-size: 16px; line-height: 1.75">봄에 태어난 큰 나무(甲)가 넉넉한 물 위에 서 있는 모습입니다. 사주에서 물은 생각과 배움을 뜻합니다.</p>
+<p style="margin: 0; font-size: 16px; line-height: 1.75">{{body}}</p>
+</div>
+
+<div style="margin: 0 20px 40px; padding: 22px 18px; border-radius: 14px; background: #FFFFFF; border: 1px solid #E2D5CC; display: flex; flex-direction: column; gap: 14px">
+<p style="margin: 0; font-size: 18px; line-height: 1.5; font-weight: 700">{{ask}}</p>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px"><sc-for list="{{ansOpts}}" as="o" hint-placeholder-count="2"><button class="ui-btn" onClick="{{o.pick}}" aria-pressed="{{o.on}}" style="height: 52px; border-radius: 10px; background: {{o.bg}}; color: {{o.fg}}; font-size: 16px; font-weight: 700">{{o.label}}</button></sc-for></div>
+<sc-if value="{{answered}}" hint-placeholder-val="{{ false }}"><p class="ui-rise" aria-live="polite" style="margin: 0; font-size: 16px; line-height: 1.65"><b style="color: #A9403A">{{guideName}}</b> {{answer}}</p></sc-if>
+</div>
+
+<div style="position: relative; height: 560px; overflow: hidden; background: #1C0F0C">
+<img src="/_blob/d27127a14b1f8aecb0fa949d606f9c6a" alt="한마디를 건네는 명 선생" style="position: absolute; left: 0; top: -24px; width: 390px">
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 290px; background: linear-gradient(rgba(28,15,12,0), rgba(28,15,12,.88) 52%, #1C0F0C)"></div>
+<div style="position: absolute; left: 20px; right: 20px; bottom: 26px; color: #FFFFFF"><p style="margin: 0 0 6px; font-size: 14px; font-weight: 700; color: #FFB25C">명 선생</p>
+<p style="margin: 0; font-size: 28px; line-height: 1.38; font-weight: 800; letter-spacing: -.02em; white-space: pre-line">{{punch}}</p></div>
+</div>
+
+<div style="padding: 30px 20px 34px; background: #1C0F0C; color: #FFFFFF; display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-size: 21px; font-weight: 800">이어지는 이야기</h2>
+<div style="display: flex; flex-direction: column">
+<sc-for list="{{chapters}}" as="c" hint-placeholder-count="3"><div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 15px 0; border-top: 1px solid #4A322B"><p style="margin: 0; font-size: 16px; font-weight: 500">{{c}}</p><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#D6C4BA" stroke-width="1.7" role="img" aria-label="전체 풀이에서 공개" style="flex: none"><rect x="3" y="8" width="12" height="8" rx="2"></rect><path d="M5.8 8V5.6a3.2 3.2 0 0 1 6.4 0V8"></path></svg></div></sc-for>
+</div>
+<button class="ui-btn" onClick="{{goEnd}}" style="height: 60px; border-radius: 12px; background: #F7912F; color: #1C0F0C; font-size: 18px; font-weight: 800">전체 풀이 이어 보기 [가격]</button>
+<sc-if value="{{ended}}" hint-placeholder-val="{{ false }}"><p class="ui-rise" aria-live="polite" style="margin: 0; padding: 14px 16px; border-radius: 10px; background: #3A241E; font-size: 15px">시안은 여기까지입니다. 실제로는 지금 쓰시는 결제 화면으로 이어집니다.</p></sc-if>
+<button class="ui-btn" onClick="{{goTopic}}" style="height: 48px; background: transparent; color: #F1E4DC; font-size: 15px; font-weight: 500; text-decoration: underline; text-underline-offset: 4px">다른 고민도 물어보기</button>
+</div>
+</section>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"start":{"editor":"enum","options":["intro","topic","greet","form","load","result"],"default":"intro"},"topic":{"editor":"enum","options":["love","match","work","money","year","etc"],"default":"love"},"tall":{"editor":null,"default":false},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { screen: null, topic: null, name: '', cal: '양력', sex: '여성', noTime: false, ans: null, shown: 8, ended: false };
+  }
+  componentWillUnmount() { clearInterval(this.timer); }
+  go(screen, extra) {
+    clearInterval(this.timer);
+    this.setState({ screen, ...(extra || {}) });
+  }
+  load() {
+    const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.go('load', { shown: still ? 8 : 0, ans: null, ended: false });
+    if (still) return;
+    this.timer = setInterval(() => {
+      const n = this.state.shown + 1;
+      this.setState({ shown: n });
+      if (n >= 8) clearInterval(this.timer);
+    }, 330);
+  }
+  data() {
+    return {
+      love: { by: 'j', label: '연애운', greet: '연애 문제라면 저예요.\n저도 소개팅에서\n차여 봤거든요.', reply: '왠지 믿음이 가네요',
+        line: '머릿속에서는 벌써\n세 번쯤 사귀셨죠?', body: '그래서 마음이 생기면 말보다 생각이 먼저 깊어집니다. 상대는 아직 모르는데, 혼자서는 이미 많은 일이 지나갑니다.',
+        ask: '좋아하는 티를 잘 못 내는 편인가요?', yes: '그럴 줄 알았어요. 저도 그러다 놓쳤거든요.', no: '그럼 이미 잘하고 계세요. 이제 시기만 보면 돼요.',
+        punch: '인연이 없는 게 아닙니다.\n답장이 늦는 겁니다.', chapters: ['내가 끌리는 사람, 나와 맞는 사람', '2027년 인연이 움직이는 달', '내 마음을 전하는 방법'] },
+      match: { by: 'j', label: '궁합', greet: '궁합이요?\n저는 최악이라는 말도\n들어 봤어요.', reply: '그래서 어떻게 됐어요?',
+        line: '일단 우리 쪽부터\n솔직하게 볼까요?', body: '서운한 일이 생기면 바로 말하기보다 혼자 오래 정리하는 편입니다. 상대에게는 그 시간이 침묵으로 보일 수 있습니다.',
+        ask: '다투고 나면 혼자 있을 시간이 필요한가요?', yes: '그걸 미리 말해 주면 덜 싸우더라고요.', no: '바로 푸는 분이군요. 상대 속도도 같이 봐요.',
+        punch: '궁합은 점수가 아닙니다.\n사용 설명서입니다.', chapters: ['두 사람이 서로 끌린 이유', '자주 부딪히는 지점과 푸는 법', '함께 움직이기 좋은 시기'] },
+      work: { by: 'k', label: '성공·직업운', greet: '할아버지는 차 드세요.\n성공은 제가 볼게요.', reply: '잘 부탁해, 콩이야',
+        line: '제가 보기엔요.\n아는 건 많은데\n시작을 안 해요.', body: '배우고 준비하는 힘이 큰 명식입니다. 다만 물이 많으면 나무는 뿌리만 살피느라 가지를 늦게 뻗습니다.',
+        ask: '준비가 덜 됐다고 느껴서 미룬 일이 있나요?', yes: '그거 말이에요. 준비는 벌써 다 했는데요.', no: '그럼 벌써 반은 한 거예요.',
+        punch: '준비는 넉넉합니다.\n모자란 건 첫걸음입니다.', chapters: ['내 힘이 가장 잘 쓰이는 일', '2027년 움직일 때와 기다릴 때', '도움이 되는 사람의 모습'] },
+      money: { by: 'k', label: '재물운', greet: '돈 얘기요?\n저 세뱃돈 관리\n직접 해요.', reply: '나보다 낫네',
+        line: '제가 보기엔요.\n돈보다 걱정이\n더 많아요.', body: '이 나무에게 흙은 재물입니다. 흙이 두 자리(辰, 未) 있는데, 하나는 물에 젖어 있어 들어온 돈이 생각만큼 손에 남지 않는다고 느끼기 쉽습니다.',
+        ask: '돈이 어디로 나갔는지 모를 때가 있나요?', yes: '저는 공책에 적어요. 해 보세요.', no: '우아, 그럼 새는 곳은 없네요.',
+        punch: '들어오는 길은 보입니다.\n나가는 문부터 보시지요.', chapters: ['나의 돈이 들어오는 방식', '새어 나가기 쉬운 자리', '2027년 재물의 흐름'] },
+      year: { by: 'k', label: '2027 신년운세', greet: '새해 운세요?\n귤 하나 드시고\n시작해요.', reply: '고마워, 콩이야',
+        line: '제가 보기엔요.\n내년엔 할 말이\n많아져요.', body: '2027년은 정미년(丁未年)입니다. 나무에게 불(丁)은 표현을 뜻합니다. 속에 모아 둔 생각이 밖으로 나올 자리가 생기는 해입니다.',
+        ask: '올해 하고 싶은 말을 참은 적이 있나요?', yes: '내년에는 해도 돼요. 예쁘게요.', no: '그럼 내년엔 더 잘 들릴 거예요.',
+        punch: '사주의 새해는 입춘부터.\n아직 시간이 있습니다.', chapters: ['2027년 한눈에 보기', '열두 달 흐름', '힘을 낼 달, 쉬어 갈 달'] },
+      etc: { by: 'k', label: '그 밖의 고민', greet: '뭐든 물어보세요.\n어른들은 꼭\n돌려 말하더라고요.', reply: '그럼 솔직하게 말할게',
+        line: '제가 보기엔요.\n답은 벌써\n알고 계신데요.', body: '생각이 깊은 만큼 결정하기 전에 여러 번 되짚는 편입니다. 몰라서가 아니라, 확인받고 싶어서 망설일 때가 있습니다.',
+        ask: '이미 마음이 기운 쪽이 있나요?', yes: '그럼 그쪽부터 같이 봐요.', no: '괜찮아요. 하나씩 놓고 보면 돼요.',
+        punch: '사주에 정답은 없습니다.\n길이 적혀 있지요.', chapters: ['지금 서 있는 자리', '갈 수 있는 길과 각각의 모습', '움직이기 좋은 시기'] }
+    };
+  }
+  renderVals() {
+    const s = this.state, D = this.data();
+    const screen = s.screen || this.props.start || 'intro';
+    const key = s.topic || this.props.topic || 'love';
+    const t = D[key] || D.love;
+    const tall = this.props.tall === true || this.props.tall === 'true';
+    const topics = (by) => Object.keys(D).filter((k) => D[k].by === by).map((k) => ({ label: D[k].label, pick: () => this.go('greet', { topic: k, ans: null, ended: false }) }));
+    const opt = (label, on, pick, off) => ({ label, on, pick, bg: on ? '#F7912F' : off, fg: on || off !== '#3A241E' ? '#1C0F0C' : '#FFFFFF' });
+    const W = '#2F6B4A', E = '#8A5A1E', M = '#66686E', A = '#23405F';
+    const raw = [['辛', '신금', M], ['甲', '갑목', W], ['甲', '갑목', W], ['壬', '임수', A], ['未', '미토', E], ['子', '자수', A], ['辰', '진토', E], ['申', '신금', M]];
+    return {
+      rootH: tall ? 'auto' : '844px', resPos: tall ? 'relative' : 'absolute',
+      isIntro: screen === 'intro', isTopic: screen === 'topic', isGreet: screen === 'greet', isForm: screen === 'form', isLoad: screen === 'load', isResult: screen === 'result',
+      goTopic: () => this.go('topic'), goForm: () => this.go('form'), goLoad: () => this.load(), goResult: () => this.go('result', { shown: 8 }), goEnd: () => this.setState({ ended: true }),
+      jiwooTopics: topics('j'), kongTopics: topics('k'),
+      byJiwoo: t.by === 'j', byKong: t.by === 'k', guideName: t.by === 'j' ? '지우' : '콩이',
+      greet: t.greet, reply: t.reply, line: t.line, body: t.body, ask: t.ask, punch: t.punch, chapters: t.chapters,
+      isMatch: key === 'match',
+      formLine: t.by === 'j' ? '태어난 날만 알려 주세요. 시간은 몰라도 괜찮아요.' : '언제 태어나셨어요? 저는 2019년이요.',
+      setName: (e) => this.setState({ name: e.target.value }),
+      who: s.name.trim() ? s.name.trim() + '님의' : '손님의',
+      calOpts: ['양력', '음력'].map((l) => opt(l, s.cal === l, () => this.setState({ cal: l }), '#3A241E')),
+      sexOpts: ['여성', '남성'].map((l) => opt(l, s.sex === l, () => this.setState({ sex: l }), '#3A241E')),
+      noTime: s.noTime, toggleTime: () => this.setState({ noTime: !s.noTime }), timeHint: s.noTime ? '시간 없이 풀이합니다' : '예: 14:20',
+      noTimeBg: s.noTime ? '#F7912F' : '#3A241E', noTimeFg: s.noTime ? '#1C0F0C' : '#FFFFFF',
+      pillars: ['태어난 시', '태어난 날', '태어난 달', '태어난 해'],
+      cells: raw.map((r, i) => ({ ch: r[0], ko: r[1], color: r[2], op: i < s.shown ? 1 : 0.12 })),
+      ansOpts: [opt('네, 맞아요', s.ans === 'yes', () => this.setState({ ans: 'yes' }), '#EFE4DB'), opt('조금 달라요', s.ans === 'no', () => this.setState({ ans: 'no' }), '#EFE4DB')],
+      answered: !!s.ans, answer: s.ans ? t[s.ans] : '', ended: s.ended
+    };
+  }
+}
+</script>
+</body>
+</html>
