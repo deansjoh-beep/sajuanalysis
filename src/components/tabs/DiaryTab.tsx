@@ -11,7 +11,8 @@ import { PRODUCT_ACCESS } from '@/db/productAccess';
 import { TossTestModeNotice, isTossTestMode } from '../TossTestModeNotice';
 import { KO } from '../../lib/diary/sajucal';
 import { priceDisplay } from '../../lib/diary/pricing';
-import { FORTUNE_PRODUCTS, josa, type FortuneKind } from '../../lib/diary/products';
+import { DIARY_SOLO_SKU, FORTUNE_PRODUCTS, josa, type FortuneKind } from '../../lib/diary/products';
+import { trackCharacter, visitSource } from '../../lib/characterVisit';
 import { PHONE_RE, toDiaryFields, type DiaryFormFields } from '../../lib/diary/orderFields';
 
 /**
@@ -187,7 +188,7 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
       const res = await fetch('/api/payment/diary-confirm', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ paymentKey, orderId, amount, diary: pending.diary, myeongsik: pending.myeongsik }),
+        body: JSON.stringify({ paymentKey, orderId, amount, diary: pending.diary, myeongsik: pending.myeongsik, source: visitSource() }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.message || '결제 승인에 실패했어요.');
@@ -227,6 +228,7 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
     setBusy(true);
     const pending: DiaryPending = { diary: fields, myeongsik };
     sessionStorage.setItem(SESSION_KEY(kind), JSON.stringify(pending));
+    trackCharacter('pay', kind === 'DRY' ? DIARY_SOLO_SKU : product.dbProduct);
     try {
       // 주문 생성 — 서버가 지금 가격으로 금액을 고정한 주문번호를 준다(승인 때 이 금액으로 검증).
       const intentRes = await fetch('/api/payment/diary-intent', {

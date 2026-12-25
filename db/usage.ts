@@ -9,12 +9,13 @@
 import { gte, sql } from 'drizzle-orm';
 import type { Db } from './client.js';
 import { codes, orders, reports, usageEvents } from './schema.js';
+import type { CharacterEventName } from '../src/lib/characterSales.js';
 
 /** KST 기준 YYYY-MM-DD */
 export const kstDayOf = (d: Date = new Date()): string =>
   new Date(d.getTime() + 9 * 3600 * 1000).toISOString().slice(0, 10);
 
-export type UsageEventName = 'lookup';
+export type UsageEventName = 'lookup' | CharacterEventName;
 
 /** 이벤트 카운터 +1 — 어떤 실패도 삼킨다(핵심 경로 보호). */
 export async function recordUsageEvent(db: Db, event: UsageEventName, day: string = kstDayOf()): Promise<void> {

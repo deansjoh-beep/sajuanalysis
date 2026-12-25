@@ -4,6 +4,7 @@ import {
   CHANNEL_LABEL, STAGES, STAGE_LABEL, kstDay, recentDays, summarize,
   type SalesChannel, type SalesDashboardData, type SalesOrder, type SalesStage,
 } from '../../lib/salesDashboard';
+import { summarizeCharacter } from '../../lib/characterSales';
 
 /** 영업 현황 — 사이트·스마트스토어 주문과 전달 상태를 한 화면에서 본다(GET /api/payment/sales, 읽기 전용). */
 
@@ -191,6 +192,7 @@ export function SalesDashboardPanel() {
   }
 
   const sums = summarize(inPeriod);
+  const character = data?.character ? summarizeCharacter(data.character, days === null ? null : recentDays(days)[0]) : null;
   const chartDays = recentDays(period === 'today' || period === 'week' ? 7 : 30);
   // 노트북이 꺼져 있으면 수집과 배치가 함께 멈춘다. 배치는 하루 한 번(화·목 23시)이다.
   const syncStale = hoursAgo(data?.lastSmartstoreSync ?? null) > 2;
@@ -255,6 +257,37 @@ export function SalesDashboardPanel() {
           </section>
 
           <DailyChart orders={orders} days={chartDays} />
+
+          <section className={CARD} aria-label="캐릭터 사이트에서 온 구매">
+            <h3 className="text-[14px] font-bold text-zinc-900">캐릭터 사이트에서 온 구매</h3>
+            {!character ? (
+              <p role="alert" className="mt-2 text-[13px] text-amber-900">집계를 읽지 못했습니다.</p>
+            ) : (
+              <>
+                <dl className="mt-3 grid grid-cols-3 gap-3">
+                  {([['visit', '구매 화면 방문'], ['pay', '결제 시도'], ['paid', '결제 완료']] as const).map(([key, label]) => (
+                    <div key={key}>
+                      <dt className="text-[12px] text-zinc-600">{label}</dt>
+                      <dd className="text-[24px] font-bold text-zinc-900">{character.total[key].toLocaleString('ko-KR')}</dd>
+                    </div>
+                  ))}
+                </dl>
+                {character.rows.length === 0 ? (
+                  <p className="mt-3 text-[13px] text-zinc-500">이 기간에는 기록이 없습니다.</p>
+                ) : (
+                  <table className="mt-3 w-full text-left text-[13px] text-zinc-700">
+                    <thead><tr className="text-[12px] text-zinc-500 border-b border-zinc-200"><th className="py-2 font-normal">상품</th><th className="font-normal text-right">방문</th><th className="font-normal text-right">시도</th><th className="font-normal text-right">완료</th></tr></thead>
+                    <tbody>
+                      {character.rows.map((r) => (
+                        <tr key={r.sku} className="border-b border-zinc-100"><td className="py-2">{r.label}</td><td className="text-right">{r.visit}</td><td className="text-right">{r.pay}</td><td className="text-right">{r.paid}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+                <p className="mt-3 text-[12px] text-zinc-500 leading-relaxed">결제 시도는 결제 버튼을 누른 횟수라 한 사람이 여러 번 누르면 모두 셉니다. 결제 완료에서 환불은 빼지 않습니다.</p>
+              </>
+            )}
+          </section>
 
           <section className={`${CARD} space-y-4`}>
             <div className="flex flex-wrap items-center justify-between gap-3">

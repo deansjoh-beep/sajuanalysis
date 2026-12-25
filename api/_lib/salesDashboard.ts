@@ -1,4 +1,5 @@
 import type { Db } from '../../db/client.js';
+import { listCharacterCounts } from './characterSales.js';
 import { listPaidOrders } from '../../db/sales.js';
 import { buildSalesOrders, maskName, type LedgerOrder, type SalesDashboardData } from '../../src/lib/salesDashboard.js';
 import { googleSheetTab, isDiarySheetConfigured, orderTab, SUMMARY_TAB, type SheetTab } from './diary/googleSheets.js';
@@ -42,7 +43,7 @@ export async function getSalesDashboard(db: Db, tabs?: SalesTabs, now = new Date
       return null;
     }
   };
-  const [dbOrders, sheets] = await Promise.all([listPaidOrders(db), readSheets()]);
+  const [dbOrders, sheets, character] = await Promise.all([listPaidOrders(db), readSheets(), listCharacterCounts(db)]);
   const summaryValue = (label: string) => sheets?.summary.find((row) => row[0] === label)?.[1] || null;
   return {
     generatedAt: now.toISOString(),
@@ -50,5 +51,6 @@ export async function getSalesDashboard(db: Db, tabs?: SalesTabs, now = new Date
     ledgerAvailable: Boolean(sheets),
     lastSmartstoreSync: summaryValue('스마트스토어 마지막 수집'),
     lastBatchRun: summaryValue('마지막 실행'),
+    character,
   };
 }
