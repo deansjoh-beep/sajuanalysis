@@ -1,4 +1,5 @@
 import { ExternalLink } from 'lucide-react';
+import { SUPPORT_EMAIL, SUPPORT_REPLY_TIME } from '../../constants/support';
 
 interface BlogPostLite {
   id: string;
@@ -13,7 +14,7 @@ interface WelcomeFooterProps {
   onPostClick: (post: BlogPostLite) => void;
   onOpenBlog: () => void;
   onOpenChat: () => void;
-  onOpenReport: () => void;
+  onOpenFree: () => void;
   /** 약관·정책 링크 → 가이드 서브페이지로 이동 */
   onOpenPolicy: (page: 'terms' | 'privacy' | 'refund') => void;
 }
@@ -29,7 +30,7 @@ function CompanyInfoRow({ label, value }: { label: string; value: string }) {
 }
 
 /**
- * 랜딩 푸터 — 블로그 추천 / 다른 방식 진입(1:1·리포트) / 외부 도구 링크.
+ * 랜딩 푸터 — 블로그 추천 / 다른 방식 진입(1:1·무료 사주) / 외부 도구 링크.
  * 본문은 메시지에 집중시키고, 부수 진입은 모두 여기로 모음.
  */
 export function WelcomeFooter({
@@ -37,7 +38,7 @@ export function WelcomeFooter({
   onPostClick,
   onOpenBlog,
   onOpenChat,
-  onOpenReport,
+  onOpenFree,
   onOpenPolicy,
 }: WelcomeFooterProps) {
   return (
@@ -66,17 +67,17 @@ export function WelcomeFooter({
               </p>
             </button>
             <button
-              onClick={onOpenReport}
+              onClick={onOpenFree}
               className="group text-left rounded-2xl border border-ink-300/25 bg-paper-50/60 p-5 md:p-6 hover:bg-paper-50/80 hover:-translate-y-0.5 transition-all"
             >
               <p className="text-[10px] tracking-widest uppercase text-brush-gold font-bold mb-1">
-                Report
+                Free
               </p>
               <p className="font-serif font-bold text-[15px] md:text-[16px] text-ink-900 mb-1">
-                무료 리포트 분석 받기
+                간단 무료 사주 보기
               </p>
               <p className="text-[12px] text-ink-500 leading-relaxed">
-                관심 주제를 입력하면 핵심 흐름을 정리해 드립니다.
+                생년월일시만 넣으면 사주 요약이 바로 나옵니다.
               </p>
             </button>
           </div>
@@ -164,8 +165,9 @@ export function WelcomeFooter({
             <CompanyInfoRow label="상호" value="유아이트레이딩" />
             <CompanyInfoRow label="대표자" value="오세진" />
             <CompanyInfoRow label="사업자등록번호" value="446-09-01872" />
-            <CompanyInfoRow label="통신판매업신고" value="신고 예정" />
-            <CompanyInfoRow label="고객센터" value="010-2037-5296 · dean.uitrading@gmail.com" />
+            <CompanyInfoRow label="통신판매업신고" value="제2026-서울마포-2702호" />
+            <CompanyInfoRow label="고객센터" value={`${SUPPORT_EMAIL} (${SUPPORT_REPLY_TIME})`} />
+            <CompanyInfoRow label="전화번호" value="010-2037-5296" />
             <div className="sm:col-span-2">
               <CompanyInfoRow
                 label="업태 / 종목"

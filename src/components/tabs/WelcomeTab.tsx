@@ -123,7 +123,7 @@ export default function WelcomeTab({
               onPostClick={onPostClick}
               onOpenBlog={() => setActiveTab('blog')}
               onOpenChat={() => setActiveTab('chat')}
-              onOpenReport={() => setActiveTab('report')}
+              onOpenFree={() => setActiveTab('free')}
               onOpenPolicy={onOpenPolicy}
             />
           </div>

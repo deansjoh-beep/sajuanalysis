@@ -357,7 +357,6 @@ const App: React.FC = () => {
   // Firebase Auth Listener
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
-      const normalizedUserEmail = normalizeEmail(firebaseUser?.email);
       const comparableUserEmail = normalizeEmailForCompare(firebaseUser?.email);
       const adminEmailSet = new Set(getAllowedAdminEmails().map((email) => normalizeEmailForCompare(email)));
       const adminMatched = adminEmailSet.has(comparableUserEmail);
@@ -371,14 +370,6 @@ const App: React.FC = () => {
           console.warn('[member] profile upsert skipped:', err?.message || err),
         );
       }
-
-      console.info('[AUTH_DEBUG]', {
-        email: firebaseUser?.email || null,
-        normalizedEmail: normalizedUserEmail || null,
-        comparableEmail: comparableUserEmail || null,
-        adminMatched,
-        allowedAdmins: Array.from(adminEmailSet)
-      });
     });
     return () => unsubscribe();
   }, []);

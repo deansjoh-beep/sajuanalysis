@@ -51,7 +51,8 @@ type ActiveTab =
   | 'chat'
   | 'report'
   | 'guide'
-  | 'blog';
+  | 'blog'
+  | 'free';
 
 interface UserData {
   name: string;
@@ -205,7 +206,7 @@ export default function ManseTab({
 
       <div className="relative px-4 py-10 md:py-14 md:px-10">
         {!hasData ? (
-          <EmptyState onGoToWelcome={() => setActiveTab('welcome')} />
+          <EmptyState onGoToWelcome={() => setActiveTab('free')} />
         ) : (
           <div className="max-w-3xl mx-auto space-y-12 md:space-y-16">
             {/* ─────────── 페이지 헤더 ─────────── */}
@@ -507,7 +508,7 @@ function EmptyState({ onGoToWelcome }: { onGoToWelcome: () => void }) {
           사주 데이터가 없습니다
         </h3>
         <p className="max-w-md mx-auto text-ink-500 text-[14px] leading-relaxed">
-          HOME 탭에서 생년월일 정보를 입력하시면
+          무료 사주에서 생년월일을 입력하시면
           <br />
           정밀한 만세력 분석과 AI 해설을 함께 확인하실 수 있습니다.
         </p>

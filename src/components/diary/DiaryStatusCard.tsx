@@ -28,7 +28,7 @@ const stageText = (kind: FortuneKind): Record<Stage, string> => {
   const noun = FORTUNE_PRODUCTS[kind].noun;
   return {
   waitingInfo: `${josa(noun, '을', '를')} 만들려면 태어난 날짜와 시각이 필요해요. 메일로 보내 드린 입력 링크에서 정보를 넣어 주세요.`,
-  received: '주문이 접수됐어요. 오늘 밤 9시에 만들기 시작해서 내일 아침까지 메일로 알려 드릴게요.',
+  received: '주문이 접수됐어요. 매일 밤 9시(화·목은 11시)에 만들기 시작하고, 완성되면 메일로 알려 드릴게요.',
   generating: `지금 ${josa(noun, '을', '를')} 만들고 있어요. 끝나면 메일로 알려 드릴게요.`,
   ready:
     kind === 'CAL'

@@ -23,6 +23,7 @@ import {
   refundOrder,
   RefundNotAllowedError,
 } from './payment.ts';
+import { repurchasePrice } from '../src/lib/repurchaseDiscount.ts';
 import * as schema from './schema.ts';
 import { codes, orders, type MyeongsikParams } from './schema.ts';
 
@@ -117,6 +118,31 @@ describe('결제 — 승인·멱등·자동취소·환불 (PGlite)', () => {
     expect(order.status).toBe('paid');
     expect(order.paymentKey).toBe('pk-1');
     expect(order.amount).toBe(PRODUCT_PRICES.yearly2026);
+  });
+
+  describe('재구매 할인 (30%)', () => {
+    const pay = (toss: TossClient, orderNo: string, amount: number, discountCode?: string, expectedAmount?: number) =>
+      confirmPaymentAndPersist(db, toss, { orderNo, paymentKey: `pk-${orderNo}`, amount, product: 'premium', myeongsik, discountCode, expectedAmount });
+
+    it('구매 이력이 있는 코드면 할인된 금액으로 승인한다', async () => {
+      const { toss, calls } = makeFakeToss();
+      const first = await pay(toss, 'd-1', 9900);
+      await pay(toss, 'd-2', 6930, first.code.toLowerCase());
+      expect(calls.confirm[1]).toMatchObject({ amount: 6930 });
+      await pay(toss, 'd-3', repurchasePrice(4900), first.code, 4900); // 단품처럼 금액이 고정된 상품
+      expect(calls.confirm[2]).toMatchObject({ amount: 3430 });
+    });
+
+    it('코드가 없거나, 없는 코드거나, 환불된 주문뿐이면 할인 금액을 거부한다', async () => {
+      const { toss, calls } = makeFakeToss();
+      const first = await pay(toss, 'd-4', 9900);
+      await refundOrder(db, toss, 'd-4', '테스트');
+      const unused = await issueCode(db, null);
+      for (const code of [undefined, 'ZZ-ZZZZZZ', first.code, unused.code]) {
+        await expect(pay(toss, 'd-5', 6930, code)).rejects.toThrow(PaymentValidationError);
+      }
+      expect(calls.confirm).toHaveLength(1);
+    });
   });
 
   it('금액 불일치: 토스 호출 없이 거부한다', async () => {
