@@ -1,16 +1,21 @@
 /**
  * 블로그 글별 주소(/blog, /blog/:id)·사이트맵·조회수. api/blog.ts(Vercel)와 server.ts(개발)가 함께 쓴다.
  *
- * 글 페이지는 index.html 에 글의 제목·설명·본문 텍스트를 넣어 보내고, 이후 화면은 SPA 가 이어받는다.
+ * 글 페이지는 index.html 에 글의 제목·설명·본문(소제목·표·사진·링크 포함)을 넣어 보내고, 이후 화면은 SPA 가 이어받는다.
  * 읽기는 Firestore 공개 REST 로 한다 — blogPosts 는 단건 조회와 createdAt 정렬 쿼리가 공개다.
  * 조회수만 관리자 권한(service account)이 필요하다: 보안 규칙상 방문자는 글 문서를 고칠 수 없다.
  */
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import ReactMarkdown, { type Components } from 'react-markdown';
+import rehypeRaw from 'rehype-raw';
 import { DEFAULT_FIRESTORE_DB } from './firebase-admin-utils.js';
 import {
   BLOG_LIST_META,
   BLOG_TITLE,
   BLOG_DESCRIPTION,
   SITE_ORIGIN,
+  blogPostBody,
   blogPostMeta,
   blogPostPath,
   isBlogPostId,
@@ -106,6 +111,23 @@ export const toPlainParagraphs = (content: string): string[] =>
     .map((line) => line.replace(/^\s*(#{1,6}|>|[-*+])\s+/, '').replace(/\*\*|`/g, '').replace(/\s+/g, ' ').trim())
     .filter((line) => line && !/^[-*_]{3,}$/.test(line));
 
+const BODY_COMPONENTS: Components = {
+  // 페이지의 h1 은 글 제목 하나만 둔다.
+  h1: 'h2',
+  img: ({ node: _node, ...props }) => createElement('img', { ...props, loading: 'lazy' }),
+};
+const DROPPED_ELEMENTS = ['script', 'style', 'iframe', 'object', 'embed', 'form', 'link', 'meta', 'base'];
+
+/** 본문을 화면(BlogDetailView)과 같은 방식으로 HTML 로 바꾼다. */
+export const renderPostBody = (content: string): string =>
+  renderToStaticMarkup(
+    createElement(
+      ReactMarkdown,
+      { rehypePlugins: [rehypeRaw], disallowedElements: DROPPED_ELEMENTS, components: BODY_COMPONENTS },
+      blogPostBody(content),
+    ),
+  );
+
 /** index.html 의 메타 태그를 바꾸고 #root 안의 소개문을 이 페이지의 내용으로 바꾼다. */
 export function renderBlogHtml(template: string, meta: PageMeta, bodyHtml: string, jsonLd?: object): string {
   const setMeta = (html: string, attr: 'name' | 'property', key: string, content: string) =>
@@ -165,13 +187,13 @@ export async function handleBlogPage(postId: string | undefined, loadTemplate: (
       };
     }
 
-    const paragraphs = toPlainParagraphs(post.content);
     const meta = blogPostMeta(post, (content) => toPlainParagraphs(content).join(' '));
     const body = [
       '<article>',
       `<h1>${escapeHtml(post.title)}</h1>`,
       `<p>${escapeHtml([post.category, post.date].filter(Boolean).join(' · '))}</p>`,
-      ...paragraphs.map((line) => `<p>${escapeHtml(line)}</p>`),
+      post.imageUrl ? `<img src="${escapeHtml(post.imageUrl)}" alt="${escapeHtml(post.title)}" style="width:100%" />` : '',
+      `<div class="markdown-body blog-markdown">${renderPostBody(post.content)}</div>`,
       '</article>',
       '<p><a href="/blog">블로그 목록</a></p>',
     ].join('');
