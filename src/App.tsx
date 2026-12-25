@@ -81,6 +81,7 @@ const LazyBlogTab = React.lazy(() => import("./components/tabs/BlogTab").then((m
 const LazyCodeLookupTab = React.lazy(() => import("./components/tabs/CodeLookupTab"));
 const LazyCheckoutTab = React.lazy(() => import("./components/tabs/CheckoutTab"));
 const LazyDiaryTab = React.lazy(() => import("./components/tabs/DiaryTab"));
+const LazyReviewsTab = React.lazy(() => import("./components/tabs/ReviewsTab"));
 const LazyFreeTab = React.lazy(() => import("./components/tabs/FreeTab"));
 
 // 리포트 구매·조회 탭 정식 오픈(무료 개방). 상품별 개방 여부는 db/productAccess.ts가 관리한다.
@@ -118,7 +119,8 @@ const LazyPremiumReportMakerPage = React.lazy(() => import("./components/admin/P
 const LazyReportTabContent = React.lazy(() => import("./components/tabs/ReportTabContent").then((mod) => ({ default: mod.ReportTabContent })));
 const LazyGuideTabContent = React.lazy(() => import("./components/tabs/GuideTabContent").then((mod) => ({ default: mod.GuideTabContent })));
 import { ReviewModal, type ReviewSource } from "./components/ReviewModal";
-import { ReviewsSection } from "./components/ReviewsSection";
+import { useReviewsRoute } from "./hooks/useReviewsRoute";
+import { isReviewsPath } from "./lib/reviews";
 import { LoginModal } from "./components/auth/LoginModal";
 import { MemberButton } from "./components/auth/MemberButton";
 import { upsertMemberProfile, saveMemberSaju } from "./lib/memberStore";
@@ -131,7 +133,7 @@ const App: React.FC = () => {
   const [showReportMakerPage] = useState(isReportMakerRoute);
 
   // Navigation
-  const [activeTab, setActiveTab] = useState<"welcome" | "dashboard" | "taekil" | "chat" | "report" | "guide" | "blog" | "daily" | "lookup" | "checkout" | "diary" | "diaryOnly" | "calendar" | "free">(
+  const [activeTab, setActiveTab] = useState<"welcome" | "dashboard" | "taekil" | "chat" | "report" | "guide" | "blog" | "daily" | "lookup" | "checkout" | "diary" | "diaryOnly" | "calendar" | "free" | "reviews">(
     // 토스 결제 후 successUrl/failUrl로 복귀하면 결제 탭에서 승인 처리를 이어받는다.
     typeof window !== "undefined" && /[?&]checkout=(return|fail)/.test(window.location.search) ? "checkout"
       // 운세 캘린더 상품 페이지(/calendar) — 결제 복귀·정보 입력 링크도 같은 경로(/calendar?diary=…, /calendar#info=)
@@ -140,6 +142,8 @@ const App: React.FC = () => {
       : typeof window !== "undefined" && /^\/diary-only(\/|$)/.test(window.location.pathname) ? "diaryOnly"
       // 무료 사주·일진 캘린더(/free)
       : typeof window !== "undefined" && /^\/free(\/|$)/.test(window.location.pathname) ? "free"
+      // 전체 후기(/reviews)
+      : typeof window !== "undefined" && isReviewsPath(window.location.pathname) ? "reviews"
       // 신년운세 종합 묶음 상품 페이지(/diary) · 결제 복귀(?diary=return|fail) · 정보 입력 링크(/diary#info=)
       : typeof window !== "undefined" && (/^\/diary(\/|$)/.test(window.location.pathname) || /[?&]diary=(return|fail)/.test(window.location.search)) ? "diary"
       // 블로그 목록·글(/blog, /blog/:id) — 글 선택은 useBlogTabState 가 주소를 보고 한다
@@ -339,7 +343,7 @@ const App: React.FC = () => {
       // 'daily'(오늘의 운세)는 탭 미배선 상태 — 렌더 분기가 생기기 전까지 허용하면 빈 화면이 되므로 제외.
       // (과거 푸시의 ?tab=daily 링크는 기본 탭인 랜딩으로 폴백된다)
       const tab = params.get('tab');
-      const allowed = ['welcome', 'dashboard', 'chat', 'report', 'guide', 'blog', 'checkout', 'lookup', 'taekil', 'diary', 'diaryOnly', 'calendar', 'free'];
+      const allowed = ['welcome', 'dashboard', 'chat', 'report', 'guide', 'blog', 'checkout', 'lookup', 'taekil', 'diary', 'diaryOnly', 'calendar', 'free', 'reviews'];
       if (tab && allowed.includes(tab)) {
         setActiveTab(tab as any);
       }
@@ -375,6 +379,7 @@ const App: React.FC = () => {
     return () => unsubscribe();
   }, []);
 
+  useReviewsRoute(activeTab, setActiveTab);
   const blogTab = useBlogTabState({
     activeTab,
     setActiveTab,
@@ -1281,6 +1286,16 @@ const App: React.FC = () => {
                 setActiveTab('guide');
               }}
             />
+          )}
+
+          {activeTab === "reviews" && (
+            <Suspense fallback={<div className="absolute inset-0 flex items-center justify-center bg-paper-50 text-ink-500 text-[14px]">불러오는 중...</div>}>
+              <LazyReviewsTab
+                onWriteReview={() => openReviewModal('reviews-page')}
+                onGoHome={() => setActiveTab('welcome')}
+                refreshKey={reviewsRefreshKey}
+              />
+            </Suspense>
           )}
 
           {activeTab === "free" && (
