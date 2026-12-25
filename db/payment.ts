@@ -32,7 +32,7 @@ export const PRODUCT_PRICES = {
   diary2027: REGULAR_PDF_PRICE,
   // 2027 운세 캘린더(A4 가로 14쪽) — 다이어리와 같은 방식(pricing.ts CAL_PRICE_SCHEDULE, 주문 생성 때 금액 고정).
   calendar2027: REGULAR_CAL_PRICE,
-  // 궁합 리포트 — ⛔ 임시 가격(다른 단품 리포트와 같음). 판매를 열기 전에 OWNER 확정 필요.
+  // 궁합 리포트 (OWNER 확정 2026-12-26)
   compat: 4900,
 } as const;
 
