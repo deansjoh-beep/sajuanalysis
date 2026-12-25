@@ -18,6 +18,7 @@ import { isValidBirthDate } from '../../utils/birthDate';
 import { getSeoulTodayParts } from '../../lib/seoulDateGanji';
 import type { ReviewSource } from '../ReviewModal';
 import { DiaryStatusCard } from '../diary/DiaryStatusCard';
+import { REPORT_COVERS, type ReportCoverArt } from '../../lib/reportCover';
 import { includesFortuneCalendar } from '../../lib/diary/products';
 
 /** 운세 다이어리 — 리포트 생성 파이프가 아니라 밤 배치로 만들어지는 상품. 생성·복구 대상에서 뺀다. */
@@ -35,6 +36,17 @@ const LazyReportGenerationProgress = lazy(() => import('../report/ReportGenerati
  */
 
 const PAPER_CARD = 'rounded-3xl border border-ink-300/30 bg-white shadow-sm';
+
+/** 일주별 표지 그림 — 못 받으면 null. 표지 때문에 PDF 저장이 막히면 안 되므로 글자 표지로 넘어간다. */
+async function fetchReportCover(code: string, product: string): Promise<{ product: string; art: ReportCoverArt } | null> {
+  if (!REPORT_COVERS[product]) return null;
+  try {
+    const res = await fetch(`/api/code/cover?code=${encodeURIComponent(code)}`, { signal: AbortSignal.timeout(10_000) });
+    return res.ok ? { product, art: (await res.json()) as ReportCoverArt } : null;
+  } catch {
+    return null;
+  }
+}
 
 // ─── API 응답 타입 (api/code.ts lookupCode와 동일 형상) ─────────────────────
 
@@ -633,6 +645,7 @@ export default function CodeLookupTab({
         productLabel: PRODUCT_LABEL[activeReport.product] ?? '사주 리포트',
         myeongsik: result.myeongsik,
         sections,
+        cover: await fetchReportCover(code, activeReport.product),
       });
       // 서버로 보내는 fileName은 종전대로 코드 기반 — 회원 이름은 서버·스토리지에 남기지 않는다.
       const res = await fetch('/api/generate-pdf', {
