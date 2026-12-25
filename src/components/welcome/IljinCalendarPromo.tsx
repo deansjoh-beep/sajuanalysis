@@ -36,8 +36,8 @@ export function IljinCalendarPromo({ onGetReport, onGoLookup }: IljinCalendarPro
             중 원하는 달을 골라 언제든 내려받을 수 있습니다.
           </p>
           <p className="text-[13px] md:text-[14px] text-ink-700 max-w-xl mx-auto leading-relaxed">
-            2027 신년운세 리포트를 받으신 분께는 2027년 1월부터 12월까지 열두 달 전체 캘린더를
-            PDF 12장으로 한 번에 드립니다.
+            2027 신년운세 리포트를 받으신 분께는 한 해 총정리와 열두 달 달력을 담은 2027 운세 캘린더
+            PDF(A4 가로 14쪽)를 함께 드립니다.
           </p>
         </div>
 

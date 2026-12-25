@@ -23,7 +23,7 @@ export const PRODUCT_PRICES = {
   yearly2026: 4900,
   jobCareer: 4900,
   loveMarriage: 4900,
-  // 2027 신년운세 — 운세(일진) 캘린더 PDF 12p 함께 제공, 4,900 → 6,900원 (OWNER 2026-12-21).
+  // 2027 신년운세 — 운세 캘린더(CAL, 14쪽) 함께 제공(OWNER 2026-12-25), 4,900 → 6,900원 (OWNER 2026-12-21).
   yearly2027: 6900,
   // 2027 운세 다이어리 — 날짜별 가격(출시 기념가 → 정가)은 src/lib/diary/pricing.ts 가 단일 소스.
   // 실제 승인 금액은 주문 생성 때 고정한 금액(api/_lib/diary/intent.ts → expectedAmount)으로 검증한다.

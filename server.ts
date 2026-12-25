@@ -36,7 +36,7 @@ import { handleBlogPage, handleBlogView, handleSitemap } from "./api/_lib/blog.t
 import { serializeTimestamps } from "./api/_lib/serialize.ts";
 import { safeEqual } from "./api/_lib/safe-compare.ts";
 import { resolveSiteUrl, sendCodeEmail } from "./api/_lib/code-email.ts";
-import { isLedgerDbProduct, handleDiaryConfirm, handleDiaryInfo, handleDiaryIntent, handleDiaryStatus } from "./api/_lib/diary/handlers.ts";
+import { isLedgerDbProduct, handleDiaryConfirm, handleDiaryInfo, handleDiaryIntent, handleDiaryStatus, prepareIncludedCalendar } from "./api/_lib/diary/handlers.ts";
 import { FORTUNE_ADMIN_ACTIONS, handleFortuneAdmin } from "./api/_lib/diary/adminActions.ts";
 import { generateDailyFortuneForSaju } from "./api/_lib/dailyFortune.ts";
 import { claudeStreamAggregate } from "./api/_lib/claude-stream.ts";
@@ -923,10 +923,13 @@ async function startServer() {
       }
       if (myeongsik) assertNoPersonalKeys(myeongsik as unknown as Record<string, unknown>);
 
+      const calendar = await prepareIncludedCalendar(product, body.calendarInfo, orderNo);
+      if (calendar.error) return res.status(calendar.error.status).json(calendar.error.body);
+
       const db = await getDb();
       const toss = createTossClient();
       const result = await confirmPaymentAndPersist(db, toss, {
-        orderNo, paymentKey, amount, product, myeongsik: myeongsik ?? null,
+        orderNo, paymentKey, amount, product, myeongsik: myeongsik ?? null, afterPersist: calendar.afterPersist,
       });
       const emailSent = result.alreadyProcessed
         ? false

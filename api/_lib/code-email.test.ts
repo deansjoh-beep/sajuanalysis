@@ -27,11 +27,12 @@ describe('buildCodeEmail', () => {
     // 코드를 URL에 싣지 않는다(접속 로그·분석 도구 노출 방지)
     expect(mail.html).not.toContain('code=ABC234');
   });
-  it('일진 캘린더 안내 — 연간 상품은 열두 달 PDF, 나머지는 이번 달·다음 달만 언급한다', () => {
+  it('일진 캘린더 안내 — 2027 신년운세는 운세 캘린더(밤 제작), 나머지는 이번 달·다음 달만 언급한다', () => {
     const yearly = buildCodeEmail({ code: 'ABC234', product: 'yearly2027', siteUrl: 'https://site.test' });
-    expect(yearly.text).toContain('2027년 열두 달 일진 캘린더');
-    expect(yearly.html).toContain('2027년 열두 달 일진 캘린더');
-    expect(yearly.text).toContain('이번 달·다음 달 일진 캘린더');
+    for (const body of [yearly.text, yearly.html]) {
+      expect(body).toContain('2027 운세 캘린더 PDF(A4 가로 14쪽)');
+      expect(body).not.toContain('저장되지 않습니다');
+    }
     const job = buildCodeEmail({ code: 'ABC234', product: 'jobCareer', siteUrl: null });
     expect(job.text).toContain('이번 달·다음 달 일진 캘린더');
     expect(job.html).toContain('이번 달·다음 달 일진 캘린더');

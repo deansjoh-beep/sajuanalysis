@@ -18,6 +18,7 @@ import { isValidBirthDate } from '../../utils/birthDate';
 import { getSeoulTodayParts } from '../../lib/seoulDateGanji';
 import type { ReviewSource } from '../ReviewModal';
 import { DiaryStatusCard } from '../diary/DiaryStatusCard';
+import { includesFortuneCalendar } from '../../lib/diary/products';
 
 /** 운세 다이어리 — 리포트 생성 파이프가 아니라 밤 배치로 만들어지는 상품. 생성·복구 대상에서 뺀다. */
 // 주문 대장으로 처리하는 PDF 상품(다이어리·운세 캘린더) — 리포트 자동 생성 대상이 아니다.
@@ -589,6 +590,9 @@ export default function CodeLookupTab({
     lookup(normalized);
   };
 
+  // 신년운세에 포함된 14쪽 운세 캘린더(밤 배치)가 대장에 있는지 — 포함되기 전 주문(false)에만 예전 12쪽 일진 캘린더를 보인다.
+  const [calendarFound, setCalendarFound] = useState<{ code: string; found: boolean | null } | null>(null);
+  const hasIncludedCalendar = Boolean(result?.orders.some((o) => includesFortuneCalendar(o.product) && o.status !== 'refunded'));
   const hasDiaryOrder = Boolean(result?.orders.some((o) => isDiaryProduct(o.product) && o.status !== 'refunded'));
 
   // 결제 완료(paid) 상태로 남아 있는데 리포트가 없는 주문 = 생성 중 이탈로 미생성.
@@ -665,10 +669,11 @@ export default function CodeLookupTab({
     if (!result?.myeongsik) return [] as number[];
     const years = result.orders
       .filter((o) => o.status !== 'refunded')
+      .filter((o) => !includesFortuneCalendar(o.product) || (calendarFound?.code === code && calendarFound.found === false))
       .map((o) => getYearlyFortuneTargetYear(o.product))
       .filter((y): y is number => y !== null);
     return Array.from(new Set(years)).sort((a, b) => b - a);
-  }, [result]);
+  }, [result, calendarFound, code]);
 
   const downloadYearIljin = async (year: number) => {
     if (!result?.myeongsik) return;
@@ -811,7 +816,9 @@ export default function CodeLookupTab({
           )}
 
           {/* 운세 다이어리 주문 — 진행 상태·내려받기. 정보 대기(명식 없음) 주문도 선물 등록 폼 대신 이 카드를 본다. */}
-          {result && !result.codeExpired && hasDiaryOrder && <DiaryStatusCard code={code} />}
+          {result && !result.codeExpired && (hasDiaryOrder || hasIncludedCalendar) && (
+            <DiaryStatusCard code={code} optional={!hasDiaryOrder} onFound={(found) => setCalendarFound({ code, found })} />
+          )}
 
           {result && !result.codeExpired && result.giftPending && !hasDiaryOrder && <GiftRedeemForm code={code} onRedeemed={handleRedeemed} />}
 

@@ -153,12 +153,38 @@ function buildElementCounts(myeongsik: MyeongsikParams): Array<{ name: string; c
 
 // ─── PDF HTML ───────────────────────────────────────────────────────────────
 
+const inlineHtml = (t: string) => esc(t).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+const isTableLine = (l: string) => /^\s*\|.*\|\s*$/.test(l);
+
+/** 문단 하나 → HTML. 마크다운 표(원국표 등)는 표로, 나머지는 줄바꿈을 살린 문단으로. */
+function blockHtml(block: string): string {
+  const out: string[] = [];
+  const lines = block.split('\n');
+  for (let i = 0; i < lines.length; ) {
+    const table = isTableLine(lines[i]);
+    const start = i;
+    while (i < lines.length && isTableLine(lines[i]) === table) i++;
+    const chunk = lines.slice(start, i);
+    if (!table) {
+      out.push(`<p>${chunk.map(inlineHtml).join('<br/>')}</p>`);
+      continue;
+    }
+    const rows = chunk
+      .map((l) => l.trim().slice(1, -1).split('|').map((c) => c.trim()))
+      .filter((cells) => !cells.every((c) => /^:?-+:?$/.test(c)));
+    out.push(`<table>${rows.map((cells) => `<tr>${cells.map((c) => `<td>${inlineHtml(c)}</td>`).join('')}</tr>`).join('')}</table>`);
+  }
+  return out.join('');
+}
+
 export function buildReportPdfHtml(opts: {
   code: string;
   productLabel: string;
   myeongsik: MyeongsikParams | null;
   sections: ReportSection[];
   issuedAt?: Date;
+  /** 표지 코드 아래 안내 — 기본은 사이트 재열람 안내 */
+  codeNote?: string;
 }): string {
   const { code, productLabel, myeongsik, sections } = opts;
   const issuedAt = opts.issuedAt ?? new Date();
@@ -171,7 +197,7 @@ export function buildReportPdfHtml(opts: {
         ${s.summary ? `<p class="summary">${esc(stripMarkers(s.summary))}</p>` : ''}
         ${stripMarkers(s.content)
           .split(/\n{2,}/)
-          .map((p) => `<p>${esc(p).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br/>')}</p>`)
+          .map(blockHtml)
           .join('')}
       </section>`,
     )
@@ -233,6 +259,9 @@ ${PDF_SERIF_FONT_LINKS}
   section { page-break-inside: avoid; margin-bottom: 28px; }
   h2 { font-size: 14pt; border-bottom: 1px solid #c9c4b4; padding-bottom: 6px; }
   .summary { font-weight: bold; }
+  table { border-collapse: collapse; margin: 8px 0 16px; }
+  td { border: 1px solid #c9c4b4; padding: 4px 14px; text-align: center; }
+  tr:first-child td { font-weight: bold; background: #faf7ee; }
 </style></head><body>
   <div class="cover">
     <h1>${esc(productLabel)}</h1>
@@ -240,7 +269,7 @@ ${PDF_SERIF_FONT_LINKS}
     <p class="welcome">고객님, 안녕하세요. 소중한 시간을 내어 이 리포트를 받아주셔서 감사합니다.<br/>
     이 리포트는 고객님의 명식이 품은 타고난 기질과 앞으로의 흐름을 차례로 짚어드립니다.</p>
     ${manseBlock}
-    <p class="code">사주 코드 <strong>${esc(code)}</strong><br/>코드를 입력하면 언제든 리포트를 다시 열람할 수 있습니다.</p>
+    <p class="code">사주 코드 <strong>${esc(code)}</strong><br/>${esc(opts.codeNote ?? '코드를 입력하면 언제든 리포트를 다시 열람할 수 있습니다.')}</p>
   </div>
   ${body}
 </body></html>`;

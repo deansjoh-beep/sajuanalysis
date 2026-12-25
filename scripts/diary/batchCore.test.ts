@@ -55,7 +55,11 @@ const calRow: Row = { ...base, 주문ID: 'SS-20261221-0001', 채널: '스마트�
 
 /** 페이지 객체 n개짜리 가짜 PDF */
 const fakePdf = (pages: number) => Buffer.from(`%PDF-1.4\n<< /Type /Pages /Count ${pages} >>\n${'<< /Type /Page >>\n'.repeat(pages)}%%EOF`);
-const diaryOut = (pages = 32): GeneratedFiles => ({ files: Object.fromEntries(DIARY_EDITIONS.map((e) => [e, fakePdf(pages)])), issues: [] });
+/** 다이어리 묶음 — 신년운세 + 5권 + 운세 캘린더 */
+const diaryOut = (pages = 32): GeneratedFiles => ({
+  files: { yearly: fakePdf(11), ...Object.fromEntries(DIARY_EDITIONS.map((e) => [e, fakePdf(pages)])), calendar: fakePdf(14) },
+  issues: [],
+});
 const calOut = (pages = 14): GeneratedFiles => ({ files: { calendar: fakePdf(pages) }, issues: [] });
 
 function deps(tab: SheetTab, over: Partial<BatchDeps> = {}) {
@@ -127,6 +131,29 @@ describe('diary-batch runBatch', () => {
     await runBatch(d);
     expect(generateCalls).toEqual([['PDF'], ['CAL']]);
     expect(mails).toHaveLength(2);
+  });
+
+  it('다이어리 주문은 신년운세·다이어리 5권·캘린더 7개를 올리고, 표지 코드는 다이어리 주문의 것', async () => {
+    const { tab } = memoryLedger([calRow, base]); // 캘린더 행이 먼저 있어도
+    const uploaded: string[][] = [];
+    const leads: string[] = [];
+    await runBatch(deps(tab, {
+      generate: async (job) => { leads.push(job.code); return { PDF: diaryOut(), CAL: calOut() }; },
+      upload: async (_k, code, _id, files) => { uploaded.push([code, ...Object.keys(files)]); return 'gs://b/diary/x/'; },
+    }).d);
+    expect(leads).toEqual(['AB-CDEFGH']);
+    expect(uploaded).toEqual([['CD-EFGHJK', 'calendar'], ['AB-CDEFGH', 'yearly', 'annual', 'q1', 'q2', 'q3', 'q4', 'calendar']]);
+  });
+
+  it.each(['yearly', 'calendar'] as const)('묶음에서 %s 가 빠지면 다이어리를 보내지 않는다', async (missing) => {
+    const { tab, get } = memoryLedger([base]);
+    const out = diaryOut();
+    delete out.files[missing];
+    const { d, mails } = deps(tab, { generate: async () => ({ PDF: out }) });
+    await runBatch(d);
+    expect(get(0, '상태')).toBe('접수');
+    expect(get(0, '메모')).toContain(`${missing} 파일 없음`);
+    expect(mails).toHaveLength(0);
   });
 
   it('캘린더가 14쪽이 아니면 그 주문만 실패, 다이어리는 전달', async () => {
@@ -203,6 +230,7 @@ describe('자동 검사(쪽수)', () => {
   it('다이어리 4의 배수 / 캘린더 정확히 14쪽', () => {
     expect(qualityIssues('PDF', diaryOut(32))).toEqual([]);
     expect(qualityIssues('PDF', diaryOut(30))[0]).toContain('4의 배수');
+    expect(qualityIssues('PDF', { files: { ...diaryOut().files, yearly: fakePdf(2) }, issues: [] })[0]).toContain('yearly 2쪽');
     expect(qualityIssues('CAL', calOut(14))).toEqual([]);
     expect(qualityIssues('CAL', calOut(16))[0]).toContain('16쪽');
     expect(qualityIssues('CAL', { files: {}, issues: [] })[0]).toContain('파일 없음');
@@ -216,7 +244,7 @@ describe('generate — 입력 검증', () => {
     expect(myeongsikFromJob(job).pillars.day).toBe('壬午');
     // 실제 API 를 부르지 않도록 작가 자리에 멈춤 표시를 넣는다 — 여기까지 오면 엔진 준비 검사를 통과한 것
     const stop = async () => { throw new Error('작가 호출됨'); };
-    const err = await generateFortune(job, ['PDF', 'CAL'], { llm: stop }).catch((e) => e);
+    const err = await generateFortune(job, ['PDF', 'CAL'], { llm: stop, reportLlm: stop }).catch((e) => e);
     expect(err).not.toBeInstanceOf(EngineNotReadyError);
     expect(String(err)).toContain('작가 호출됨');
   });
