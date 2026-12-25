@@ -29,6 +29,7 @@ vi.mock('./diary/googleSheets.js', async (orig) => ({ ...(await orig<object>()),
 
 import handler from '../payment.ts';
 import { lookupCode } from '../../db/code.ts';
+import { listCharacterCounts } from './characterSales.ts';
 import { LEDGER_COLUMNS } from './diary/ledger.ts';
 import { FILES_BY_KIND } from './diary/storage.ts';
 import { sendDiaryMail } from './diary/email.ts';
@@ -110,6 +111,51 @@ describe('구매 파이프라인', () => {
     expect(uploaded).toEqual(want.files);
     expect(h.mails).toHaveLength(want.ledger ? 2 : 1);
     if (want.ledger) expect(col(h.rows[1], '상태')).toBe('전달 완료');
+  });
+
+  it.each(PRODUCT_CATALOG.map((p) => p.id))('%s — 캐릭터 사이트에서 온 결제만 상품별로 한 번 센다', async (id) => {
+    const paid = async () => (await listCharacterCounts(h.db))!.filter((c) => c.sku === id && c.step === 'paid').reduce((n, c) => n + c.count, 0);
+    expect((await buy(id)).status).toBe(200);
+    expect(await paid()).toBe(0);
+    const orderId = catalogItem(id)!.kind ? {} : { orderId: `${id === 'yearly2027Solo' ? 'ys-' : 'sj-'}ch-${id}` };
+    expect((await buy(id, { ...orderId, source: 'character-site' })).status).toBe(200);
+    expect(await paid()).toBe(1);
+    // 새로고침으로 같은 주문을 다시 승인해도 늘지 않는다
+    if (!catalogItem(id)!.kind) {
+      expect((await buy(id, { ...orderId, source: 'character-site' })).body.alreadyProcessed).toBe(true);
+      expect(await paid()).toBe(1);
+    }
+  });
+
+  it('결제가 거부되면 완료로 세지 않는다', async () => {
+    const before = await listCharacterCounts(h.db);
+    expect((await buy('premium', { amount: 1, source: 'character-site' })).status).toBe(400);
+    expect(await listCharacterCounts(h.db)).toEqual(before);
+  });
+
+  it('track — 방문과 시도만 받고, 완료·모르는 상품·다른 출처는 거부한다', async () => {
+    const track = (body: object) => call('track', { source: 'character-site', ...body });
+    expect((await track({ step: 'visit', sku: 'premium' })).status).toBe(200);
+    expect((await track({ step: 'pay', sku: 'premium' })).status).toBe(200);
+    for (const bad of [{ step: 'paid', sku: 'premium' }, { step: 'pay', sku: 'x' }, { step: 'pay', sku: 'toString' }, { step: 'pay', sku: 'premium', source: 'etc' }, {}]) {
+      expect((await track(bad)).status).toBe(400);
+    }
+    const mine = (await listCharacterCounts(h.db))!.filter((c) => c.sku === 'premium' && c.step !== 'paid');
+    expect(mine.map((c) => [c.step, c.count]).sort()).toEqual([['pay', 1], ['visit', 1]]);
+  });
+
+  it('관리자 토큰 없이는 집계를 볼 수 없다', async () => {
+    const out = { status: 0, body: {} as any };
+    const res: any = { setHeader() {}, status(s: number) { out.status = s; return res; }, json(b: any) { out.body = b; return res; } };
+    process.env.ADMIN_ACCESS_TOKEN = 'admin-test';
+    const get = (headers: object) => handler({ method: 'GET', query: { action: 'sales' }, headers } as any, res);
+    await get({});
+    expect(out.status).toBe(401);
+    expect(JSON.stringify(out.body)).not.toContain('character');
+    await get({ 'x-admin-token': 'admin-test' });
+    expect(out.status).toBe(200);
+    expect(out.body.character.length).toBeGreaterThan(0);
+    delete process.env.ADMIN_ACCESS_TOKEN;
   });
 
   it('신년운세 — 단품 값으로 묶음을 받거나 묶음 값을 단품에 낼 수 없다', async () => {

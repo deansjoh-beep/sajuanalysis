@@ -2,9 +2,9 @@
  * 주문 한 건 → 다이어리의 계산 부분(글 빼고 전부): 명식 · 대운 교체일 · profile · 날짜별 등급(대상 해 앞뒤 포함).
  * LLM 작가(4단계)는 이 결과의 등급·대운을 보고 content 를 쓰고, 렌더러는 content 와 이것을 합쳐 DiaryInput 을 만든다.
  */
-import KoreanLunarCalendar from 'korean-lunar-calendar';
 import { buildSajuAnalysis } from '../../../src/lib/analysis/schema.ts';
 import { rateYear, type DiaryProfile } from '../../../src/lib/diary/sajucal.ts';
+import { toSolarBirth } from '../../../src/lib/diary/yearlyFacts.ts';
 import type { DayMap } from './common.ts';
 import type { DiaryInput } from './input.ts';
 import { buildProfile, daeunTimeline, type Natal } from './profile.ts';
@@ -30,14 +30,8 @@ export interface DiaryPlan {
 }
 
 /** 음력 생일 → 양력(한국 음력). 양력이면 그대로. */
-export function solarBirthDate(b: Pick<BirthInput, 'birthDate' | 'calendar'>): string {
-  if (b.calendar === '양력') return b.birthDate;
-  const [y, m, d] = b.birthDate.split('-').map(Number);
-  const c = new KoreanLunarCalendar();
-  if (!c.setLunarDate(y, m, d, b.calendar === '음력(윤달)')) throw new Error('음력 날짜 변환 실패');
-  const s = c.getSolarCalendar();
-  return `${s.year}-${String(s.month).padStart(2, '0')}-${String(s.day).padStart(2, '0')}`;
-}
+export const solarBirthDate = (b: Pick<BirthInput, 'birthDate' | 'calendar'>): string =>
+  toSolarBirth(b.birthDate, b.calendar !== '양력', b.calendar === '음력(윤달)');
 
 export function planDiary(b: BirthInput, year: number): DiaryPlan {
   const unknownTime = b.birthTime === '모름';

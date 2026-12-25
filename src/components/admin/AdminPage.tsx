@@ -14,10 +14,12 @@ import {
   Settings,
   Loader2,
   Sparkles,
+  ShoppingBag,
   Star,
   BarChart3,
 } from 'lucide-react';
 import { ReviewsPanel } from './ReviewsPanel';
+import { SalesDashboardPanel } from './SalesDashboardPanel';
 import { SalesReviewPanel } from './SalesReviewPanel';
 import { User as FirebaseUser } from 'firebase/auth';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
@@ -62,12 +64,12 @@ const GUIDELINE_LABELS: Record<GuidelineKey, string> = {
   guideContact: '문의하기 (Contact)',
 };
 
-type AdminSection = 'dashboard' | 'guidelines' | 'blog' | 'guide_editor' | 'board' | 'report_maker' | 'reviews' | 'sales_review';
+type AdminSection = 'dashboard' | 'guidelines' | 'blog' | 'guide_editor' | 'board' | 'report_maker' | 'reviews' | 'sales_review' | 'sales_dashboard';
 
 const getInitialAdminSection = (): AdminSection => {
   if (typeof window === 'undefined') return 'dashboard';
   const section = new URLSearchParams(window.location.search).get('section');
-  const allowed: AdminSection[] = ['dashboard', 'guidelines', 'blog', 'guide_editor', 'board', 'report_maker', 'reviews', 'sales_review'];
+  const allowed: AdminSection[] = ['dashboard', 'guidelines', 'blog', 'guide_editor', 'board', 'report_maker', 'reviews', 'sales_review', 'sales_dashboard'];
   return allowed.includes(section as AdminSection) ? (section as AdminSection) : 'dashboard';
 };
 
@@ -547,6 +549,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
   const navItems: { section: AdminSection; icon: React.FC<any>; label: string }[] = [
     { section: 'dashboard', icon: Settings, label: '대시보드' },
+    { section: 'sales_dashboard', icon: ShoppingBag, label: '영업 현황' },
     { section: 'sales_review', icon: BarChart3, label: '매출·검수' },
     { section: 'reviews', icon: Star, label: '고객 후기' },
     { section: 'guidelines', icon: BookOpen, label: '지침 관리' },
@@ -628,8 +631,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   }
 
   return (
-    <div className={`h-screen ${GLASS_BG} flex overflow-hidden`}>
-      <aside className="w-56 shrink-0 flex flex-col border-r border-white/60 bg-white/55 backdrop-blur-xl shadow-xl overflow-y-auto">
+    <div className={`h-screen ${GLASS_BG} flex flex-col md:flex-row overflow-hidden`}>
+      <aside className="w-full md:w-56 shrink-0 flex flex-col border-r border-white/60 bg-white/55 backdrop-blur-xl shadow-xl overflow-y-auto">
         <div className="p-4 border-b border-white/60">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-600 flex items-center justify-center">
@@ -642,13 +645,13 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           </div>
         </div>
 
-        <nav className="flex-1 p-3 space-y-1">
+        <nav className="flex md:block md:flex-1 overflow-x-auto p-3 gap-1 md:space-y-1">
           {navItems.map(item => (
             <button
               key={item.section}
               onClick={() => setActiveSection(item.section)}
               disabled={item.section === 'board'}
-              className={`w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-left text-[13px] font-bold transition-all ${
+              className={`md:w-full shrink-0 whitespace-nowrap flex items-center gap-2 px-3 py-2.5 rounded-xl text-left text-[13px] font-bold transition-all ${
                 activeSection === item.section
                   ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/20'
                   : item.section === 'board'
@@ -662,7 +665,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           ))}
         </nav>
 
-        <div className="p-3 border-t border-white/60">
+        <div className="flex md:block px-3 py-1 md:p-3 border-t border-white/60">
           <button
             onClick={onLogout}
             className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-[13px] font-bold text-rose-600 hover:bg-rose-50 transition-all"
@@ -671,14 +674,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           </button>
           <a
             href="/"
-            className="mt-1 w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-[13px] font-bold text-zinc-500 hover:bg-white/60 transition-all"
+            className="md:mt-1 w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-[13px] font-bold text-zinc-500 hover:bg-white/60 transition-all"
           >
             <ChevronRight className="w-4 h-4 rotate-180" /> 메인으로 돌아가기
           </a>
         </div>
       </aside>
 
-      <main className="flex-1 overflow-y-auto p-6">
+      <main className="flex-1 overflow-y-auto p-4 md:p-6">
         <div className="max-w-5xl mx-auto">
           {activeSection !== 'dashboard' && (
             <div className="flex items-center gap-2 mb-6">
@@ -701,6 +704,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
           {activeSection === 'reviews' && (
             <ReviewsPanel />
+          )}
+
+          {activeSection === 'sales_dashboard' && (
+            <SalesDashboardPanel />
           )}
 
           {activeSection === 'sales_review' && (

@@ -23,6 +23,8 @@ import { handleConsultStart, purgeExpiredConsultCodes } from "./db/consult.ts";
 import { handleConsultReply } from './db/consultReply.ts';
 import { getAdminStats, sampleReportsForReview, saveReview } from "./db/admin.ts";
 import { getFeedbackStats, submitFeedback } from "./db/feedback.ts";
+import { getSalesDashboard } from "./api/_lib/salesDashboard.ts";
+import { handleCharacterTrack, ledgerProductOf, recordCharacterPaid } from "./api/_lib/characterSales.ts";
 import { createTossClient, isTossConfigured, TossApiError } from "./api/_lib/toss.ts";
 import {
   confirmPaymentAndPersist,
@@ -557,6 +559,18 @@ async function startServer() {
     }
   });
 
+  app.get("/api/payment/sales", async (req, res) => {
+    try {
+      if (!isDbConfigured()) return res.status(503).json({ error: 'DB_NOT_CONFIGURED' });
+      if (!isAdminReq(req)) return res.status(401).json({ error: 'UNAUTHORIZED', message: '관리자 토큰이 필요합니다.' });
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(200).json({ ok: true, ...(await getSalesDashboard(await getDb())) });
+    } catch (error) {
+      console.error('[payment:sales] failed:', error);
+      return res.status(500).json({ error: 'SALES_FAILED', message: '영업 현황을 불러오지 못했습니다.' });
+    }
+  });
+
   app.post("/api/code/review", async (req, res) => {
     try {
       if (!isDbConfigured()) return res.status(503).json({ error: 'DB_NOT_CONFIGURED' });
@@ -927,6 +941,18 @@ async function startServer() {
     }
   });
 
+  // 캐릭터 사이트에서 온 구매 화면 도착·결제 버튼 횟수 — api/payment.ts `track`과 동일.
+  app.post("/api/payment/track", expressRateLimit(generalLimiter), async (req, res) => {
+    try {
+      if (!isDbConfigured()) return res.status(503).json({ error: 'DB_NOT_CONFIGURED' });
+      const out = await handleCharacterTrack(await getDb(), req.body);
+      return res.status(out.status).json(out.body);
+    } catch (error) {
+      console.error('[payment:track] error:', error);
+      return res.status(500).json({ error: 'TRACK_FAILED' });
+    }
+  });
+
   // 운세 다이어리 주문 생성(금액 고정) — api/payment.ts `diary-intent`와 동일.
   app.post("/api/payment/diary-intent", expressRateLimit(paymentLimiter), (req, res) => {
     if (!requirePaymentReady(res)) return;
@@ -940,6 +966,10 @@ async function startServer() {
     try {
       const db = await getDb();
       const out = await handleDiaryConfirm(req.body, { db, toss: createTossClient(), siteUrl: resolveSiteUrl(req.headers) });
+      if (out.status === 200) {
+        const orderNo = String(req.body?.orderId || '');
+        await recordCharacterPaid(db, req.body?.source, ledgerProductOf(orderNo), orderNo, Boolean((out.body as { alreadyProcessed?: boolean }).alreadyProcessed));
+      }
       return res.status(out.status).json(out.body);
     } catch (error) {
       return handlePaymentError(res, 'diary-confirm', error);
@@ -984,6 +1014,7 @@ async function startServer() {
       const result = await confirmPaymentAndPersist(db, toss, {
         orderNo, paymentKey, amount, product, expectedAmount: sku === YEARLY_SOLO_SKU ? YEARLY_SOLO_PRICE : undefined, discountCode: String(body.discountCode || '').trim() || undefined, myeongsik: myeongsik ?? null, afterPersist: calendar.afterPersist,
       });
+      await recordCharacterPaid(db, body.source, product, orderNo, result.alreadyProcessed);
       const emailSent = result.alreadyProcessed
         ? false
         : await sendCodeEmail({ to: body.email, code: result.code, product: sku, siteUrl: resolveSiteUrl(req.headers) });

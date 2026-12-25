@@ -9,7 +9,7 @@
  *    호출 시 올바른 지침이 주입되는지
  * 5. 모드 분기 — basic/advanced에 따라 다른 지침이 선택되는지
  */
-import { describe, test, expect } from 'vitest';
+import { describe, test, expect, vi } from 'vitest';
 import {
   SAJU_GUIDELINE,
   CONSULTING_GUIDELINE,
@@ -23,6 +23,7 @@ import {
 } from '../constants/guidelines';
 import { buildConsultingSystemInstruction, buildReportSystemInstruction } from '../lib/promptBuilders';
 import { assemblePremiumReportPrompt } from '../lib/premiumReportCore';
+import { getYearPillarsForRange } from '../lib/seoulDateGanji';
 import type { ReportInputData, ProductType } from '../lib/premiumOrderStore';
 
 // ─── 공통 픽스처 ──────────────────────────────────────────────────────────────
@@ -276,6 +277,36 @@ describe('assemblePremiumReportPrompt: 서술 원칙 v3 주입', () => {
     const { system } = assemblePremiumReportPrompt({ ...baseInput, productType });
     expect(system).toContain('[유료 리포트 공통 서술 원칙 v3 — 최우선 문체 규칙]');
     expect(system).toContain('결론부터 말씀드리면');
+  });
+
+  // 연애·직업 리포트의 3년 흐름은 2027~2029년(OWNER 지시 2026-12-25) — 지난해 풀이가 섞이면 안 된다.
+  test.each(['jobCareer', 'loveMarriage'] as const)('%s: 3년 흐름이 2027~2029년으로 통일된다', (productType) => {
+    const { system, user } = assemblePremiumReportPrompt({ ...baseInput, productType });
+    const seunData = user.split('[세운 데이터]')[1].split('\n\n')[0];
+    const pillars = getYearPillarsForRange(2027, 2029);
+    for (const p of pillars) {
+      const label = `${p.yearPillarHangul}(${p.yearPillarHanja})`;
+      expect(seunData).toContain(`${p.year}년: ${label}`);
+      expect(system).toContain(`[SEUN_BLOCK] ${p.year}년 ${label}`);
+    }
+    expect(seunData).not.toContain('2026');
+    expect(user).toContain('[SEUN_BLOCK] 3개(2027·2028·2029)');
+    // 앞의 공통 감명 지침(원리 설명용 연도 예시)과 뒤의 공통 서술 원칙을 뺀, 이 상품만의 지침
+    const ownPart = system.split('당신은 30년 경력')[1].split('[유료 리포트 공통 서술 원칙')[0];
+    expect(ownPart).not.toMatch(/2026년 (병오|상반기|하반기)|2026[·~-]202/);
+    expect(system).not.toContain('${');
+  });
+
+  // 새해 첫날~입춘 전에는 오늘 기준 연주가 아직 지난해 간지라 "2027년 병오"가 되어 [세운 데이터]와 어긋난다.
+  test.each(['premium', 'yearly2027', 'jobCareer', 'loveMarriage'] as const)('%s: 입춘 전에 사도 올해 간지가 세운 데이터와 같다', (productType) => {
+    vi.useFakeTimers({ now: new Date('2027-01-02T12:00:00+09:00') });
+    try {
+      const { user } = assemblePremiumReportPrompt({ ...baseInput, productType });
+      expect(user).toContain('2027년 정미(丁未)');
+      expect(user).not.toContain('2027년 병오');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   // 연간 운세는 "오늘 연도"가 아니라 상품이 가리키는 연도의 세운·월주로 생성한다

@@ -46,9 +46,9 @@ const isBlocking = (issue: string) => /파싱 실패|필수 섹션 누락|월별
 
 export async function writeYearlyReport(birth: BirthFormInput, llm: ReportLlm): Promise<PremiumReportQuality> {
   const input = buildReportInputFromBirth(birth, PRODUCT);
-  const { system, user, analysis } = assemblePremiumReportPrompt(input);
+  const { system, user, analysis, yearlyFacts } = assemblePremiumReportPrompt(input);
   const evaluate = (text: string) =>
-    evaluatePremiumReportQuality(PRODUCT, text, [], analysis.daeun.length, { reportLevel: input.reportLevel });
+    evaluatePremiumReportQuality(PRODUCT, text, [], analysis.daeun.length, { reportLevel: input.reportLevel, yearlyFacts });
   const first = evaluate(await llm(system, user));
   if (first.score >= REPAIR_BELOW && !first.issues.some(isBlocking)) return first;
   const repair = [

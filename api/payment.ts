@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { checkVercelRateLimit, paymentLimiter } from './_lib/rate-limit.js';
+import { checkVercelRateLimit, generalLimiter, paymentLimiter } from './_lib/rate-limit.js';
 import { createTossClient, isTossConfigured, TossApiError } from './_lib/toss.js';
 import { safeEqual } from './_lib/safe-compare.js';
 import { getDb, isDbConfigured } from '../db/client.js';
@@ -23,6 +23,8 @@ const INTERNAL_ERROR_MESSAGE =
 import { assertNoPersonalKeys, PersonalDataError, type MyeongsikParams } from '../db/schema.js';
 import { getAdminStats } from '../db/admin.js';
 import { getFeedbackStats } from '../db/feedback.js';
+import { getSalesDashboard } from './_lib/salesDashboard.js';
+import { handleCharacterTrack, ledgerProductOf, recordCharacterPaid } from './_lib/characterSales.js';
 import { isAdminRequest } from './code.js';
 import { resolveSiteUrl, sendCodeEmail } from './_lib/code-email.js';
 import { isLedgerDbProduct, handleDiaryConfirm, handleDiaryIntent, prepareIncludedCalendar } from './_lib/diary/handlers.js';
@@ -39,6 +41,8 @@ import { skuOf, YEARLY_SOLO_PRICE, YEARLY_SOLO_SKU } from '../src/lib/diary/prod
  *   생성 전 100% / 생성 후는 환불 불가 정책으로 차단(403, OWNER 확정 2026-07-17).
  *   하자·오류 예외(정책 3항)는 body.force=true로만 승인.
  * - GET  /api/payment/stats — [관리자] 일별 매출·생성 성공률·검증 실패율·평균 원가·환불 (x-admin-token).
+ * - POST /api/payment/track — 캐릭터 사이트에서 온 구매 화면 도착·결제 버튼 횟수(일별 합계만, 개인정보 없음).
+ * - GET  /api/payment/sales — [관리자] 사이트·스마트스토어 주문과 전달 현황 (x-admin-token).
  */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const action = String(req.query?.action || '');
@@ -64,9 +68,34 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   }
 
+  // [관리자] 영업 현황 — 주문·전달 상태
+  if (req.method === 'GET' && action === 'sales') {
+    if (!isAdminRequest(req.headers)) {
+      return res.status(401).json({ error: 'UNAUTHORIZED', message: '관리자 토큰이 필요합니다.' });
+    }
+    try {
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(200).json({ ok: true, ...(await getSalesDashboard(await getDb())) });
+    } catch (error: unknown) {
+      console.error('[api/payment:sales] error:', error);
+      return res.status(500).json({ error: 'SALES_FAILED', message: '영업 현황을 불러오지 못했습니다.' });
+    }
+  }
+
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'GET, POST');
     return res.status(405).json({ error: 'METHOD_NOT_ALLOWED' });
+  }
+  // 횟수 집계 — 결제 요청 한도(분당 10회)를 쓰지 않도록 먼저 처리한다
+  if (action === 'track') {
+    if (!checkVercelRateLimit(req, res, generalLimiter)) return;
+    try {
+      const out = await handleCharacterTrack(await getDb(), req.body);
+      return res.status(out.status).json(out.body);
+    } catch (error: unknown) {
+      console.error('[api/payment:track] error:', error);
+      return res.status(500).json({ error: 'TRACK_FAILED' });
+    }
   }
   if (!checkVercelRateLimit(req, res, paymentLimiter)) return;
 
@@ -130,6 +159,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // 운세 다이어리 — 승인 + 주문 대장(구글 시트) 기록 + 접수 메일. 대장 실패 시 자동 취소.
     if (action === 'diary-confirm') {
       const out = await handleDiaryConfirm(req.body, { db, toss, siteUrl: resolveSiteUrl(req.headers) });
+      if (out.status === 200) {
+        const orderNo = String(req.body?.orderId || '');
+        await recordCharacterPaid(db, req.body?.source, ledgerProductOf(orderNo), orderNo, Boolean((out.body as { alreadyProcessed?: boolean }).alreadyProcessed));
+      }
       return res.status(out.status).json(out.body);
     }
 
@@ -176,6 +209,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         myeongsik: myeongsik ?? null,
         afterPersist: calendar.afterPersist,
       });
+      await recordCharacterPaid(db, body.source, product, orderNo, result.alreadyProcessed);
       // 선택 입력 이메일로 코드 안내 — 주소는 저장·로그 없이 발송 후 폐기. 실패해도 결제는 성공.
       // 이미 처리된 주문(새로고침 재승인)은 중복 발송하지 않는다.
       const emailSent = result.alreadyProcessed
