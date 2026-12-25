@@ -17,7 +17,7 @@ import {
 import { getDownloadURL, listAll, ref, uploadBytes } from 'firebase/storage';
 import { BlogPost, BLOG_POSTS } from '../constants/blog';
 import { db, storage } from '../firebase';
-import { BLOG_LIST_META, SITE_META, blogPostMeta, blogPostPath, parseBlogPath } from '../lib/blogRoutes';
+import { BLOG_LIST_META, REVIEWS_META, SITE_META, blogPostMeta, blogPostPath, parseBlogPath } from '../lib/blogRoutes';
 import { BlogMediaAsset } from '../components/BlogMediaLibrary';
 import { useBlogAdminActions } from './useBlogAdminActions';
 
@@ -273,7 +273,7 @@ export const useBlogTabState = ({
     // 주소로 바로 들어온 글은 서버가 이미 그 글의 메타를 넣어 두었다 — 글이 열릴 때까지 건드리지 않는다.
     if (activeTab === 'blog' && pendingPostId) return;
     const meta = activeTab !== 'blog'
-      ? SITE_META
+      ? (activeTab === 'reviews' ? REVIEWS_META : SITE_META)
       : selectedBlogPost ? blogPostMeta(selectedBlogPost, stripRichText) : BLOG_LIST_META;
 
     const syncMeta = (attr: 'name' | 'property', key: string, content: string) => {

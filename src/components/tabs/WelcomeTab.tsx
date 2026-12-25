@@ -25,7 +25,8 @@ type ActiveTab =
   | 'diary'
   | 'diaryOnly'
   | 'calendar'
-  | 'free';
+  | 'free'
+  | 'reviews';
 
 interface BlogPostLite {
   id: string;
@@ -108,6 +109,7 @@ export default function WelcomeTab({
               <div className="max-w-6xl mx-auto">
                 <ReviewsSection
                   onWriteReview={() => openReviewModal('welcome-reviews')}
+                  onOpenAll={() => setActiveTab('reviews')}
                   refreshKey={reviewsRefreshKey}
                 />
               </div>

@@ -48,6 +48,14 @@ export const BLOG_LIST_META: PageMeta = {
   url: `${SITE_ORIGIN}/blog`,
 };
 
+export const REVIEWS_META: PageMeta = {
+  title: '전체 후기 | 유아이 사주상담',
+  shareTitle: '유아이 사주상담 전체 후기',
+  description: '유아이 사주상담을 이용하신 분들이 남겨 주신 후기를 모두 모았습니다.',
+  image: SITE_OG_IMAGE,
+  url: `${SITE_ORIGIN}/reviews`,
+};
+
 export interface BlogMetaSource {
   id: string;
   title: string;
