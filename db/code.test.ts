@@ -7,6 +7,7 @@ import { migrate } from 'drizzle-orm/pglite/migrator';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
+  canGenerateReport,
   consumeFollowup,
   FOLLOWUP_LIMIT,
   FREE_CODE_VALIDITY_DAYS,
@@ -253,6 +254,18 @@ describe('사주 코드 체계 — 조회·리딤·후속질문', () => {
     expect(result.reports).toHaveLength(1);
     expect(result.reports[0].content).toBe('생성된 리포트 본문');
     expect(result.regenerable).toHaveLength(0);
+  });
+
+  it('canGenerateReport: 만들 수 있는 주문만 true — 저장 뒤·남의 코드·환불은 false', async () => {
+    const { order } = await seed('NN-333444');
+    await seed('NN-333445');
+    expect(await canGenerateReport(db, 'nn-333444', order.id)).toBe(true);
+    expect(await canGenerateReport(db, 'NN-333445', order.id)).toBe(false);
+    await saveReport(db, 'NN-333444', order.id, '생성된 리포트 본문');
+    expect(await canGenerateReport(db, 'NN-333444', order.id)).toBe(false);
+    const { order: refunded } = await seed('NN-333446');
+    await db.update(orders).set({ status: 'refunded' }).where(eq(orders.id, refunded.id));
+    expect(await canGenerateReport(db, 'NN-333446', refunded.id)).toBe(false);
   });
 
   it('saveReport: 유효 리포트가 있으면 already_active (만료 전 중복 저장 차단)', async () => {

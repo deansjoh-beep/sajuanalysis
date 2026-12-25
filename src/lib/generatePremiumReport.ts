@@ -1,7 +1,7 @@
 import { getSajuData, calculateYongshin } from "../utils/saju";
 import { toLegacyYongshin } from './analysis/gyeokyongshin';
 import { assemblePremiumReportPrompt, evaluatePremiumReportQuality } from './premiumReportCore';
-import { claudeGenerateContent } from './claudeClient';
+import { claudeGenerateContent, type ClaudeOrder } from './claudeClient';
 import { estimateCostKrw, type CallUsage } from './modelPricing';
 import { ReportInputData, ReportSection } from "./premiumOrderStore";
 
@@ -12,7 +12,9 @@ import { ReportInputData, ReportSection } from "./premiumOrderStore";
 
 export const generateLifeNavReport = async (
   inputData: ReportInputData,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  /** 고객 주문 — 없으면 관리자 토큰으로 확인한다 */
+  order?: ClaudeOrder,
 ): Promise<{
   sections: ReportSection[];
   saju: any;
@@ -137,6 +139,7 @@ export const generateLifeNavReport = async (
         stream: true,
         thinking: { type: 'disabled' },
         signal,
+        order,
       });
       if (usage) usages.push(usage); // 빈 응답이어도 과금은 발생 — 폴백 전에 집계.
       if (text) return text;

@@ -15,12 +15,13 @@ import {
   paymentLimiter,
   codeLookupLimiter,
   blogViewLimiter,
+  claudeLimiter,
 } from "./api/_lib/rate-limit.ts";
 import { getDb, isDbConfigured } from "./db/client.ts";
 import { CODE_PATTERN, normalizeCode, purgeByCode, purgeExpiredReports } from "./db/purge.ts";
-import { consumeFollowup, lookupCode, redeemGiftCode, saveReport } from "./db/code.ts";
 import { handleConsultStart, purgeExpiredConsultCodes } from "./db/consult.ts";
 import { handleConsultReply } from './db/consultReply.ts';
+import { canGenerateReport, consumeFollowup, lookupCode, redeemGiftCode, saveReport } from "./db/code.ts";
 import { getAdminStats, sampleReportsForReview, saveReview } from "./db/admin.ts";
 import { getFeedbackStats, submitFeedback } from "./db/feedback.ts";
 import { getSalesDashboard } from "./api/_lib/salesDashboard.ts";
@@ -40,6 +41,7 @@ import { handleBlogPage, handleBlogView, handleSitemap } from "./api/_lib/blog.t
 import { serializeTimestamps } from "./api/_lib/serialize.ts";
 import { setPdfContent } from "./api/_lib/pdf-page.ts";
 import { safeEqual } from "./api/_lib/safe-compare.ts";
+import { guardClaudeRequest } from "./api/_lib/claude-guard.ts";
 import { resolveSiteUrl, sendCodeEmail } from "./api/_lib/code-email.ts";
 import { isLedgerDbProduct, handleDiaryConfirm, handleDiaryInfo, handleDiaryIntent, handleDiaryStatus, prepareIncludedCalendar } from "./api/_lib/diary/handlers.ts";
 import { skuOf, YEARLY_SOLO_PRICE, YEARLY_SOLO_SKU } from "./src/lib/diary/products.ts";
@@ -344,12 +346,24 @@ async function startServer() {
     }
   });
 
-  app.post("/api/claude/generate", expressRateLimit(generalLimiter), async (req, res) => {
+  app.post("/api/claude/generate", expressRateLimit(claudeLimiter), async (req, res) => {
     const apiKey = String(process.env.ANTHROPIC_API_KEY || '').trim();
     if (!apiKey) return res.status(500).json({ error: 'Anthropic API key not configured' });
 
     const { model, system, messages, max_tokens = 8192, temperature, thinking, stream } = req.body || {};
     if (!model || !messages) return res.status(400).json({ error: 'model and messages fields required' });
+
+    const adminToken = (process.env.ADMIN_ACCESS_TOKEN || '').trim();
+    let guard;
+    try {
+      guard = await guardClaudeRequest(req.body, {
+        isAdmin: Boolean(adminToken) && safeEqual(String(req.headers['x-admin-token'] || ''), adminToken),
+        canGenerate: async (code, orderId) => canGenerateReport(await getDb(), code, orderId),
+      });
+    } catch (error: any) {
+      return res.status(502).json({ error: { message: `주문 확인 실패: ${error?.message || 'unknown'}`, code: 502 } });
+    }
+    if (guard.ok === false) return res.status(guard.status).json({ error: { message: guard.message, code: guard.status } });
 
     // temperature는 명시된 경우에만 전달 — Sonnet 5·Opus 4.7+ 계열은 비기본 값을 400으로 거부.
     const claudeBody = {

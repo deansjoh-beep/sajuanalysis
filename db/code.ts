@@ -270,6 +270,31 @@ export interface SaveReportOutcome {
   expiresAt: Date | null;
 }
 
+/** 지금 리포트를 만들고 저장할 수 있는 주문인지 — saveReport 와 Claude 프록시 잠금이 같은 기준을 쓴다. */
+async function findReportableOrder(db: Db, code: string, orderId: string, now: Date) {
+  const no = (reason: 'order_not_found' | 'order_not_eligible' | 'already_active') => ({ ok: false as const, reason });
+  const [codeRow] = await db.select().from(codes).where(eq(codes.code, code));
+  if (!codeRow) return no('order_not_found');
+
+  // 코드 만료(무료 제공 시기 발급 + 1년 경과) 시 저장 불가 — 조회와 동일 정책.
+  const allOrders = await db.select().from(orders).where(eq(orders.codeId, codeRow.id));
+  const expiry = codeExpiresAt(codeRow.createdAt, allOrders.map((o) => o.amount));
+  if (expiry !== null && expiry.getTime() <= now.getTime()) return no('order_not_eligible');
+
+  const order = allOrders.find((o) => o.id === orderId);
+  if (!order) return no('order_not_found');
+  if (order.status === 'refunded') return no('order_not_eligible');
+
+  const existing = await db.select().from(reports).where(eq(reports.orderId, order.id));
+  if (existing.some((r) => r.expiresAt.getTime() > now.getTime())) return no('already_active');
+  return { ok: true as const, codeRow, order };
+}
+
+/** Claude 프록시 잠금용 — 이 코드·주문으로 지금 리포트를 만들 수 있으면 true */
+export async function canGenerateReport(db: Db, rawCode: string, orderId: string): Promise<boolean> {
+  return (await findReportableOrder(db, rawCode.trim().toUpperCase(), orderId, new Date())).ok;
+}
+
 /**
  * 생성 완료된 리포트 본문을 저장하고 주문을 generated로 전이한다 (2-4 생성 파이프 연결).
  * - 코드-주문 소속 검증 (코드 소지 = 자격)
@@ -287,23 +312,10 @@ export async function saveReport(
   const none = (reason: SaveReportOutcome['reason']): SaveReportOutcome =>
     ({ ok: false, reason, reportId: null, expiresAt: null });
 
-  const [codeRow] = await db.select().from(codes).where(eq(codes.code, code));
-  if (!codeRow) return none('order_not_found');
-
-  // 코드 만료(무료 제공 시기 발급 + 1년 경과) 시 저장 불가 — 조회와 동일 정책.
-  const allOrders = await db.select().from(orders).where(eq(orders.codeId, codeRow.id));
-  const expiry = codeExpiresAt(codeRow.createdAt, allOrders.map((o) => o.amount));
-  if (expiry !== null && expiry.getTime() <= Date.now()) return none('order_not_eligible');
-
-  const order = allOrders.find((o) => o.id === orderId);
-  if (!order) return none('order_not_found');
-  if (order.status === 'refunded') return none('order_not_eligible');
-
   const now = new Date();
-  const existing = await db.select().from(reports).where(eq(reports.orderId, order.id));
-  if (existing.some((r) => r.expiresAt.getTime() > now.getTime())) {
-    return none('already_active');
-  }
+  const found = await findReportableOrder(db, code, orderId, now);
+  if (found.ok === false) return none(found.reason);
+  const { codeRow, order } = found;
 
   const [report] = await db
     .insert(reports)

@@ -28,7 +28,23 @@ export interface ClaudeGenerateParams {
    */
   stream?: boolean;
   signal?: AbortSignal;
+  /** 유료 리포트 모델에 필요한 주문 — 서버가 아직 만들 수 있는 주문인지 확인한다. */
+  order?: ClaudeOrder;
 }
+
+export interface ClaudeOrder {
+  code: string;
+  orderId: string;
+}
+
+/** 관리자 화면(매출·검수)에서 넣은 토큰 — 주문 없이 만드는 관리자 리포트용 */
+const storedAdminToken = (): string => {
+  try {
+    return sessionStorage.getItem('adminApiToken') || '';
+  } catch {
+    return '';
+  }
+};
 
 export interface ClaudeUsage {
   model: string;
@@ -50,10 +66,12 @@ export const claudeGenerateContent = async ({
   thinking,
   stream,
   signal,
+  order,
 }: ClaudeGenerateParams): Promise<{ text: string; usage?: ClaudeUsage }> => {
+  const adminToken = order ? '' : storedAdminToken();
   const response = await fetch('/api/claude/generate', {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', ...(adminToken ? { 'x-admin-token': adminToken } : {}) },
     signal,
     body: JSON.stringify({
       model,
@@ -63,6 +81,7 @@ export const claudeGenerateContent = async ({
       ...(stream === true ? { stream: true } : {}),
       system: systemInstruction,
       messages: [{ role: 'user', content: userMessage }],
+      ...(order ? { order } : {}),
     }),
   });
 
