@@ -9,6 +9,7 @@ import {
   DEFAULT_GUIDE_CONTACT,
   DEFAULT_GUIDE_REFUND,
 } from '../../constants/guideDefaults';
+import { CONSULT_OPEN } from '../../lib/consult/plan';
 
 interface GuideTabContentProps {
   tabTransition: any;
@@ -56,17 +57,19 @@ const SECTIONS: GuideSection[] = [
             <strong className="text-ink-900 font-bold">만세력 페이지</strong>에서 본인의 기질, 인생 흐름, 직업, 재물, 건강, 사람관계 흐름 등 사주를 확인합니다.
           </span>
         </li>
+        {CONSULT_OPEN && (
+          <li className="flex gap-4">
+            <span className="font-serif text-[18px] md:text-[20px] text-brush-gold/70 font-bold leading-none pt-1 shrink-0">
+              03
+            </span>
+            <span>
+              <strong className="text-ink-900 font-bold">상담 페이지</strong>에서 구체적인 질문을 통해 인생 컨설팅을 받습니다.
+            </span>
+          </li>
+        )}
         <li className="flex gap-4">
           <span className="font-serif text-[18px] md:text-[20px] text-brush-gold/70 font-bold leading-none pt-1 shrink-0">
-            03
-          </span>
-          <span>
-            <strong className="text-ink-900 font-bold">상담 페이지</strong>에서 구체적인 질문을 통해 인생 컨설팅을 받습니다.
-          </span>
-        </li>
-        <li className="flex gap-4">
-          <span className="font-serif text-[18px] md:text-[20px] text-brush-gold/70 font-bold leading-none pt-1 shrink-0">
-            04
+            {CONSULT_OPEN ? '04' : '03'}
           </span>
           <span>
             <strong className="text-ink-900 font-bold">프리미엄 인생가이드북·1년 운세</strong> 등 유료 상품을 구매하면 가장 궁금한 사항에 대한 솔루션 제시와 함께 더욱 심화되고 정밀한 인생 상담을 받을 수 있습니다.

@@ -12,7 +12,7 @@ import { codeExpiresAt, FREE_CODE_VALIDITY_DAYS, issueCode, lookupCode } from '.
 import { CODE_PATTERN, normalizeCode } from './purge.js';
 import { codes, consultProfiles, orders, type MyeongsikParams } from './schema.js';
 import { kstDayOf } from './usage.js';
-import { NO_ACCESS } from '../src/lib/consult/plan.js';
+import { CONSULT_OPEN, NO_ACCESS } from '../src/lib/consult/plan.js';
 import {
   buildConsultProfile,
   CONSULT_PROFILE_VERSION,
@@ -77,12 +77,19 @@ export async function loadConsult(db: Db, rawCode: unknown, now: Date = new Date
   };
 }
 
+/** 상담을 열지 않은 동안의 응답 */
+export const CONSULT_CLOSED: ConsultResponse = {
+  status: 403,
+  body: { error: 'CONSULT_CLOSED', message: '지금은 상담을 운영하지 않습니다.' },
+};
+
 /** POST /api/code/consult — body: { code } 또는 { myeongsik } */
 export async function handleConsultStart(
   body: Record<string, unknown>,
   db: Db,
   now: Date = new Date(),
 ): Promise<ConsultResponse> {
+  if (!CONSULT_OPEN) return CONSULT_CLOSED;
   const rawCode = String(body.code || '').trim();
 
   if (!rawCode) {

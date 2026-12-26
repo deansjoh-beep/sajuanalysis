@@ -14,6 +14,12 @@ export const CONSULT_DAYS = 7;
  */
 export const CONSULT_SALE_START: string | null = null;
 
+/**
+ * 상담창을 여는지 여부 (OWNER 2026-12-26: 판매 전에는 리포트 구매자에게도 열지 않는다).
+ * 닫혀 있으면 메뉴·링크를 숨기고 서버도 상담 요청을 받지 않는다. 남은 질문 횟수는 건드리지 않는다.
+ */
+export const CONSULT_OPEN: boolean = CONSULT_SALE_START !== null;
+
 /** 판매 시작 전 리포트 주문 하나에 포함된 질문 횟수 */
 export const QUESTIONS_PER_ORDER = 3;
 

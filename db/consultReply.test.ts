@@ -8,6 +8,9 @@ import { handleConsultReply, sanitizeHistory, type Generate } from './consultRep
 import * as schema from './schema.ts';
 import { codes, orders, type MyeongsikParams } from './schema.ts';
 
+// 상담을 연 상태를 시험한다. 닫힌 상태는 consultClosed.test.ts
+vi.mock('../src/lib/consult/plan.ts', async (original) => ({ ...(await original<object>()), CONSULT_OPEN: true }));
+
 const myeongsik: MyeongsikParams = {
   pillars: { year: '戊辰', month: '甲子', day: '丙午', hour: '壬辰' },
   gender: 'male',

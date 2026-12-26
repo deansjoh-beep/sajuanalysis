@@ -1,5 +1,5 @@
 import { SUPPORT_EMAIL, SUPPORT_REPLY_TIME } from '../../constants/support';
-import { CONSULT_DAYS, CONSULT_NAME, CONSULT_PRODUCT } from '../../lib/consult/plan';
+import { CONSULT_DAYS, CONSULT_NAME, CONSULT_OPEN, CONSULT_PRODUCT } from '../../lib/consult/plan';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { TAB_TRANSITION } from '../../constants/styles';
@@ -941,7 +941,7 @@ export default function CodeLookupTab({
                             ? (STATUS_LABEL[o.status] ?? o.status)
                             : o.product === CONSULT_PRODUCT
                               ? o.status === 'refunded' ? STATUS_LABEL.refunded : `첫 상담부터 ${CONSULT_DAYS}일`
-                              : `${STATUS_LABEL[o.status] ?? o.status}${o.followupRemaining > 0 ? ` · 상담 질문 ${o.followupRemaining}회 남음` : ''}`}
+                              : `${STATUS_LABEL[o.status] ?? o.status}${CONSULT_OPEN && o.followupRemaining > 0 ? ` · 상담 질문 ${o.followupRemaining}회 남음` : ''}`}
                         </p>
                       </div>
                       <p className="text-[12px] text-ink-500">{new Date(o.createdAt).toLocaleDateString('ko-KR')}</p>

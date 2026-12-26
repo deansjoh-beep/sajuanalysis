@@ -123,6 +123,7 @@ import { MemberButton } from "./components/auth/MemberButton";
 import { upsertMemberProfile, saveMemberSaju } from "./lib/memberStore";
 import { logoutMember, completeKakaoLogin } from "./lib/memberAuth";
 import { buildChatSaju } from "./lib/consult/profile";
+import { CONSULT_OPEN } from "./lib/consult/plan";
 import { clearConsultCodes, rememberConsultCode, startConsultByBirth, startConsultByCode, type ConsultSession } from "./lib/consult/session";
 import { buildMyeongsikFromBirth, myeongsikMatches } from "./lib/buildMyeongsik";
 import { userDataToBirthForm } from "./components/BirthInputFields";
@@ -346,7 +347,7 @@ const App: React.FC = () => {
       // 'daily'(오늘의 운세)는 탭 미배선 상태 — 렌더 분기가 생기기 전까지 허용하면 빈 화면이 되므로 제외.
       // (과거 푸시의 ?tab=daily 링크는 기본 탭인 랜딩으로 폴백된다)
       const tab = params.get('tab');
-      const allowed = ['welcome', 'dashboard', 'chat', 'report', 'guide', 'blog', 'checkout', 'lookup', 'taekil', 'diary', 'diaryOnly', 'calendar', 'free', 'reviews'];
+      const allowed = ['welcome', 'dashboard', ...(CONSULT_OPEN ? ['chat'] : []), 'report', 'guide', 'blog', 'checkout', 'lookup', 'taekil', 'diary', 'diaryOnly', 'calendar', 'free', 'reviews'];
       if (tab && allowed.includes(tab)) {
         setActiveTab(tab as any);
       }
@@ -1242,7 +1243,7 @@ const App: React.FC = () => {
             {[
               { id: "welcome", label: "HOME" },
               { id: "dashboard", label: "만세력" },
-              { id: "chat", label: "상담" },
+              ...(CONSULT_OPEN ? [{ id: "chat", label: "상담" }] : []),
               { id: "checkout", label: "리포트 구매" },
               { id: "lookup", label: "리포트 조회" },
               { id: "blog", label: "블로그" },
@@ -1397,7 +1398,7 @@ const App: React.FC = () => {
                   memberUid={user?.uid ?? null}
                   memberName={user?.displayName ?? null}
                   onRequestLogin={() => setLoginModalOpen(true)}
-                  onStartConsult={async (code) => {
+                  onStartConsult={!CONSULT_OPEN ? undefined : async (code) => {
                     const message = await handleConsultWithCode(code);
                     if (message) return message;
                     setActiveTab('chat');
@@ -1574,7 +1575,7 @@ const App: React.FC = () => {
           {[
             { id: "welcome", label: "HOME" },
             { id: "dashboard", label: "만세력" },
-            { id: "chat", label: "상담" },
+            ...(CONSULT_OPEN ? [{ id: "chat", label: "상담" }] : []),
             { id: "checkout", label: "구매" },
             { id: "lookup", label: "조회" },
             { id: "blog", label: "블로그" },
