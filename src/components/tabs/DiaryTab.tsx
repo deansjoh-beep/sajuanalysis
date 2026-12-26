@@ -3,12 +3,12 @@ import { motion } from 'motion/react';
 import { loadTossPayments, ANONYMOUS } from '@tosspayments/tosspayments-sdk';
 import { TAB_TRANSITION } from '../../constants/styles';
 import { PaperBackground } from '../welcome/PaperBackground';
+import { AGE_REQUIRED, AgeConfirm } from '../AgeConfirm';
 import { BirthInputFields, userDataToBirthForm } from '../BirthInputFields';
 import { buildMyeongsikFromBirth, type MyeongsikParams } from '../../lib/buildMyeongsik';
 import { isValidBirthDate } from '../../utils/birthDate';
 import type { UserData } from '../../types/app';
 import { PRODUCT_ACCESS } from '@/db/productAccess';
-import { TossTestModeNotice, isTossTestMode } from '../TossTestModeNotice';
 import { KO } from '../../lib/diary/sajucal';
 import { priceDisplay } from '../../lib/diary/pricing';
 import { DIARY_SOLO_SKU, FORTUNE_PRODUCTS, josa, type FortuneKind } from '../../lib/diary/products';
@@ -129,6 +129,8 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [agree, setAgree] = useState(false);
+  const [age14, setAge14] = useState(false);
+  const [ageMissing, setAgeMissing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ code: string; emailSent: boolean } | null>(null);
@@ -212,6 +214,7 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
     if (!PHONE_RE.test(fields.phone)) return '휴대폰 번호를 확인해 주세요.';
     if (!EMAIL_RE.test(fields.email)) return '이메일 주소를 확인해 주세요.';
     if (!agree) return '개인정보 수집·이용에 동의해 주세요.';
+    if (!age14) return AGE_REQUIRED;
     if (!myeongsik) return '사주 계산에 실패했어요. 입력을 확인해 주세요.';
     return null;
   };
@@ -260,6 +263,10 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
 
   const submitInfo = async () => {
     if (busy) return;
+    if (!age14) {
+      setAgeMissing(true);
+      return;
+    }
     if (!isValidBirthDate(Number(userData.birthYear), Number(userData.birthMonth), Number(userData.birthDay), userData.calendarType)) {
       setError('존재하지 않는 날짜예요. 생년월일을 확인해 주세요.');
       return;
@@ -318,12 +325,6 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
               {copy.subtitle}
             </p>
           </header>
-
-          {isTossTestMode() && (step === 'intro' || step === 'form' || step === 'confirm') && (
-            <section className={`${PAPER_CARD} p-6`}>
-              <TossTestModeNotice />
-            </section>
-          )}
 
           {/* 1) 상품 소개 */}
           {step === 'intro' && (
@@ -441,6 +442,7 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
                   <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
                   위 내용에 동의해요
                 </label>
+                <AgeConfirm checked={age14} onChange={setAge14} />
               </div>
 
               {error && <p className="text-[12px] text-red-600">{error}</p>}
@@ -545,6 +547,7 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
                 날짜와 시각이 필요해요. 입력해 주시면 그날 밤에 바로 만들어 드릴게요.
               </p>
               <BirthInputFields value={userData} onChange={setUserData} currentSeoulYear={currentSeoulYear} />
+              <AgeConfirm checked={age14} onChange={setAge14} missing={ageMissing} />
               {error && <p className="text-[12px] text-red-600">{error}</p>}
               <button
                 onClick={() => void submitInfo()}

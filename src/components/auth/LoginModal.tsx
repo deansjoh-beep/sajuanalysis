@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { X, Loader2, AlertCircle } from 'lucide-react';
+import { AgeConfirm } from '../AgeConfirm';
 import { loginWithGoogle, loginWithKakao, isKakaoConfigured, MemberAuthError } from '../../lib/memberAuth';
 
 interface LoginModalProps {
@@ -14,14 +15,22 @@ type Pending = 'google' | 'kakao' | null;
 export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onSuccess }) => {
   const [pending, setPending] = useState<Pending>(null);
   const [error, setError] = useState('');
+  const [age14, setAge14] = useState(false);
+  const [ageMissing, setAgeMissing] = useState(false);
 
   const handleClose = () => {
     if (pending) return;
     setError('');
+    setAge14(false);
+    setAgeMissing(false);
     onClose();
   };
 
   const run = async (provider: 'google' | 'kakao', fn: () => Promise<void>) => {
+    if (!age14) {
+      setAgeMissing(true);
+      return;
+    }
     setError('');
     setPending(provider);
     try {
@@ -71,6 +80,8 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onSucce
         </div>
 
         <div className="px-6 py-7 space-y-3">
+          <AgeConfirm checked={age14} onChange={setAge14} missing={ageMissing} />
+
           {/* 카카오 로그인 */}
           <button
             onClick={() => run('kakao', loginWithKakao)}

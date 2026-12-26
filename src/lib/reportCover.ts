@@ -23,6 +23,7 @@ export const REPORT_COVERS: Record<string, { title: string; year?: number }> = {
   yearly2027: { title: '신년운세', year: 2027 },
   jobCareer: { title: '직업·재물운' },
   loveMarriage: { title: '연애·결혼운' },
+  compat: { title: '궁합' },
 };
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

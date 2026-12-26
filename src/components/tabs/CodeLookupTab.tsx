@@ -6,7 +6,7 @@ import { TAB_TRANSITION } from '../../constants/styles';
 import { PaperBackground } from '../welcome/PaperBackground';
 import { parseLifeNavSections } from '../../lib/premiumReportCore';
 import type { ProductType, ReportSection } from '../../lib/premiumOrderStore';
-import type { BirthFormInput } from '../../lib/runReportGeneration';
+import type { BirthFormInput, ReportAskInput } from '../../lib/runReportGeneration';
 import { buildMyeongsikFromBirth, myeongsikMatches, type MyeongsikParams } from '../../lib/buildMyeongsik';
 import { getWolunData, type WolunMonth } from '../../lib/manseryeok/wolun';
 import { getYearlyFortuneTargetYear } from '../../lib/yearlyFortuneProducts';
@@ -15,6 +15,9 @@ import { buildIljinCalendarHtml, buildIljinYearCalendarHtml, getMonthIljin, getN
 import { addSavedCode, getSavedCodes, removeSavedCode } from '../../lib/memberStore';
 import LifeIndexCard from '../lifeIndex/LifeIndexCard';
 import { BirthInputFields, userDataToBirthForm } from '../BirthInputFields';
+import { AgeConfirm } from '../AgeConfirm';
+import { CompatInputFields, type CompatPartnerForm } from '../CompatInputFields';
+import { EMPTY_PARTNER, birthSummary, partnerProblem, partnerToAsk } from '../../lib/compatForm';
 import { DEFAULT_USER_DATA, type UserData } from '../../types/app';
 import { isValidBirthDate } from '../../utils/birthDate';
 import { getSeoulTodayParts } from '../../lib/seoulDateGanji';
@@ -92,6 +95,7 @@ const PRODUCT_LABEL: Record<string, string> = {
   yearly2026: '2026 일년운세 리포트',
   jobCareer: '직업·재물운 리포트',
   loveMarriage: '연애·결혼운 가이드북',
+  compat: '궁합 리포트',
   diary2027: '2027 신년운세 종합 묶음',
   diary2027Solo: '2027 운세다이어리',
   calendar2027: '2027 운세캘린더',
@@ -209,8 +213,14 @@ function GiftRedeemForm({ code, onRedeemed }: { code: string; onRedeemed: (birth
   const [birth, setBirth] = useState<UserData>(DEFAULT_USER_DATA);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [age14, setAge14] = useState(false);
+  const [ageMissing, setAgeMissing] = useState(false);
 
   const submit = async () => {
+    if (!age14) {
+      setAgeMissing(true);
+      return;
+    }
     if (!isValidBirthDate(Number(birth.birthYear), Number(birth.birthMonth), Number(birth.birthDay), birth.calendarType)) {
       setError('존재하지 않는 날짜입니다. 생년월일을 확인해 주세요.');
       return;
@@ -255,6 +265,7 @@ function GiftRedeemForm({ code, onRedeemed }: { code: string; onRedeemed: (birth
         코드에 사주가 등록되고 리포트를 받을 수 있습니다. 한 번 등록하면 변경할 수 없습니다.
       </p>
       <BirthFields birth={birth} onChange={setBirth} />
+      <AgeConfirm checked={age14} onChange={setAge14} missing={ageMissing} />
       {error && <p className="text-[12px] text-red-600">{error}</p>}
       <button
         onClick={submit}
@@ -281,9 +292,12 @@ function RecoverGenerationForm({
 }: {
   order: LookupOrder;
   storedMyeongsik: MyeongsikParams;
-  onVerified: (birth: BirthFormInput) => void;
+  onVerified: (birth: BirthFormInput, ask?: ReportAskInput) => void;
 }) {
   const [birth, setBirth] = useState<UserData>(DEFAULT_USER_DATA);
+  // 궁합은 상대 정보도 다시 받는다 — 서버에 남기지 않으므로 결제 때와 같은지는 확인할 수 없어 한 번 더 묻는다.
+  const isCompat = order.product === 'compat';
+  const [partner, setPartner] = useState<CompatPartnerForm>(EMPTY_PARTNER);
   const [error, setError] = useState<string | null>(null);
 
   const submit = () => {
@@ -304,6 +318,16 @@ function RecoverGenerationForm({
       setError('입력한 생년월일이 이 코드에 등록된 명식과 일치하지 않습니다. 결제 때 입력한 정보와 동일하게 입력해 주세요.');
       return;
     }
+    if (isCompat) {
+      const problem = partnerProblem(partner);
+      if (problem) {
+        setError(problem);
+        return;
+      }
+      if (!window.confirm(`상대는 ${birthSummary(partner.birth)}입니다. 리포트를 만든 뒤에는 상대를 바꿀 수 없습니다. 맞습니까?`)) return;
+      onVerified(birthForm, partnerToAsk(partner));
+      return;
+    }
     onVerified(birthForm);
   };
 
@@ -317,7 +341,13 @@ function RecoverGenerationForm({
         추가 결제 없이 지금 바로 생성할 수 있습니다. 개인정보를 저장하지 않는 원칙 때문에 생년월일을
         한 번 더 입력해 주세요. 등록된 명식과 일치하는지 확인한 뒤 생성이 시작됩니다.
       </p>
+      {isCompat && <p className="text-[14px] font-bold text-ink-900">내 생년월일시</p>}
       <BirthFields birth={birth} onChange={setBirth} />
+      {isCompat && (
+        <div className="border-t border-ink-300/20 pt-4">
+          <CompatInputFields value={partner} onChange={setPartner} currentSeoulYear={getSeoulTodayParts().year} />
+        </div>
+      )}
       {error && <p className="text-[12px] text-red-600">{error}</p>}
       <button
         onClick={submit}
@@ -504,7 +534,7 @@ export default function CodeLookupTab({
   const [savedCodes, setSavedCodes] = useState<string[]>([]);
   const [saveBusy, setSaveBusy] = useState(false);
   // 리딤/복구 직후 생성 대기 상태 — 생년월일이 메모리에 있는 세션에서만 유효.
-  const [pendingGen, setPendingGen] = useState<{ birth: BirthFormInput; orderId: string; product: ProductType; autoStart?: boolean } | null>(null);
+  const [pendingGen, setPendingGen] = useState<{ birth: BirthFormInput; ask?: ReportAskInput; orderId: string; product: ProductType; autoStart?: boolean } | null>(null);
   // 생성 직후 자동 진입(initialCode) 시 조회가 끝나면 리포트 섹션으로 바로 스크롤한다.
   // 뷰포트가 페이지 상단(코드 입력·명식 카드)에 머물면 리포트가 안 보여 "한 번 더 눌러야
   // 나온다"로 느껴지기 때문. 수동 조회에는 적용하지 않는다.
@@ -596,7 +626,8 @@ export default function CodeLookupTab({
     if (!data) return;
     const hasReport = (product: string) => data.reports.some((r) => r.product === product);
     const target = data.orders.find((o) => o.status !== 'refunded' && !isDiaryProduct(o.product) && !hasReport(o.product));
-    if (target) {
+    // 궁합은 상대 정보가 더 필요하다 — 아래 복구 폼(recoverTarget)이 나와 상대를 함께 받는다.
+    if (target && target.product !== 'compat') {
       setPendingGen({ birth, orderId: target.orderId, product: target.product as ProductType });
     }
   };
@@ -860,6 +891,7 @@ export default function CodeLookupTab({
                 orderId={pendingGen.orderId}
                 product={pendingGen.product}
                 birth={pendingGen.birth}
+                ask={pendingGen.ask}
                 autoStart={pendingGen.autoStart}
                 onComplete={handleGenerated}
               />
@@ -974,9 +1006,10 @@ export default function CodeLookupTab({
                 <RecoverGenerationForm
                   order={recoverTarget}
                   storedMyeongsik={result.myeongsik}
-                  onVerified={(birth) =>
+                  onVerified={(birth, ask) =>
                     setPendingGen({
                       birth,
+                      ask,
                       orderId: recoverTarget.orderId,
                       product: recoverTarget.product as ProductType,
                       autoStart: true,

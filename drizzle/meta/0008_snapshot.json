@@ -1,6 +1,6 @@
 {
-  "id": "24d838cb-4006-439d-8134-16ad75af8c98",
-  "prevId": "8ee73d87-8a90-4272-ae28-c3b35dd939e0",
+  "id": "60fde5b4-abb0-40dc-9df7-bea05b335608",
+  "prevId": "6d5151f1-dcac-4b90-b4f1-999d8d1dc9db",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -597,6 +597,7 @@
         "yearly2027",
         "diary2027",
         "calendar2027",
+        "compat",
         "consult"
       ]
     },

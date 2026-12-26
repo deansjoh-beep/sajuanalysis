@@ -29,6 +29,9 @@ export interface ReportAskInput {
   interest?: string;
   /** 가장 큰 고민 */
   concern?: string;
+  /** 궁합 리포트 전용 — 상대의 생년월일시와 두 사람의 관계. 생성에만 쓰고 저장하지 않는다. */
+  partner?: BirthFormInput;
+  relationship?: string;
 }
 
 /** 생년월일 폼값 + 상품 → generateLifeNavReport가 소비하는 ReportInputData. */
@@ -54,6 +57,19 @@ export function buildReportInputFromBirth(
     lifeEvents: [],
     adminNotes: '',
     productType: product,
+    ...(product === 'compat' && ask.partner
+      ? {
+          relationshipStatus: ask.relationship ?? '',
+          partner: {
+            gender: ask.partner.gender,
+            birthDate: ask.partner.dateStr,
+            birthTime: ask.partner.unknownTime ? '12:00' : ask.partner.timeStr,
+            isLunar: ask.partner.isLunar,
+            isLeap: ask.partner.isLeap ?? false,
+            unknownTime: ask.partner.unknownTime,
+          },
+        }
+      : {}),
   };
 }
 

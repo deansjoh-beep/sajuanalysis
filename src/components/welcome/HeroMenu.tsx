@@ -2,7 +2,6 @@ import type { MouseEvent } from 'react';
 import { PRODUCT_ACCESS } from '@/db/productAccess';
 import { CATALOG_GROUPS, visibleCatalog, type CatalogItem } from '../../lib/productCatalog';
 import { getPromoMonthKst } from '../../lib/iljinCalendar';
-import { TossTestModeNotice } from '../TossTestModeNotice';
 
 interface HeroMenuProps {
   onOpenFree: () => void;
@@ -38,8 +37,6 @@ export function HeroMenu({ onOpenFree, onOpenProduct }: HeroMenuProps) {
         </span>
         <span className="mt-3 md:mt-0 shrink-0 text-[14px] font-bold text-ink-900">무료로 보기 →</span>
       </a>
-
-      <TossTestModeNotice className="text-left" />
 
       {CATALOG_GROUPS.map((g) => {
         const items = visibleCatalog(g.id).filter((p) => PRODUCT_ACCESS[p.dbProduct] === 'open');

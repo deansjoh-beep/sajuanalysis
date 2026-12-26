@@ -35,6 +35,8 @@ export const productEnum = pgEnum('product', [
   // 2027 운세 다이어리 — 연간판 1권 + 분기판 4권 PDF 세트 (2026-12-21 추가)
   'diary2027',
   'calendar2027',
+  // 궁합 리포트 (2026-12-26 추가)
+  'compat',
   // 프리미엄 사주상담 — 첫 답변부터 7일 이용권 (2026-12-26 추가)
   'consult',
 ]);

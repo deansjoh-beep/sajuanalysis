@@ -20,6 +20,7 @@ const PRODUCT_LABELS: Record<string, string> = {
   premium: '인생가이드북',
   jobCareer: '직업·재물운 리포트',
   loveMarriage: '연애·결혼운 가이드북',
+  compat: '궁합 리포트',
 };
 
 // 실무형 검증 — RFC 전체가 아니라 오타·주입을 막는 수준. 254자 제한은 SMTP 상한.

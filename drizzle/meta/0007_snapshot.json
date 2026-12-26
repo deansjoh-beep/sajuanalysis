@@ -1,5 +1,5 @@
 {
-  "id": "8ee73d87-8a90-4272-ae28-c3b35dd939e0",
+  "id": "6d5151f1-dcac-4b90-b4f1-999d8d1dc9db",
   "prevId": "2bf0919e-db2b-43d3-a228-fa7438848b39",
   "version": "7",
   "dialect": "postgresql",
@@ -69,71 +69,6 @@
           ]
         }
       },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.consult_profiles": {
-      "name": "consult_profiles",
-      "schema": "",
-      "columns": {
-        "code_id": {
-          "name": "code_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "base_year": {
-          "name": "base_year",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "profile": {
-          "name": "profile",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "consult_profiles_code_id_codes_id_fk": {
-          "name": "consult_profiles_code_id_codes_id_fk",
-          "tableFrom": "consult_profiles",
-          "tableTo": "codes",
-          "columnsFrom": [
-            "code_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -590,7 +525,8 @@
         "loveMarriage",
         "yearly2027",
         "diary2027",
-        "calendar2027"
+        "calendar2027",
+        "compat"
       ]
     },
     "public.review_verdict": {
