@@ -57,6 +57,13 @@
       "when": 1798239422740,
       "tag": "0007_compat",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798242893742,
+      "tag": "0008_consult",
+      "breakpoints": true
     }
   ]
 }

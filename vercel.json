@@ -5,6 +5,9 @@
   "framework": "vite",
   "outputDirectory": "dist",
   "functions": {
+    "api/code.ts": {
+      "maxDuration": 120
+    },
     "api/generate-pdf.ts": {
       "memory": 1024,
       "maxDuration": 120

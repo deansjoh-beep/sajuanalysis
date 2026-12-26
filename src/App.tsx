@@ -46,7 +46,6 @@ import { TaekilTabContent } from "./components/tabs/TaekilTabContent";
 import WelcomeTab from "./components/tabs/WelcomeTab";
 import ManseTab from "./components/tabs/ManseTab";
 import { useChatTabState, isTextMessage } from "./hooks/useChatTabState";
-import { isUnlimitedTestUser } from "./lib/chatUsage";
 import { useReportTabState } from "./hooks/useReportTabState";
 import { useTaekilTabState } from "./hooks/useTaekilTabState";
 import { useChatTabActions } from "./hooks/useChatTabActions";
@@ -92,8 +91,6 @@ const REPORTS_COMING_SOON = false;
 // 는 모두 전용 모듈로 분리됨. (App.tsx 슬림화)
 import { isAdminRoute, isReportMakerRoute, isPremiumE2EMode } from "./lib/routes";
 import {
-  calculateSajuForPerson,
-  sajuToolDeclaration,
   proxyGenerateContent,
   getPreferredGeminiModels,
 } from "./lib/geminiClient";
@@ -125,6 +122,10 @@ import { LoginModal } from "./components/auth/LoginModal";
 import { MemberButton } from "./components/auth/MemberButton";
 import { upsertMemberProfile, saveMemberSaju } from "./lib/memberStore";
 import { logoutMember, completeKakaoLogin } from "./lib/memberAuth";
+import { buildChatSaju } from "./lib/consult/profile";
+import { clearConsultCodes, rememberConsultCode, startConsultByBirth, startConsultByCode, type ConsultSession } from "./lib/consult/session";
+import { buildMyeongsikFromBirth, myeongsikMatches } from "./lib/buildMyeongsik";
+import { userDataToBirthForm } from "./components/BirthInputFields";
 
 const App: React.FC = () => {
   // 관리자 라우트 감지 (마운트 시 1회)
@@ -234,8 +235,6 @@ const App: React.FC = () => {
     setIsListening,
     voiceStatusMessage,
     setVoiceStatusMessage,
-    freeTurnsRemaining,
-    setFreeTurnsRemaining,
     activeCode,
     setActiveCode,
     activeChatRequestIdRef,
@@ -251,6 +250,10 @@ const App: React.FC = () => {
     isPrinting,
     setIsPrinting
   } = useReportTabState();
+
+  // 상담 중인 고객의 기본정보 — 상담 화면은 만세력 화면 상태(sajuResult)가 아니라 이것만 본다.
+  const [consult, setConsult] = useState<ConsultSession | null>(null);
+  const chatSaju = useMemo(() => (consult ? buildChatSaju(consult.myeongsik) : null), [consult]);
 
   const taekilState = useTaekilTabState(TAEKIL_CATEGORY_FORM_FIELDS);
   
@@ -394,6 +397,10 @@ const App: React.FC = () => {
   const handleReset = () => {
     if (window.confirm("상담을 종료하고 모든 입력 데이터를 삭제하시겠습니까? (이 작업은 되돌릴 수 없습니다)")) {
       clearStoredUserData();
+      clearConsultCodes();
+      activeChatRequestIdRef.current += 1;
+      setConsult(null);
+      setActiveCode(null);
       setUserData({ ...DEFAULT_USER_DATA });
       setMessages([]);
       setSajuResult([]);
@@ -536,6 +543,8 @@ const App: React.FC = () => {
       }
       setYongshinResult(yongshin);
       setGyeokResult(gyeok);
+      // 다른 사람의 정보로 바뀌면 상담은 처음 화면(정보 확인)부터 다시 시작한다
+      if (lastAnalyzedRef.current !== birthSignature(data)) closeConsult();
       lastAnalyzedRef.current = birthSignature(data);
 
       // 로그인한 회원이면 사주 프로필을 저장 → 개인화에 사용
@@ -615,8 +624,63 @@ const App: React.FC = () => {
     }
   };
 
+  const resetChat = () => {
+    activeChatRequestIdRef.current += 1;
+    setLoading(false);
+    setInput('');
+    setMessages([]);
+    preservedChatContextRef.current = [];
+    setBasicAskedByCategory({});
+    setAiSuggestionRequestCount(0);
+  };
+
+  const closeConsult = () => {
+    setConsult(null);
+    setActiveCode(null);
+    resetChat();
+  };
+
+  const openConsult = (session: ConsultSession) => {
+    resetChat();
+    setConsult(session);
+    setActiveCode(session.codeInfo);
+  };
+
+  /** 상담 시작 — 생년월일시로. 실패하면 화면에 보일 문장을 돌려준다. */
+  const handleConsultWithBirth = async (u: UserData): Promise<string | null> => {
+    const res = await startConsultByBirth(u);
+    if (res.ok === false) return res.message;
+    setUserData(u);
+    // 만세력 화면도 같은 정보로 맞춘다(같은 정보면 건너뜀)
+    if (birthSignature(u) !== lastAnalyzedRef.current) await runAnalysis(u, { silent: true });
+    openConsult(res.session);
+    return null;
+  };
+
+  /** 상담 시작 — 사주 코드로. 같은 사람의 상담 중이면 대화를 이어 간다. */
+  const handleConsultWithCode = async (code: string): Promise<string | null> => {
+    const res = await startConsultByCode(code);
+    if (res.ok === false) return res.message;
+    if (consult && myeongsikMatches(consult.myeongsik, res.session.myeongsik)) {
+      setConsult({ ...res.session, name: consult.name });
+      setActiveCode(res.session.codeInfo);
+      setMessages((prev) => [...prev, { role: 'model', text: '코드를 확인했습니다. 이어서 질문해 주세요.' }]);
+    } else {
+      openConsult(res.session);
+    }
+    return null;
+  };
+
   // 리포트 생성 완료 → 조회 탭으로 자동 이동, 코드 자동 조회(클릭 없이 표시)
   const handleReportReady = (code: string) => {
+    // 이 사주로 상담하면 방금 받은 코드(추가 질문 포함)를 이어 쓴다
+    try {
+      rememberConsultCode(buildMyeongsikFromBirth(userDataToBirthForm(userData)), code);
+      setConsult(null);
+      setActiveCode(null);
+    } catch {
+      // 코드는 화면에 보이므로 상담에서 직접 입력할 수 있다
+    }
     setLookupAutoCode(code);
     setActiveTab('lookup');
   };
@@ -634,9 +698,11 @@ const App: React.FC = () => {
     return pickRandomQuestions(pool, 3, exclude);
   };
 
+  const chatGender = consult ? (consult.myeongsik.gender === 'male' ? 'M' : 'F') : userData.gender;
+
   const getCurrentAgeGroup = () => {
     const currentYear = new Date().getFullYear();
-    const birthYear = parseInt(userData.birthYear);
+    const birthYear = consult?.myeongsik.birthYear ?? parseInt(userData.birthYear);
     const age = currentYear - birthYear + 1;
 
     if (age >= 70) return '70대↑';
@@ -650,7 +716,7 @@ const App: React.FC = () => {
 
   const getProfileCategoryQuestions = () => {
     const ageGroup = getCurrentAgeGroup();
-    const genderKey = userData.gender === 'M' ? '남' : '여';
+    const genderKey = chatGender === 'M' ? '남' : '여';
     const groupData = SUGGESTED_QUESTIONS[ageGroup as keyof typeof SUGGESTED_QUESTIONS];
     const genderData = groupData?.[genderKey as keyof typeof groupData];
     const categoryQuestions = genderData?.[selectedCategory as keyof typeof genderData] as string[] | undefined;
@@ -691,19 +757,19 @@ const App: React.FC = () => {
   };
 
   const generateDynamicSuggestions = useCallback(async () => {
-    if (activeTab !== 'chat' || sajuResult.length === 0 || guidelinesError) {
+    if (activeTab !== 'chat' || !consult || guidelinesError) {
       return;
     }
 
     const modeCategory = consultationMode === 'basic' ? basicSelectedCategory : selectedCategory;
     const ageGroup = getCurrentAgeGroup();
-    const genderText = userData.gender === 'M' ? '남성' : '여성';
+    const genderText = chatGender === 'M' ? '남성' : '여성';
     const alreadyAsked = consultationMode === 'basic' ? (basicAskedByCategory[basicSelectedCategory] || []) : [];
     const profileKey = [
       consultationMode,
       modeCategory,
       ageGroup,
-      userData.gender,
+      chatGender,
       refreshKey,
       'ai'
     ].join('::');
@@ -815,13 +881,11 @@ const App: React.FC = () => {
     }
   }, [
     activeTab,
-    sajuResult.length,
+    consult,
     guidelinesError,
     consultationMode,
     basicSelectedCategory,
     selectedCategory,
-    userData.gender,
-    userData.birthYear,
     basicAskedByCategory,
     refreshKey
   ]);
@@ -890,23 +954,16 @@ const App: React.FC = () => {
     });
   }, [user, isAdmin]);
 
-  // 테스트 명식(chatUsage.UNLIMITED_TEST_PROFILES, 가상 인물) 일치 시 무료 상담 한도 우회.
-  const unlimitedChatTester = isUnlimitedTestUser(userData);
-
-  const { handleSend, handleScenarioSelect, applyCode } = useChatSendAction({
+  const { handleSend, handleScenarioSelect } = useChatSendAction({
     input,
     loading,
-    guidelines,
-    guidelinesError,
-    sajuResult,
-    daeunResult,
-    yongshinResult,
-    gyeokResult,
-    birthYear: userData.birthYear,
-    userName: userData.name,
+    sajuResult: chatSaju?.sajuResult ?? [],
+    daeunResult: chatSaju?.daeunResult ?? [],
+    yongshinResult: chatSaju?.yongshinResult ?? null,
+    gyeokResult: chatSaju?.gyeokResult ?? null,
+    consult,
     messages,
     basicSelectedCategory,
-    setActiveTab,
     setInput,
     setRefreshKey,
     setMessages,
@@ -915,14 +972,8 @@ const App: React.FC = () => {
     activeChatRequestIdRef,
     consultationModeRef,
     preservedChatContextRef,
-    isAdmin,
-    preferredModels: getPreferredGeminiModels(),
-    sajuToolDeclaration,
-    calculateSajuForPerson,
     activeCode,
     setActiveCode,
-    setFreeTurnsRemaining,
-    unlimitedTester: unlimitedChatTester
   });
 
   const { handleGenerateReport } = useReportGenerationAction({
@@ -1346,6 +1397,12 @@ const App: React.FC = () => {
                   memberUid={user?.uid ?? null}
                   memberName={user?.displayName ?? null}
                   onRequestLogin={() => setLoginModalOpen(true)}
+                  onStartConsult={async (code) => {
+                    const message = await handleConsultWithCode(code);
+                    if (message) return message;
+                    setActiveTab('chat');
+                    return null;
+                  }}
                 />
               </Suspense>
             )
@@ -1400,9 +1457,15 @@ const App: React.FC = () => {
             <ChatTabContent
               consultationMode={consultationMode}
               switchConsultationMode={switchConsultationMode}
-              sajuResult={sajuResult}
-              yongshinResult={yongshinResult}
-              userName={userData.name}
+              consult={consult}
+              sajuResult={chatSaju?.sajuResult ?? []}
+              yongshinResult={chatSaju?.yongshinResult ?? null}
+              userData={userData}
+              hasBirthInfo={JSON.stringify(userData) !== JSON.stringify(DEFAULT_USER_DATA)}
+              currentSeoulYear={currentSeoulYear}
+              onStartWithBirth={handleConsultWithBirth}
+              onStartWithCode={handleConsultWithCode}
+              onCloseConsult={closeConsult}
               messages={messages}
               loading={loading}
               modeNotice={modeNotice}
@@ -1412,10 +1475,7 @@ const App: React.FC = () => {
               handleSend={handleSend}
               handleSuggestionClick={handleSuggestionClick}
               handleScenarioSelect={handleScenarioSelect}
-              applyCode={applyCode}
-              freeTurnsRemaining={freeTurnsRemaining}
               activeCode={activeCode}
-              unlimitedTester={unlimitedChatTester}
               handleVoiceInput={handleVoiceInput}
               isListening={isListening}
               voiceStatusMessage={voiceStatusMessage}

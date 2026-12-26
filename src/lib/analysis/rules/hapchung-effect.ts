@@ -6,7 +6,7 @@
  * §7.1.4 "성립한 충의 양쪽 지지 모두 세력 기여 ×0.5. 복수의 충에 걸려도 감쇠는 1회만."
  * §7.2   합·천간충·운 합충은 판정 불개입(태그는 기존 SajuAnalysis 로직 소관).
  */
-import { CHUNG_MAP, type PillarPos, type RulesInput } from './tables';
+import { CHUNG_MAP, type PillarPos, type RulesInput } from './tables.js';
 
 export type ChungEffect = {
   /** 인접 충(감쇠 적용) — 위치 쌍 */

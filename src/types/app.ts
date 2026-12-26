@@ -18,9 +18,7 @@ export interface UserData {
 
 /**
  * 입력 폼 기본값 — 임의의 중립 명식(실존 인물 아님).
- * ⚠️ 개인 명식이나 무제한 상담 테스트 명식(chatUsage.UNLIMITED_TEST_PROFILES)과
- * 절대 일치시키지 말 것 — 일치하면 기본값 그대로 상담하는 모든 방문자가
- * 무료 한도를 우회하게 되고, 개인 생년월일시가 사이트 기본값으로 노출된다.
+ * ⚠️ 개인 명식을 넣지 말 것 — 개인 생년월일시가 사이트 기본값으로 노출된다.
  */
 export const DEFAULT_USER_DATA: UserData = {
   name: '',

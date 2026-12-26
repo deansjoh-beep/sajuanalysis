@@ -19,6 +19,8 @@ import {
 import { getDb, isDbConfigured } from "./db/client.ts";
 import { CODE_PATTERN, normalizeCode, purgeByCode, purgeExpiredReports } from "./db/purge.ts";
 import { consumeFollowup, lookupCode, redeemGiftCode, saveReport } from "./db/code.ts";
+import { handleConsultStart, purgeExpiredConsultCodes } from "./db/consult.ts";
+import { handleConsultReply } from './db/consultReply.ts';
 import { getAdminStats, sampleReportsForReview, saveReview } from "./db/admin.ts";
 import { getFeedbackStats, submitFeedback } from "./db/feedback.ts";
 import { getSalesDashboard } from "./api/_lib/salesDashboard.ts";
@@ -679,8 +681,9 @@ async function startServer() {
         }
         const db = await getDb();
         const purged = await purgeExpiredReports(db);
-        console.log(`[purge-cron] expired reports purged: ${purged}`);
-        return res.status(200).json({ ok: true, expiredReportsPurged: purged });
+        const consultPurged = await purgeExpiredConsultCodes(db);
+        console.log(`[purge-cron] expired reports purged: ${purged}, consult codes purged: ${consultPurged}`);
+        return res.status(200).json({ ok: true, expiredReportsPurged: purged, expiredConsultCodesPurged: consultPurged });
       }
       const code = normalizeCode(raw);
       if (!CODE_PATTERN.test(code)) {
@@ -695,6 +698,32 @@ async function startServer() {
     } catch (error: any) {
       console.error('[code:lookup] failed:', error);
       return res.status(500).json({ error: 'CODE_API_FAILED', message: error?.message || 'lookup failed' });
+    }
+  });
+
+  app.post("/api/code/consult", expressRateLimit(codeLookupLimiter), async (req, res) => {
+    try {
+      if (!isDbConfigured()) {
+        return res.status(503).json({ error: 'DB_NOT_CONFIGURED' });
+      }
+      const out = await handleConsultStart(req.body || {}, await getDb());
+      return res.status(out.status).json(out.body);
+    } catch (error: any) {
+      console.error('[code:consult] failed:', error);
+      return res.status(500).json({ error: 'CODE_API_FAILED', message: error?.message || 'consult failed' });
+    }
+  });
+
+  app.post("/api/code/consult-reply", expressRateLimit(codeLookupLimiter), async (req, res) => {
+    try {
+      if (!isDbConfigured()) {
+        return res.status(503).json({ error: 'DB_NOT_CONFIGURED' });
+      }
+      const out = await handleConsultReply(req.body || {}, await getDb());
+      return res.status(out.status).json(out.body);
+    } catch (error: any) {
+      console.error('[code:consult-reply] failed:', error);
+      return res.status(500).json({ error: 'CODE_API_FAILED', message: error?.message || 'consult failed' });
     }
   });
 

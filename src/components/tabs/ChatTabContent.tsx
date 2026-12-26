@@ -11,17 +11,27 @@ import { buildMyeongsikCard } from '../../lib/chatDataSelectors';
 import { CHAT_SCENARIOS } from '../../constants/chatScenarios';
 import type { ChatMessage } from '../../hooks/useChatTabState';
 import type { ChatCodeInfo } from '../../lib/chatCodeClient';
-import { totalFollowupRemaining } from '../../lib/chatCodeClient';
-import { FREE_DAILY_LIMIT } from '../../lib/chatUsage';
+import type { ConsultStage } from '../../constants/guidelines/consulting-common';
+import { CONSULT_DAYS, CONSULT_NAME, NO_ACCESS, type ConsultAccess } from '../../lib/consult/plan';
+import { ConsultStart } from '../chat/ConsultStart';
+import type { ConsultSession } from '../../lib/consult/session';
+import type { UserData } from '../../types/app';
 
 type SuggestionSource = 'static' | 'dynamic' | 'fallback' | null;
 
 interface ChatTabContentProps {
   consultationMode: 'basic' | 'advanced';
   switchConsultationMode: (mode: 'basic' | 'advanced') => void;
+  /** 상담 중인 고객 — null이면 시작 화면(정보 확인·입력·코드) */
+  consult: ConsultSession | null;
   sajuResult: any[];
   yongshinResult: any | null;
-  userName: string;
+  userData: UserData;
+  hasBirthInfo: boolean;
+  currentSeoulYear: number;
+  onStartWithBirth: (u: UserData) => Promise<string | null>;
+  onStartWithCode: (code: string) => Promise<string | null>;
+  onCloseConsult: () => void;
   messages: ChatMessage[];
   loading: boolean;
   modeNotice: string | null;
@@ -32,11 +42,7 @@ interface ChatTabContentProps {
   handleSend: (overrideInput?: string) => void;
   handleSuggestionClick: (suggestion: string) => void;
   handleScenarioSelect: (scenarioId: string) => void;
-  applyCode: (code: string) => Promise<boolean>;
-  freeTurnsRemaining: number;
   activeCode: ChatCodeInfo | null;
-  /** 테스트 명식 일치 시 무료 한도 표시 대신 무제한 표기. */
-  unlimitedTester: boolean;
   // 음성
   handleVoiceInput: () => void;
   isListening: boolean;
@@ -60,12 +66,28 @@ interface ChatTabContentProps {
   setSelectedCategory: React.Dispatch<React.SetStateAction<string>>;
 }
 
+const STAGE_LABEL: Partial<Record<ConsultStage, string>> = { ask: '상황 파악', confirm: '핵심 확인', answer: '답변' };
+
+const accessText = (a: ConsultAccess): string | false => {
+  if (a.kind === 'questions') return `남은 질문 ${a.remaining}회`;
+  if (a.kind === 'none') return false;
+  if (!a.endsAt) return `${CONSULT_NAME} · 첫 상담부터 ${CONSULT_DAYS}일`;
+  const end = new Date(a.endsAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  return `${CONSULT_NAME} · ${end}까지`;
+};
+
 export const ChatTabContent: React.FC<ChatTabContentProps> = ({
   consultationMode,
   switchConsultationMode,
+  consult,
   sajuResult,
   yongshinResult,
-  userName,
+  userData,
+  hasBirthInfo,
+  currentSeoulYear,
+  onStartWithBirth,
+  onStartWithCode,
+  onCloseConsult,
   messages,
   loading,
   modeNotice,
@@ -75,10 +97,7 @@ export const ChatTabContent: React.FC<ChatTabContentProps> = ({
   handleSend,
   handleSuggestionClick,
   handleScenarioSelect,
-  applyCode,
-  freeTurnsRemaining,
   activeCode,
-  unlimitedTester,
   handleVoiceInput,
   isListening,
   voiceStatusMessage,
@@ -107,9 +126,35 @@ export const ChatTabContent: React.FC<ChatTabContentProps> = ({
   const questionBuilder = useQuestionBuilder(setInput);
 
   const onGoToOrder = () => {
-    setOrderProductType('premium');
+    // 상담 주제를 모르므로 상품을 정해 주지 않고 고르는 화면을 연다
+    setOrderProductType(null);
     setActiveTab('checkout');
   };
+
+  const access = activeCode?.access ?? NO_ACCESS;
+  const canConsult = access.kind !== 'none';
+  const usageText = [
+    activeCode && `코드 ${activeCode.code}`,
+    accessText(access),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  if (!consult) {
+    return (
+      <ChatTab tabTransition={TAB_TRANSITION} glassTabBgClass={GLASS_TAB_BG_CLASS}>
+        <div className="flex-1 overflow-y-auto p-4 md:p-6">
+          <ConsultStart
+            userData={userData}
+            hasBirthInfo={hasBirthInfo}
+            currentSeoulYear={currentSeoulYear}
+            onStartWithBirth={onStartWithBirth}
+            onStartWithCode={onStartWithCode}
+          />
+        </div>
+      </ChatTab>
+    );
+  }
 
   return (
     <ChatTab tabTransition={TAB_TRANSITION} glassTabBgClass={GLASS_TAB_BG_CLASS}>
@@ -120,21 +165,26 @@ export const ChatTabContent: React.FC<ChatTabContentProps> = ({
             {/* 상단 컨트롤 한 줄: 좌측 잔여 상태 + 우측 모드 토글 */}
             <div className="flex items-center justify-between gap-2 pb-1">
               <span className="text-[12px] text-ink-500">
-                {activeCode
-                  ? `코드 ${activeCode.code} · 후속 ${totalFollowupRemaining(activeCode)}회`
-                  : unlimitedTester
-                    ? '상담 무제한 (테스트)'
-                    : `무료 상담 ${freeTurnsRemaining}/${FREE_DAILY_LIMIT}회`}
+                {usageText}
               </span>
-              <div className="flex gap-1">
+              <div className="flex shrink-0 gap-1">
+                <button
+                  onClick={onCloseConsult}
+                  disabled={loading}
+                  className="px-3 py-1 min-h-[36px] text-[13px] text-ink-500 hover:text-ink-900 disabled:opacity-50"
+                >
+                  정보 바꾸기
+                </button>
                 <button
                   onClick={() => switchConsultationMode('basic')}
+                  disabled={loading}
                   className={`px-3 py-1 min-h-[36px] rounded-lg text-[13px] font-bold border ${consultationMode === 'basic' ? 'bg-ink-900 border-ink-900 text-paper-50' : 'bg-paper-50/75 border-ink-300/30 text-ink-700'}`}
                 >
                   초급자
                 </button>
                 <button
                   onClick={() => switchConsultationMode('advanced')}
+                  disabled={loading}
                   className={`px-3 py-1 min-h-[36px] rounded-lg text-[13px] font-bold border ${consultationMode === 'advanced' ? 'bg-ink-900 border-ink-900 text-paper-50' : 'bg-paper-50/75 border-ink-300/30 text-ink-700'}`}
                 >
                   고급자
@@ -148,14 +198,27 @@ export const ChatTabContent: React.FC<ChatTabContentProps> = ({
               </div>
             )}
 
-            {messages.length === 0 && (
-              openingCard ? (
+            {messages.length === 0 && openingCard && (
                 <div className="flex flex-col items-start space-y-3">
                   <SajuCard card={openingCard} />
-                  <p className="max-w-[96%] md:max-w-[92%] text-[14px] text-ink-600 px-1 leading-relaxed">
-                    {userName ? `${userName}님, ` : ''}무엇이 궁금하세요? 아래에서 골라보시거나 직접 물어보셔도 좋아요.
-                  </p>
-                  {questionBuilder.status === 'active' ? (
+                  <div className="max-w-[96%] md:max-w-[92%] space-y-1 px-1">
+                    <p className="text-[14px] text-ink-700 leading-relaxed">
+                      {consult.name ? `${consult.name}님, ` : ''}
+                      {canConsult
+                        ? '지금 고민하는 일을 편하게 적어 주세요. 몇 가지를 여쭤보고, 풀어야 할 문제의 핵심을 함께 확인한 뒤 답을 드립니다.'
+                        : '사주 정보를 정리했습니다.'}
+                    </p>
+                    <p className="text-[12px] text-ink-500 leading-relaxed">
+                      {!consult.codeInfo
+                        ? '지금은 사주 코드를 만들지 못했습니다. 구매하신 코드가 있으면 아래에 입력해 주세요.'
+                        : consult.issued
+                          ? `사주 코드 ${consult.codeInfo.code}가 발급되었습니다. 적어 두시면 다음에 생년월일을 다시 입력하지 않아도 됩니다.`
+                          : `사주 코드 ${consult.codeInfo.code}의 정보입니다.`}
+                    </p>
+                  </div>
+                  {!canConsult ? (
+                    <ChatGate gate={{ variant: access.kind === 'none' && access.ended ? 'pass_ended' : 'premium_required' }} onGoToOrder={onGoToOrder} onApplyCode={onStartWithCode} />
+                  ) : questionBuilder.status === 'active' ? (
                     <QuestionBuilderBlock builder={questionBuilder} />
                   ) : (
                     <>
@@ -182,25 +245,6 @@ export const ChatTabContent: React.FC<ChatTabContentProps> = ({
                     </>
                   )}
                 </div>
-              ) : (
-                // 사주 입력 없이 상담 탭에 직행한 경우 — 질문을 유도하지 말고 입력 화면으로 안내한다.
-                <div className="h-full flex flex-col items-center justify-center text-center px-6 space-y-5">
-                  <div className="space-y-2">
-                    <h3 className="font-serif text-[18px] font-bold text-ink-900">아직 사주 정보가 없습니다</h3>
-                    <p className="text-[14px] text-ink-500 leading-relaxed">
-                      생년월일시를 입력하시면 내 사주를 바탕으로
-                      <br />
-                      1:1 상담을 시작할 수 있습니다.
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => setActiveTab('free')}
-                    className="inline-flex min-h-[44px] items-center justify-center px-8 py-3 rounded-full bg-ink-900 text-paper-50 font-bold text-[14px] shadow-md hover:bg-ink-700 transition-all"
-                  >
-                    생년월일 입력하러 가기
-                  </button>
-                </div>
-              )
             )}
 
             {messages.map((msg, i) => {
@@ -231,13 +275,14 @@ export const ChatTabContent: React.FC<ChatTabContentProps> = ({
                       gate={msg.gate}
                       disabled={loading}
                       onGoToOrder={onGoToOrder}
-                      onApplyCode={applyCode}
+                      onApplyCode={onStartWithCode}
                     />
                   </div>
                 );
               }
               return (
                 <div key={i} className={`space-y-2 ${msg.role === 'user' ? 'flex flex-col items-end' : 'flex flex-col items-start'}`}>
+                  {msg.stage && STAGE_LABEL[msg.stage] && <span className="px-1 text-[12px] text-ink-500">{STAGE_LABEL[msg.stage]}</span>}
                   <div className={`max-w-[96%] md:max-w-[92%] p-4 md:p-5 rounded-2xl leading-relaxed shadow-sm text-[14px] ${
                     msg.role === 'user'
                       ? 'bg-ink-900 text-paper-50 rounded-tr-none'
@@ -246,7 +291,7 @@ export const ChatTabContent: React.FC<ChatTabContentProps> = ({
                     {renderChatPlainText(msg.text)}
                   </div>
 
-                  {msg.role === 'model' && i === messages.length - 1 && !loading && (suggestionsLoading || suggestionsError || suggestions.length > 0) && (
+                  {msg.role === 'model' && msg.stage !== 'ask' && i === messages.length - 1 && !loading && (suggestionsLoading || suggestionsError || suggestions.length > 0) && (
                     <div className="w-full max-w-[96%] md:max-w-[92%]">
                       <button
                         onClick={() => setShowInlineSuggestions((prev) => !prev)}
@@ -347,14 +392,14 @@ export const ChatTabContent: React.FC<ChatTabContentProps> = ({
             {loading && (
               <div className="flex items-center gap-3 px-5 py-2.5 rounded-full w-fit border bg-paper-50/80 border-ink-300/30">
                 <RefreshCw className="w-5 h-5 animate-spin text-brush-gold" />
-                <span className="text-[14px] text-ink-500">유아이가 분석 중입니다...</span>
+                <span className="text-[14px] text-ink-500">답변을 준비하고 있습니다. 20초쯤 걸릴 수 있습니다.</span>
               </div>
             )}
 
           </div>
 
-          {/* Input Area */}
-          <div className="p-2 border-t md:pb-4 border-ink-300/25 bg-paper-50/70">
+          {/* Input Area — 상담을 이용할 수 있는 코드만 */}
+          {canConsult && <div className="p-2 border-t md:pb-4 border-ink-300/25 bg-paper-50/70">
 
             <div className="max-w-4xl mx-auto relative">
               <input
@@ -394,7 +439,7 @@ export const ChatTabContent: React.FC<ChatTabContentProps> = ({
               </div>
             </div>
 
-          </div>
+          </div>}
         </div>
       </div>
     </ChatTab>

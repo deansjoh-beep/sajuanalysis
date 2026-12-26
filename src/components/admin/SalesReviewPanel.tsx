@@ -74,6 +74,7 @@ const PRODUCT_LABEL: Record<string, string> = {
   compat: '궁합',
   diary2027: '2027 종합 묶음·운세다이어리 단품',
   calendar2027: '2027 운세캘린더',
+  consult: '프리미엄 사주상담',
 };
 
 const REJECT_TAGS = ['형식 오류', '근거 부족', '톤 부적절', '금칙어 위반', '기타'];

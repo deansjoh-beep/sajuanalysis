@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { CONSULT_DAYS, CONSULT_NAME, CONSULT_SALE_START } from '../../lib/consult/plan';
 import type {
   SajuCardPayload,
   MyeongsikCardPayload,
@@ -247,55 +248,56 @@ export const SajuCard: React.FC<{ card: SajuCardPayload }> = ({ card }) => {
   }
 };
 
-/**
- * 게이트: 무료 소진(리포트 CTA + 코드 입력) 또는 후속질문 소진(재구매 CTA).
- */
+const GATE_TITLE: Record<GatePayload['variant'], string> = {
+  premium_required: `상담은 ${CONSULT_NAME}으로 이용하실 수 있습니다`,
+  pass_ended: '상담 이용 기간이 끝났습니다',
+  questions_exhausted: '리포트에 포함된 질문을 모두 사용했습니다',
+};
+const PASS_TEXT = `${CONSULT_NAME}은 첫 상담부터 ${CONSULT_DAYS}일 동안 횟수 제한 없이 상담하는 상품입니다. 상황을 먼저 여쭙고, 문제의 핵심을 함께 확인한 뒤 답을 드립니다.`;
+
+/** 상담을 이용할 수 없을 때의 안내. 상담 상품은 판매를 시작한 뒤에만 구매 버튼을 보여 준다. */
 export const ChatGate: React.FC<{
   gate: GatePayload;
   disabled?: boolean;
   onGoToOrder: () => void;
-  onApplyCode: (code: string) => Promise<boolean>;
+  /** 실패하면 화면에 보일 문장, 성공하면 null */
+  onApplyCode: (code: string) => Promise<string | null>;
 }> = ({ gate, disabled, onGoToOrder, onApplyCode }) => {
   const [code, setCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const isFree = gate.variant === 'free_exhausted';
-  const discount = gate.discountPercent ?? null;
+  const needsPurchase = gate.variant !== 'questions_exhausted';
 
   const submit = async () => {
     if (!code.trim() || submitting || disabled) return;
     setSubmitting(true);
     setError(null);
-    const ok = await onApplyCode(code.trim());
+    const message = await onApplyCode(code.trim());
     setSubmitting(false);
-    if (ok) setCode('');
-    else setError('코드를 확인해 주세요. (예: HW-3F9K2A)');
+    if (message) setError(message);
+    else setCode('');
   };
 
   return (
     <div className={CARD_SHELL}>
-      <div className={CARD_TITLE}>
-        {isFree ? '오늘의 무료 상담을 모두 사용했어요' : '후속 질문을 모두 사용했어요'}
-      </div>
+      <div className={CARD_TITLE}>{GATE_TITLE[gate.variant]}</div>
       <p className="text-[14px] text-ink-700 leading-relaxed">
-        {isFree
-          ? '더 깊은 풀이는 정밀 리포트에서 이어집니다. 내일 다시 무료 상담을 이용하실 수도 있어요.'
-          : '구매하신 후속 질문 3회를 모두 사용하셨어요. 리포트를 재구매하면 이어서 상담할 수 있습니다.'}
+        {gate.variant === 'questions_exhausted' && '주제 버튼은 계속 쓰실 수 있습니다. '}
+        {PASS_TEXT}
+        {!CONSULT_SALE_START && ' 지금은 판매를 준비하고 있습니다.'}
       </p>
-      <button
-        onClick={onGoToOrder}
-        className="mt-3 w-full min-h-[44px] rounded-xl text-[14px] font-bold bg-ink-900 text-paper-50 hover:bg-ink-700 transition-all"
-      >
-        {isFree
-          ? '리포트 보러 가기'
-          : discount
-            ? `재구매 ${discount}% 할인 리포트 보기`
-            : '리포트 재구매하기'}
-      </button>
+      {CONSULT_SALE_START && (
+        <button
+          onClick={onGoToOrder}
+          className="mt-3 w-full min-h-[44px] rounded-xl text-[14px] font-bold bg-ink-900 text-paper-50 hover:bg-ink-700 transition-all"
+        >
+          {gate.discountPercent ? `재구매 ${gate.discountPercent}% 할인으로 상담 신청하기` : '상담 신청하기'}
+        </button>
+      )}
 
-      {isFree && (
+      {needsPurchase && (
         <div className="mt-3 pt-3 border-t border-ink-300/25">
-          <div className="text-[12px] text-ink-500 mb-1.5">이미 코드가 있으신가요?</div>
+          <div className="text-[12px] text-ink-500 mb-1.5">구매하고 받은 코드가 있으신가요?</div>
           <div className="flex gap-2">
             <input
               value={code}

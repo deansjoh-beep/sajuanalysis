@@ -7,14 +7,14 @@
  * 가중치·트리거 구조는 참고 서비스의 "인생 100년" 뷰를 골격으로 삼되, 규칙 엔진 출력에 맞게
  * 전부 다시 계산한다(동일 수치를 목표로 하지 않는다).
  */
-import { analyzeByRules, type RulesInput, type RulePillar } from './rules';
+import { analyzeByRules, type RulesInput, type RulePillar } from './rules/index.js';
 import {
   STEM_ELEMENT, PRODUCES, PRODUCED_BY, CONTROLS, CONTROLLED_BY,
   HIDDEN_STEM_DAYS, COLD_BRANCHES, HOT_BRANCHES, type Ohaeng,
-} from './rules/tables';
-import { calculateDeity, getCheoneulGuiin, isChung, isHyeong, getYukhap, hanjaToHangul } from '../../utils/saju';
-import { getYearPillarsForRange } from '../seoulDateGanji';
-import type { MyeongsikParams } from '../buildMyeongsik';
+} from './rules/tables.js';
+import { calculateDeity, getCheoneulGuiin, isChung, isHyeong, getYukhap, hanjaToHangul } from '../../utils/saju.js';
+import { getYearPillarsForRange } from '../seoulDateGanji.js';
+import type { MyeongsikParams } from '../buildMyeongsik.js';
 
 export type LifeIndexKey = 'wealth' | 'love' | 'career' | 'health';
 

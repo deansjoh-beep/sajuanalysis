@@ -26,7 +26,7 @@ try {
   const en = await client.query<{ v: string }>('SELECT unnest(enum_range(NULL::product))::text AS v');
   const values = en.rows.map((r) => r.v);
   console.log(`product 값: ${values.join(', ')}`);
-  for (const v of ['diary2027', 'calendar2027', 'compat']) console.log(`  ${v}: ${values.includes(v) ? '있음' : '없음'}`);
+  for (const v of ['diary2027', 'calendar2027', 'compat', 'consult']) console.log(`  ${v}: ${values.includes(v) ? '있음' : '없음'}`);
   await client.query('ROLLBACK');
 } finally {
   await client.end();

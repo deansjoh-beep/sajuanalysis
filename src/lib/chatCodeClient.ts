@@ -1,9 +1,9 @@
 /**
- * 사주 코드 조회 + 후속 질문 차감 클라이언트 헬퍼.
- *
- * 상담 챗에서 코드 보유자는 자유 질문 1건당 followup 1회를 차감한다(구매당 3회).
- * 시나리오 버튼 턴은 차감하지 않는다. 서버 API(api/code.ts · server.ts)와 통신.
+ * 사주 코드 형식 + 상담 답변 요청 클라이언트 헬퍼. 서버 API(api/code.ts · server.ts)와 통신.
+ * 코드로 상담을 시작하는 일은 lib/consult/session.ts가 맡는다.
  */
+import type { ConsultStage } from '../constants/guidelines/consulting-common';
+import { NO_ACCESS, type ConsultAccess } from './consult/plan';
 
 /** 코드 입력 검증 패턴(하이픈 선택): 예 HW-3F9K2A. */
 export const CODE_INPUT_PATTERN = /^[A-Za-z0-9]{2}-?[A-Za-z0-9]{6}$/;
@@ -16,29 +16,15 @@ export function normalizeCode(raw: string): string {
     .replace(/^([A-Z0-9]{2})([A-Z0-9]{6})$/, '$1-$2');
 }
 
-export interface ChatCodeOrder {
-  orderId: string;
-  product: string;
-  status: string;
-  followupRemaining: number;
-}
-
 export interface ChatCodeInfo {
   code: string; // 정규화된 코드
-  orders: ChatCodeOrder[];
+  access: ConsultAccess;
   newYearDiscountPercent: number | null;
 }
 
 export interface LookupResponse {
   ok: boolean;
   info?: ChatCodeInfo;
-  error?: string;
-  message?: string;
-}
-
-export interface FollowupResponse {
-  ok: boolean;
-  remaining: number;
   error?: string;
   message?: string;
 }
@@ -59,54 +45,51 @@ export async function lookupCodeClient(rawCode: string): Promise<LookupResponse>
         message: data?.message || '코드를 찾을 수 없습니다. 다시 확인해 주세요.',
       };
     }
-    const orders: ChatCodeOrder[] = Array.isArray(data.orders)
-      ? data.orders.map((o: any) => ({
-          orderId: o.orderId,
-          product: o.product,
-          status: o.status,
-          followupRemaining: Math.max(0, Number(o.followupRemaining) || 0),
-        }))
-      : [];
     return {
       ok: true,
-      info: { code, orders, newYearDiscountPercent: data.newYearDiscountPercent ?? null },
+      info: { code, access: data.consultAccess ?? NO_ACCESS, newYearDiscountPercent: data.newYearDiscountPercent ?? null },
     };
   } catch {
     return { ok: false, error: 'NETWORK', message: '조회 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.' };
   }
 }
 
-/** 후속 질문 1회 차감. 429 FOLLOWUP_EXHAUSTED / TOO_MANY_REQUESTS를 error 코드로 구분. */
-export async function consumeFollowupClient(code: string, orderId: string): Promise<FollowupResponse> {
+export interface ConsultReplyRequest {
+  code: string;
+  name: string;
+  mode: 'basic' | 'advanced';
+  /** 앞 대화 (이번 질문 제외) */
+  history: Array<{ role: 'user' | 'model'; text: string }>;
+  /** 답을 주지 않고 상황·핵심을 물은 답변이 이어진 횟수 */
+  clarifyStreak: number;
+  /** 이 상담에서 이미 계산한 다른 사람 — 서버에 저장하지 않아 매번 함께 보낸다 */
+  people: unknown[];
+  /** 서버가 정리해 준 상담 노트 */
+  note: string | null;
+  question?: string;
+  topicId?: string;
+  cardSummary?: string;
+}
+
+export type ConsultReplyResponse =
+  | { ok: true; text: string; stage: ConsultStage; note: string | null; charged: boolean; people: unknown[]; access: ConsultAccess }
+  | { ok: false; error: string; message: string };
+
+/** 상담 답변 요청. 자격 확인과 횟수 차감은 서버가 한다. */
+export async function requestConsultReply(body: ConsultReplyRequest): Promise<ConsultReplyResponse> {
   try {
-    const res = await fetch('/api/code/followup', {
+    const res = await fetch('/api/code/consult-reply', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code, orderId }),
+      body: JSON.stringify(body),
     });
     const data = await res.json().catch(() => ({}));
-    if (res.ok && data?.ok) {
-      return { ok: true, remaining: Math.max(0, Number(data.remaining) || 0) };
-    }
-    return {
-      ok: false,
-      error: data?.error || 'FOLLOWUP_FAILED',
-      message: data?.message || '후속 질문 처리 중 오류가 발생했습니다.',
-      remaining: Math.max(0, Number(data?.remaining) || 0),
-    };
+    if (res.ok && data?.ok) return data;
+    return { ok: false, error: data?.error || `HTTP_${res.status}`, message: data?.message || '답변을 받지 못했습니다. 잠시 후 다시 시도해 주세요.' };
   } catch {
-    return { ok: false, error: 'NETWORK', message: '네트워크 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.', remaining: 0 };
+    return { ok: false, error: 'NETWORK', message: '네트워크 오류로 답변을 받지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.' };
   }
 }
 
-/** followup이 남은 첫 주문을 고른다(차감 대상). 없으면 null. */
-export function pickConsumableOrder(info: ChatCodeInfo | null): ChatCodeOrder | null {
-  if (!info) return null;
-  return info.orders.find((o) => o.followupRemaining > 0) ?? null;
-}
-
-/** 코드에 남은 followup 총합. */
-export function totalFollowupRemaining(info: ChatCodeInfo | null): number {
-  if (!info) return 0;
-  return info.orders.reduce((n, o) => n + o.followupRemaining, 0);
-}
+/** 지금 직접 질문할 수 있는지 */
+export const canAsk = (a: ConsultAccess): boolean => a.kind === 'pass' || (a.kind === 'questions' && a.remaining > 0);

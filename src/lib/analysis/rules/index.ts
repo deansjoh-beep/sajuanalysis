@@ -8,15 +8,15 @@
  * 전 단계 결정론(§1.2.2) — 동일 명식은 언제나 동일 출력.
  * 확신 표기: provisional이 아니라 자평 표준 판정이다(§1.1.3, standard: 'japyeong').
  */
-import { detectChungEffect, type ChungEffect } from './hapchung-effect';
-import { scoreStrength, type StrengthScore } from './strength-score';
-import { classifyStrength, type StrengthClass } from './strength-class';
-import { assessJohoo, type JohooResult } from './johoo';
-import { determineGyeok, type GyeokResult } from './gyeok';
-import { decideYongshin, type YongshinRules } from './yongshin';
-import { STEM_ELEMENT, type PillarPos, type RulesInput } from './tables';
+import { detectChungEffect, type ChungEffect } from './hapchung-effect.js';
+import { scoreStrength, type StrengthScore } from './strength-score.js';
+import { classifyStrength, type StrengthClass } from './strength-class.js';
+import { assessJohoo, type JohooResult } from './johoo.js';
+import { determineGyeok, type GyeokResult } from './gyeok.js';
+import { decideYongshin, type YongshinRules } from './yongshin.js';
+import { STEM_ELEMENT, type PillarPos, type RulesInput } from './tables.js';
 
-export type { RulesInput, RulePillar } from './tables';
+export type { RulesInput, RulePillar } from './tables.js';
 
 export type RulesAnalysis = {
   /** §1.1.1 채택 유파 선언 — 자평명리 표준 */

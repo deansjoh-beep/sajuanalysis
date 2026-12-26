@@ -401,21 +401,16 @@ describe('리포트 지침 중복 제거 검증', () => {
 // ─── 4. 프롬프트 조립 검증 ────────────────────────────────────────────────────
 describe('buildConsultingSystemInstruction 프롬프트 조립', () => {
   const baseParams = {
-    isFirstMessage: false,
-    latestUserMessage: '재물운을 알고 싶어요.',
     userName: '테스트',
     sajuContext: DUMMY_SAJU_CONTEXT,
     daeunContext: DUMMY_DAEUN_CONTEXT,
     todayDayPillar: DUMMY_DAY_PILLAR,
-    currentYearPillar: DUMMY_YEAR_PILLAR,
     nearbyDayPillars: DUMMY_NEARBY_DAY_PILLARS,
-    nearbyYearPillars: DUMMY_NEARBY_YEAR_PILLARS,
   };
 
   test('일진 달력(어제/오늘/내일/모레) 값이 프롬프트에 그대로 주입됨', () => {
     const prompt = buildConsultingSystemInstruction({
       ...baseParams,
-      mode: 'basic',
       modeSpecificGuideline: `${CONSULTING_GUIDELINE}\n\n${BASIC_CONSULTING_GUIDELINE}`,
     });
     expect(prompt).toContain('계해(癸亥)');
@@ -428,7 +423,6 @@ describe('buildConsultingSystemInstruction 프롬프트 조립', () => {
     const modeSpecificGuideline = `${CONSULTING_GUIDELINE}\n\n${BASIC_CONSULTING_GUIDELINE}`;
     const prompt = buildConsultingSystemInstruction({
       ...baseParams,
-      mode: 'basic',
       modeSpecificGuideline,
     });
     // CONSULTING_GUIDELINE 핵심 구문
@@ -439,7 +433,6 @@ describe('buildConsultingSystemInstruction 프롬프트 조립', () => {
     const modeSpecificGuideline = `${CONSULTING_GUIDELINE}\n\n${BASIC_CONSULTING_GUIDELINE}`;
     const prompt = buildConsultingSystemInstruction({
       ...baseParams,
-      mode: 'basic',
       modeSpecificGuideline,
     });
     // BASIC_CONSULTING_GUIDELINE 핵심 구문
@@ -450,7 +443,6 @@ describe('buildConsultingSystemInstruction 프롬프트 조립', () => {
     const modeSpecificGuideline = `${CONSULTING_GUIDELINE}\n\n${ADVANCED_CONSULTING_GUIDELINE}`;
     const prompt = buildConsultingSystemInstruction({
       ...baseParams,
-      mode: 'advanced',
       modeSpecificGuideline,
     });
     // ADVANCED_CONSULTING_GUIDELINE 핵심 구문 (한자 병기)
@@ -462,7 +454,6 @@ describe('buildConsultingSystemInstruction 프롬프트 조립', () => {
     const modeSpecificGuideline = `${CONSULTING_GUIDELINE}\n\n${BASIC_CONSULTING_GUIDELINE}`;
     const prompt = buildConsultingSystemInstruction({
       ...baseParams,
-      mode: 'basic',
       modeSpecificGuideline,
     });
     expect(prompt).toContain(DUMMY_SAJU_CONTEXT);
@@ -472,12 +463,10 @@ describe('buildConsultingSystemInstruction 프롬프트 조립', () => {
   test('basic vs advanced: 두 모드의 프롬프트가 서로 다름', () => {
     const basicPrompt = buildConsultingSystemInstruction({
       ...baseParams,
-      mode: 'basic',
       modeSpecificGuideline: `${CONSULTING_GUIDELINE}\n\n${BASIC_CONSULTING_GUIDELINE}`,
     });
     const advancedPrompt = buildConsultingSystemInstruction({
       ...baseParams,
-      mode: 'advanced',
       modeSpecificGuideline: `${CONSULTING_GUIDELINE}\n\n${ADVANCED_CONSULTING_GUIDELINE}`,
     });
     expect(basicPrompt).not.toBe(advancedPrompt);

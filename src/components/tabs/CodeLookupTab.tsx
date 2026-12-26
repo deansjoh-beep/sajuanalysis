@@ -1,4 +1,5 @@
 import { SUPPORT_EMAIL, SUPPORT_REPLY_TIME } from '../../constants/support';
+import { CONSULT_DAYS, CONSULT_NAME, CONSULT_PRODUCT } from '../../lib/consult/plan';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { TAB_TRANSITION } from '../../constants/styles';
@@ -98,6 +99,7 @@ const PRODUCT_LABEL: Record<string, string> = {
   diary2027: '2027 신년운세 종합 묶음',
   diary2027Solo: '2027 운세다이어리',
   calendar2027: '2027 운세캘린더',
+  [CONSULT_PRODUCT]: CONSULT_NAME,
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -501,6 +503,7 @@ export default function CodeLookupTab({
   memberUid,
   memberName,
   onRequestLogin,
+  onStartConsult,
 }: {
   initialCode?: string;
   onWriteReview?: (source: ReviewSource) => void;
@@ -509,7 +512,11 @@ export default function CodeLookupTab({
   /** 로그인한 회원의 표시 이름 — PDF 저장 파일명에만 쓰인다(서버로 전송하지 않음) */
   memberName?: string | null;
   onRequestLogin?: () => void;
+  /** 이 코드로 상담 시작 — 실패하면 보일 문장을 돌려준다 */
+  onStartConsult?: (code: string) => Promise<string | null>;
 } = {}) {
+  const [consultBusy, setConsultBusy] = useState(false);
+  const [consultError, setConsultError] = useState<string | null>(null);
   const [codeInput, setCodeInput] = useState('');
   const [code, setCode] = useState('');
   const [result, setResult] = useState<LookupResult | null>(null);
@@ -649,7 +656,7 @@ export default function CodeLookupTab({
     if (!result || result.giftPending || !result.myeongsik) return null;
     return (
       result.orders.find(
-        (o) => o.status === 'paid' && !isDiaryProduct(o.product) && !result.reports.some((r) => r.product === o.product),
+        (o) => o.status === 'paid' && !isDiaryProduct(o.product) && o.product !== CONSULT_PRODUCT && !result.reports.some((r) => r.product === o.product),
       ) ?? null
     );
   }, [result]);
@@ -905,6 +912,23 @@ export default function CodeLookupTab({
                     <p className="text-[12px] text-ink-500 mt-1">
                       대운수 {result.myeongsik.daeunsu} · {result.myeongsik.daeunDirection === 'forward' ? '순행' : '역행'}
                     </p>
+                    {onStartConsult && (
+                      <button
+                        onClick={async () => {
+                          setConsultBusy(true);
+                          setConsultError(null);
+                          const message = await onStartConsult(code);
+                          if (!message) return;
+                          setConsultError(message);
+                          setConsultBusy(false);
+                        }}
+                        disabled={consultBusy}
+                        className="mt-3 px-5 py-2.5 rounded-xl bg-ink-900 text-paper-50 text-[14px] font-bold disabled:opacity-40"
+                      >
+                        {consultBusy ? '불러오는 중...' : '이 사주로 상담하기'}
+                      </button>
+                    )}
+                    {consultError && <p className="mt-2 text-[14px] text-rose-600">{consultError}</p>}
                   </div>
                 )}
                 <div className="space-y-2">
@@ -915,7 +939,9 @@ export default function CodeLookupTab({
                         <p className="text-[12px] text-ink-500">
                           {isDiaryProduct(o.product)
                             ? (STATUS_LABEL[o.status] ?? o.status)
-                            : `${STATUS_LABEL[o.status] ?? o.status} · 후속 질문 ${o.followupRemaining}회 남음`}
+                            : o.product === CONSULT_PRODUCT
+                              ? o.status === 'refunded' ? STATUS_LABEL.refunded : `첫 상담부터 ${CONSULT_DAYS}일`
+                              : `${STATUS_LABEL[o.status] ?? o.status}${o.followupRemaining > 0 ? ` · 상담 질문 ${o.followupRemaining}회 남음` : ''}`}
                         </p>
                       </div>
                       <p className="text-[12px] text-ink-500">{new Date(o.createdAt).toLocaleDateString('ko-KR')}</p>

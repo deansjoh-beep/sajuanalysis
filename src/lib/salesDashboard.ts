@@ -34,6 +34,7 @@ export const PRODUCT_LABEL: Record<string, string> = {
   diary2027: '2027 종합 묶음',
   diary2027Solo: '2027 운세다이어리 단품',
   calendar2027: '2027 운세캘린더',
+  consult: '프리미엄 사주상담',
 };
 const KIND_SKU: Record<string, string> = { PDF: 'diary2027', DRY: 'diary2027Solo', CAL: 'calendar2027' };
 const LEDGER_PRODUCTS = ['diary2027', 'calendar2027'];
