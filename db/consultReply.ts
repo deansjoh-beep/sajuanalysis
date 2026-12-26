@@ -8,10 +8,10 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { Db } from './client.js';
 import { consumeFollowup, releaseFollowup, startConsultPass } from './code.js';
-import { loadConsult, type ConsultResponse } from './consult.js';
+import { CONSULT_CLOSED, loadConsult, type ConsultResponse } from './consult.js';
 import { getScenarioById } from '../src/constants/chatScenarios.js';
 import { PERSON_TOOL, calculateSajuForPerson } from '../src/lib/consult/personTool.js';
-import { activePass, FREE_CLARIFY_LIMIT, isActiveOrder } from '../src/lib/consult/plan.js';
+import { activePass, CONSULT_OPEN, FREE_CLARIFY_LIMIT, isActiveOrder } from '../src/lib/consult/plan.js';
 import { buildConsultPrompt } from '../src/lib/consult/prompt.js';
 import { parseConsultReply, type ConsultReply } from '../src/lib/consult/reply.js';
 import { buildGanjiCorrection, buildYearGanjiMap, findYearGanjiMismatches } from '../src/lib/ganjiValidation.js';
@@ -134,6 +134,7 @@ export async function handleConsultReply(
   generate: Generate = generateWithClaude,
   now: Date = new Date(),
 ): Promise<ConsultResponse> {
+  if (!CONSULT_OPEN) return CONSULT_CLOSED;
   const topic = body.topicId ? getScenarioById(String(body.topicId)) : undefined;
   const question = topic ? topic.seedQuestion : String(body.question || '').trim();
   if (!question || (body.topicId && !topic)) {

@@ -15,7 +15,8 @@ interface WelcomeFooterProps {
   recommendedPosts: BlogPostLite[];
   onPostClick: (post: BlogPostLite) => void;
   onOpenBlog: () => void;
-  onOpenChat: () => void;
+  /** 없으면 상담 카드를 숨긴다 */
+  onOpenChat?: () => void;
   onOpenFree: () => void;
   /** 약관·정책 링크 → 가이드 서브페이지로 이동 */
   onOpenPolicy: (page: 'terms' | 'privacy' | 'refund') => void;
@@ -54,20 +55,22 @@ export function WelcomeFooter({
             </h3>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <button
-              onClick={onOpenChat}
-              className="group text-left rounded-2xl border border-ink-300/25 bg-paper-50/60 p-5 md:p-6 hover:bg-paper-50/80 hover:-translate-y-0.5 transition-all"
-            >
-              <p className="text-[10px] tracking-widest uppercase text-brush-gold font-bold mb-1">
-                Conversation
-              </p>
-              <p className="font-serif font-bold text-[15px] md:text-[16px] text-ink-900 mb-1">
-                1:1 상담으로 물어보기
-              </p>
-              <p className="text-[12px] text-ink-500 leading-relaxed">
-                구체적인 고민을 글로 풀어 답을 받습니다.
-              </p>
-            </button>
+            {onOpenChat && (
+              <button
+                onClick={onOpenChat}
+                className="group text-left rounded-2xl border border-ink-300/25 bg-paper-50/60 p-5 md:p-6 hover:bg-paper-50/80 hover:-translate-y-0.5 transition-all"
+              >
+                <p className="text-[10px] tracking-widest uppercase text-brush-gold font-bold mb-1">
+                  Conversation
+                </p>
+                <p className="font-serif font-bold text-[15px] md:text-[16px] text-ink-900 mb-1">
+                  1:1 상담으로 물어보기
+                </p>
+                <p className="text-[12px] text-ink-500 leading-relaxed">
+                  구체적인 고민을 글로 풀어 답을 받습니다.
+                </p>
+              </button>
+            )}
             <button
               onClick={onOpenFree}
               className="group text-left rounded-2xl border border-ink-300/25 bg-paper-50/60 p-5 md:p-6 hover:bg-paper-50/80 hover:-translate-y-0.5 transition-all"

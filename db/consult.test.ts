@@ -3,11 +3,14 @@ import { PGlite } from '@electric-sql/pglite';
 import { drizzle, type PgliteDatabase } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { handleConsultStart, purgeExpiredConsultCodes } from './consult.ts';
 import { purgeByCode } from './purge.ts';
 import * as schema from './schema.ts';
 import { codes, consultProfiles, orders, reports, usageEvents, type MyeongsikParams } from './schema.ts';
+
+// 상담을 연 상태를 시험한다. 닫힌 상태는 consultClosed.test.ts
+vi.mock('../src/lib/consult/plan.ts', async (original) => ({ ...(await original<object>()), CONSULT_OPEN: true }));
 
 const myeongsik: MyeongsikParams = {
   pillars: { year: '戊辰', month: '壬戌', day: '己卯', hour: '辛未' },

@@ -1,3 +1,4 @@
+import { CONSULT_OPEN } from '../../lib/consult/plan';
 import { motion } from 'motion/react';
 import { useRef } from 'react';
 import { TAB_TRANSITION } from '../../constants/styles';
@@ -126,7 +127,7 @@ export default function WelcomeTab({
               recommendedPosts={recommendedPosts}
               onPostClick={onPostClick}
               onOpenBlog={onOpenBlog}
-              onOpenChat={() => setActiveTab('chat')}
+              onOpenChat={CONSULT_OPEN ? () => setActiveTab('chat') : undefined}
               onOpenFree={() => setActiveTab('free')}
               onOpenPolicy={onOpenPolicy}
             />
