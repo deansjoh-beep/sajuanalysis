@@ -30,6 +30,7 @@ import {
 } from './promptBuilders';
 import { getYearlyFortuneTargetYear, isYearlyFortuneProduct } from './yearlyFortuneProducts';
 import { buildSajuAnalysis, type SajuAnalysis } from './analysis/schema';
+import { toSolarBirthDate } from './manseryeok/lunar';
 import { sajuAnalysisToPromptContext } from './analysis/promptContext';
 import type { ReportInputData, ReportSection, DaeunBlock, LifeEvent, ProductType } from './premiumOrderStore';
 
@@ -475,7 +476,7 @@ export const assemblePremiumReportPrompt = (
     : '없음';
 
   // 현재 나이 계산
-  const birthYear = parseInt(inputData.birthDate.split('-')[0]);
+  const birthYear = toSolarBirthDate(inputData.birthDate, inputData.isLunar, inputData.isLeap).year;
   const currentAge = currentYearPillar.year - birthYear;
 
   // 오늘 날짜 (서울 기준) — AI가 "올해" 기준연도를 정확히 인식하도록 명시
