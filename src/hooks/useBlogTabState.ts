@@ -17,6 +17,7 @@ import {
 import { getDownloadURL, listAll, ref, uploadBytes } from 'firebase/storage';
 import type { BlogPost } from '../constants/blog';
 import { db, storage } from '../firebase';
+import { BLOG_HOME } from '../lib/blogHome';
 import { BLOG_LIST_META, REVIEWS_META, SITE_META, blogPostMeta, blogPostPath, parseBlogPath } from '../lib/blogRoutes';
 import { BlogMediaAsset } from '../components/BlogMediaLibrary';
 import { useBlogAdminActions } from './useBlogAdminActions';
@@ -90,7 +91,7 @@ export const useBlogTabState = ({
   const [selectedBlogPost, setSelectedBlogPost] = useState<BlogPost | null>(null);
   const [blogPosts, setBlogPosts] = useState<BlogPost[]>([]);
   const [pendingPostId, setPendingPostId] = useState<string | null>(() => parseBlogPath(window.location.pathname).postId);
-  const [blogCategory, setBlogCategory] = useState<string>('전체');
+  const [blogCategory, setBlogCategory] = useState<string>(BLOG_HOME);
   const [showAdminGate, setShowAdminGate] = useState(false);
   const [isAddingPost, setIsAddingPost] = useState(false);
   const [isEditingPost, setIsEditingPost] = useState<BlogPost | null>(null);
@@ -696,6 +697,7 @@ export const useBlogTabState = ({
   const openBlogList = () => {
     setPendingPostId(null);
     setSelectedBlogPost(null);
+    setBlogCategory(BLOG_HOME);
     setActiveTab('blog');
   };
 
