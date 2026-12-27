@@ -1,0 +1,31 @@
+/* 고민별 소개 페이지. 색과 단추는 index.html 과 같다 */
+:root{--wood:#1C0F0C;--line:#4A322B;--soft:#E3D3CA;--gold:#FFB25C;--tan:#F7912F;--paper:#F8F4F0;--red:#A9403A}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--wood);color:#fff;font:16px/1.8 'Noto Sans KR',sans-serif;word-break:keep-all;overflow-x:clip}
+h1,h2,p,ul,dl,dd{margin:0;padding:0}ul{list-style:none}a{color:inherit;text-underline-offset:4px}
+h1,h2{font-weight:800;letter-spacing:-.02em;line-height:1.34}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.go{display:flex;align-items:center;justify-content:center;min-height:58px;padding:10px 18px;border-radius:12px;background:var(--tan);color:var(--wood);font-size:18px;font-weight:800;text-decoration:none;text-align:center}
+.go:hover{filter:brightness(1.08)}
+.hero{position:relative;min-height:min(100svh,820px);display:flex;align-items:flex-end;overflow:hidden}
+.hero>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 12%}
+.hero::after{content:'';position:absolute;inset:auto 0 0;height:62%;background:linear-gradient(rgba(28,15,12,0),rgba(28,15,12,.88) 46%,var(--wood) 82%)}
+.hero::before{content:"";position:absolute;z-index:1;inset:0 0 auto;height:110px;background:linear-gradient(rgba(28,15,12,.8),rgba(28,15,12,0))}
+.logo{position:absolute;z-index:2;left:14px;top:10px;padding:10px;font-size:18px;font-weight:700;text-decoration:none}
+.say{position:relative;z-index:1;width:100%;padding:0 24px 30px;display:grid;gap:12px}
+.say h1{font-size:clamp(29px,8vw,38px)}.say small{font-size:13px;color:var(--soft);text-align:center}
+.who{color:var(--gold);font-size:14px;font-weight:700}.lead{color:var(--soft)}
+main{background:var(--paper);color:var(--wood);padding:52px 20px 44px}
+main>*{max-width:640px;margin:0 auto 52px}main h2{font-size:23px;margin-bottom:14px}
+main p+p{margin-top:12px}main p+.go{margin-top:24px}
+dl>div{padding:18px 0;border-top:1px solid #E2D5CC}dt{font-size:18px;font-weight:700}dd{margin-top:4px}
+main nav ul{display:flex;flex-wrap:wrap;gap:8px}main nav a{display:flex;align-items:center;min-height:50px;padding:0 18px;border-radius:10px;background:#EFE4DB;font-weight:700;text-decoration:none}main nav a:hover{text-decoration:underline}
+main .note{margin-bottom:0;font-size:13px;color:#6B5850}
+footer{color:var(--soft);font-size:14px;line-height:1.6}footer .band{max-width:1180px;margin:0 auto;padding:36px 24px 48px;display:grid;gap:12px}
+footer nav{display:flex;flex-wrap:wrap;gap:4px 20px}footer nav a{padding:10px 0}
+@media(min-width:900px){
+.hero{min-height:640px;height:min(100svh,760px);align-items:center}.hero>img{inset:0 auto 0 0;width:50%;object-position:50% 14%}
+.hero::after{inset:0 auto 0 0;width:50.5%;height:auto;background:linear-gradient(90deg,rgba(28,15,12,0) 65%,var(--wood) 99%)}
+.logo{left:38px;top:16px}.say{margin-left:50%;width:50%;max-width:560px;padding:32px 40px 32px 32px;gap:18px}.say h1{font-size:clamp(36px,3.4vw,48px)}.lead{font-size:18px}
+main{padding-top:76px}
+}
