@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { BirthInputFields, type BirthDraft } from './BirthInputFields';
 import { COMPAT_RELATIONSHIPS, type CompatRelationship } from '../lib/analysis/compat';
 
@@ -15,10 +16,13 @@ export function CompatInputFields({
   value,
   onChange,
   currentSeoulYear,
+  told,
 }: {
   value: CompatPartnerForm;
   onChange: (v: CompatPartnerForm) => void;
   currentSeoulYear: number;
+  /** 상대의 생일을 이미 받았으면 입력 칸 대신 보여 줄 것 */
+  told?: ReactNode;
 }) {
   return (
     <div className="space-y-5">
@@ -45,13 +49,15 @@ export function CompatInputFields({
         <p className="text-[14px] font-bold text-ink-900" aria-hidden="true">상대의 생년월일시</p>
         <p className="text-[12px] text-ink-500 leading-relaxed">
           상대에게 알리고 허락을 받은 정보만 입력해 주세요. 리포트를 만드는 데만 쓰고 저장하지 않습니다.
-          태어난 시간을 모르면 ‘생시를 몰라요’를 선택하시면 됩니다.
+          {!told && ' 태어난 시간을 모르면 ‘생시를 몰라요’를 선택하시면 됩니다.'}
         </p>
-        <BirthInputFields
-          value={value.birth}
-          onChange={(birth) => onChange({ ...value, birth })}
-          currentSeoulYear={currentSeoulYear}
-        />
+        {told ?? (
+          <BirthInputFields
+            value={value.birth}
+            onChange={(birth) => onChange({ ...value, birth })}
+            currentSeoulYear={currentSeoulYear}
+          />
+        )}
       </fieldset>
     </div>
   );

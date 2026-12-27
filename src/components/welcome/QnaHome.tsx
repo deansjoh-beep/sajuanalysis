@@ -22,6 +22,12 @@ type View =
   | ({ k: 'form'; who: 'me' | 'you' } & Asked)
   | ({ k: 'answer'; a: Answer } & Asked);
 
+/**
+ * 다른 화면에 다녀와도 잊지 않을 것. 이 창의 메모리에만 두고 저장하지 않는다.
+ * 구매 화면에서 뒤로 가면 읽던 대답을, 메뉴로 돌아오면 첫 질문을 보여 준다.
+ */
+let kept: { views: View[]; at: number; partner: UserData | null; answered: Set<TopicId>; told: boolean } | null = null;
+
 const engine = () => import('../../lib/landing/answers');
 const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
 const toBirth = (u: UserData): Birth => {
@@ -214,14 +220,20 @@ export function QnaHome({ userData, setUserData, currentSeoulYear, onBuy, footer
 }) {
   // 휴대폰의 뒤로 가기가 사이트를 나가지 않고 앞 단계로 가도록 단계마다 방문 기록을 하나씩 쌓는다.
   // 기록에는 순번만 넣는다(질문과 생년월일은 넣지 않는다).
-  const [{ views, at }, setFlow] = useState<{ views: View[]; at: number }>({ views: [{ k: 'home' }], at: 0 });
-  const [partner, setPartner] = useState<UserData | null>(null);
+  const known = JSON.stringify(userData) !== JSON.stringify(DEFAULT_USER_DATA);
+  // 입력 정보를 지웠으면 기억하던 대답도 버린다
+  const [past] = useState(() => (known ? kept : null));
+  const [{ views, at }, setFlow] = useState<{ views: View[]; at: number }>(() => {
+    const { qna, buying } = window.history.state ?? {};
+    return past && !buying && past.views[qna] ? { views: past.views, at: qna } : { views: [{ k: 'home' }], at: 0 };
+  });
+  const [partner, setPartner] = useState<UserData | null>(past?.partner ?? null);
   const [note, setNote] = useState('');
   const box = useRef<HTMLDivElement>(null);
   const moved = useRef(false);
   /** 이번 방문에 생일을 넣었으면 다음 질문부터는 다시 묻지 않는다 */
-  const told = useRef(false);
-  const answered = useRef(new Set<TopicId>());
+  const told = useRef(past?.told ?? false);
+  const answered = useRef(past?.answered ?? new Set<TopicId>());
   const loading = useRef(false);
   const view = views[at];
 
@@ -247,7 +259,10 @@ export function QnaHome({ userData, setUserData, currentSeoulYear, onBuy, footer
     return () => clearTimeout(id);
   }, [note]);
 
-  const known = JSON.stringify(userData) !== JSON.stringify(DEFAULT_USER_DATA);
+  useEffect(() => {
+    kept = { views, at, partner, answered: answered.current, told: told.current };
+  }, [views, at, partner]);
+
   const go = (next: View) => {
     if (next.k === 'answer') answered.current.add(next.topic);
     moved.current = true;
@@ -397,7 +412,10 @@ export function QnaHome({ userData, setUserData, currentSeoulYear, onBuy, footer
         born={topic === 'match' && partner ? `${birthLine(userData)}, 상대는 ${birthLine(partner)}` : birthLine(userData)}
         next={[...NEXT[topic], ...TOPIC_IDS].filter((id, i, all) => id !== topic && !answered.current.has(id) && all.indexOf(id) === i).slice(0, 3)}
         onAsk={(id) => start(id, TOPICS[id].q, false)}
-        onBuy={(id) => onBuy(id, { interest: q, ...(topic === 'match' && partner ? { partner } : {}) })}
+        onBuy={(id) => {
+          window.history.pushState({ qna: at + 1, buying: true }, '');
+          onBuy(id, { interest: q, ...(topic === 'match' && partner ? { partner } : {}) });
+        }}
         onEdit={() => go({ k: 'form', who: 'me', topic, q, typed })}
         onHome={home}
       />

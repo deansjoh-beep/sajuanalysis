@@ -166,6 +166,13 @@ const App: React.FC = () => {
   const [checkoutAsk, setCheckoutAsk] = useState<CheckoutAsk | null>(null);
   const [lookupAutoCode, setLookupAutoCode] = useState<string | null>(null);
   const [guideSubPage, setGuideSubPage] = useState<"main" | "privacy" | "terms" | "refund" | "about" | "contact" | "taekil">("main");
+  // 첫 화면의 대답에서 구매로 온 손님이 뒤로 가면 읽던 대답으로 돌려보낸다(QnaHome이 단계를 기억한다).
+  useEffect(() => {
+    if (activeTab !== 'checkout') return;
+    const back = (e: PopStateEvent) => { if (typeof e.state?.qna === 'number' && !e.state.buying) setActiveTab('welcome'); };
+    window.addEventListener('popstate', back);
+    return () => window.removeEventListener('popstate', back);
+  }, [activeTab]);
   const isDarkMode = false;
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
   // 후기 작성 진입점 — reviews.sourcePage로 저장돼 동선별 유입을 집계하는 근거가 된다.
