@@ -3,7 +3,7 @@
  * 별점과 날짜는 여기서만 정한다: 모델은 이 사실에 맞는 문장만 쓰고, 달마다 붙는 별점 줄은 코드가 찍는다.
  * 별점 규칙(monthStars)은 다이어리(scripts/diary/writer/facts.ts)와 같은 함수라 묶음 안에서 서로 어긋나지 않는다.
  */
-import KoreanLunarCalendar from 'korean-lunar-calendar';
+import { toSolarBirthDate } from '../manseryeok/lunar.js';
 import type { SajuAnalysis } from '../analysis/schema';
 import { buildProfile, daeunTimeline, type Natal } from './profile';
 import { ganjiOfYear, KO, sipsin, STEMS, BRANCHES, type DayResult, type Element, type Rating } from './sajucal';
@@ -30,10 +30,7 @@ export function monthStars(days: DayResult[], w: Record<Element, number>): { sta
 /** 음력 생일 → 양력(한국 음력) */
 export function toSolarBirth(date: string, isLunar: boolean, isLeap: boolean): string {
   if (!isLunar) return date;
-  const [y, m, d] = date.split('-').map(Number);
-  const c = new KoreanLunarCalendar();
-  if (!c.setLunarDate(y, m, d, isLeap)) throw new Error('음력 날짜 변환 실패');
-  const s = c.getSolarCalendar();
+  const s = toSolarBirthDate(date, isLunar, isLeap);
   return `${s.year}-${String(s.month).padStart(2, '0')}-${String(s.day).padStart(2, '0')}`;
 }
 

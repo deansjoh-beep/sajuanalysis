@@ -1,4 +1,5 @@
 import { buildSajuAnalysis } from './analysis/schema.js';
+import { toSolarBirthDate } from './manseryeok/lunar.js';
 import type { BirthFormInput } from './runReportGeneration.js';
 
 /**
@@ -50,7 +51,8 @@ export function buildMyeongsikFromBirth(input: BirthFormInput): MyeongsikParams 
     gender: input.gender === 'M' ? 'male' : 'female',
     daeunsu: analysis.daeun[0]?.startAge ?? 0,
     daeunDirection: forward ? 'forward' : 'backward',
-    birthYear: Number(input.dateStr.slice(0, 4)),
+    // 대운 연도 계산에 쓰이므로 양력 출생연도(음력 11~12월생은 이듬해가 될 수 있다)
+    birthYear: toSolarBirthDate(input.dateStr, input.isLunar, input.isLeap ?? false).year,
     timeUnknown: input.unknownTime,
   };
 }

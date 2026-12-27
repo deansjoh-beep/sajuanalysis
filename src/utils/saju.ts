@@ -1,4 +1,4 @@
-import { Solar, Lunar } from 'lunar-javascript';
+import { Solar } from 'lunar-javascript';
 import { DateTime } from 'luxon';
 import { getDeityLocalizedInterpretation, getCareerExpression } from '../constants/deityInterpretation.js';
 import {
@@ -6,6 +6,7 @@ import {
   JIEQI_BOUNDARY_HOURS,
   getKstNormalizationOffsetMinutes,
 } from '../lib/manseryeok/policy.js';
+import { toSolarBirthDate } from '../lib/manseryeok/lunar.js';
 import { analyzeGyeokYongshin, toLegacyGyeok } from '../lib/analysis/gyeokyongshin.js';
 
 export const hanjaToHangul: Record<string, string> = {
@@ -61,23 +62,9 @@ export const hiddenStems: Record<string, string[]> = {
   '亥': ['무', '갑', '임'],     // 戊7일, 甲5일, 壬18일
 };
 
-const getSolarFromBirthInput = (
-  dateTime: DateTime,
-  isLunar: boolean,
-  isLeap: boolean
-) => {
-  if (isLunar) {
-    return Lunar.fromYmdHms(
-      dateTime.year,
-      isLeap ? -dateTime.month : dateTime.month,
-      dateTime.day,
-      dateTime.hour,
-      dateTime.minute,
-      dateTime.second
-    ).getSolar();
-  }
-
-  return Solar.fromYmdHms(
+/** 양력 벽시계 → lunar-javascript Solar. 음력 입력은 이미 양력으로 바뀐 뒤여야 한다. */
+const toSolar = (dateTime: DateTime) =>
+  Solar.fromYmdHms(
     dateTime.year,
     dateTime.month,
     dateTime.day,
@@ -85,7 +72,6 @@ const getSolarFromBirthInput = (
     dateTime.minute,
     dateTime.second
   );
-};
 
 /**
  * 연주(年柱)·월주(月柱)를 출생 '실제 순간' 기준으로 산출한다.
@@ -100,15 +86,10 @@ const getSolarFromBirthInput = (
  * 경계가 실제 절입 시각과 일치한다. 시주(진태양시 시辰)·일주는 종전 계산을 그대로 쓴다.
  *
  * 절기 기준 산출(연·월주, 대운 방향·대운수)에 공통으로 쓰인다.
- * @param localDateTime 진태양시 보정 '전'의 KST 벽시계(표준시·서머타임 정규화는 이미 반영됨)
+ * @param localDateTime 진태양시 보정 '전'의 양력 KST 벽시계(표준시·서머타임 정규화는 이미 반영됨)
  */
-const getBeijingInstant = (
-  localDateTime: DateTime,
-  isLunar: boolean,
-  isLeap: boolean
-) => {
-  // 실제 양력 벽시계(KST). 음력 입력이면 양력으로 변환.
-  const solarKst = getSolarFromBirthInput(localDateTime, isLunar, isLeap);
+const getBeijingInstant = (localDateTime: DateTime) => {
+  const solarKst = toSolar(localDateTime);
   // KST 벽시계 → 실제 UTC 순간
   const realUtcMs =
     Date.UTC(
@@ -340,7 +321,8 @@ export const getSajuData = (
   longitude?: number,
   latitude?: number
 ) => {
-  const [year, month, day] = dateStr.split('-').map(Number);
+  // 음력은 여기서 먼저 양력으로 바꾼다. 아래 시각 보정(자정 넘김·서머타임 판정)은 모두 양력 날짜 기준.
+  const { year, month, day } = toSolarBirthDate(dateStr, isLunar, isLeap);
   let [hour, minute] = unknownTime ? [12, 0] : timeStr.split(':').map(Number);
 
   let localDateTime = DateTime.fromObject({ year, month, day, hour, minute }, { zone: timezone });
@@ -357,7 +339,7 @@ export const getSajuData = (
   }
 
   const trueSolarDateTime = applyTrueSolarTime(localDateTime, longitude);
-  const adjustedSolar = getSolarFromBirthInput(trueSolarDateTime, isLunar, isLeap);
+  const adjustedSolar = toSolar(trueSolarDateTime);
 
   const lunar = adjustedSolar.getLunar();
   const eightChar = lunar.getEightChar();
@@ -374,7 +356,7 @@ export const getSajuData = (
   
   // Phase 1-1 수정: 연·월주는 절기 경계가 실제 절입 시각과 일치하도록 출생 실제 순간
   // (진태양시 보정 전) 기준으로 재산출한다. 일·시주는 진태양시 기준 eightChar를 유지.
-  const { beijingEightChar } = getBeijingInstant(localDateTime, isLunar, isLeap);
+  const { beijingEightChar } = getBeijingInstant(localDateTime);
   const pillars = [
     { title: '년주', char: beijingEightChar.getYear() },
     { title: '월주', char: beijingEightChar.getMonth() },
@@ -650,7 +632,8 @@ export const getDaeunData = (
   longitude?: number,
   latitude?: number
 ) => {
-  const [year, month, day] = dateStr.split('-').map(Number);
+  // 음력은 여기서 먼저 양력으로 바꾼다. 아래 시각 보정(자정 넘김·서머타임 판정)은 모두 양력 날짜 기준.
+  const { year, month, day } = toSolarBirthDate(dateStr, isLunar, isLeap);
   const [rawHour, rawMinute] = timeStr.split(':').map(Number);
   const hour = unknownTime ? 12 : rawHour;
   const minute = unknownTime ? 0 : rawMinute;
@@ -665,11 +648,7 @@ export const getDaeunData = (
   }
   // Phase 1-1 수정: 대운 방향(연간 음양)·시작 월주·대운수를 모두 출생 실제 순간(베이징 프레임)
   // 기준으로 산출한다. getSajuData의 연·월주 수정과 일관성을 맞춰 입춘/절 경계 부근 모순을 제거.
-  const { realUtcMs, birthSolarYear, beijingLunar, beijingEightChar } = getBeijingInstant(
-    localDateTime,
-    isLunar,
-    isLeap
-  );
+  const { realUtcMs, birthSolarYear, beijingLunar, beijingEightChar } = getBeijingInstant(localDateTime);
 
   const yearStem = beijingEightChar.getYear().charAt(0);
   const isYangYear = yinYangMap[yearStem] === '+';
