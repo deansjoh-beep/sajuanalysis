@@ -44,7 +44,15 @@ test.describe('문답형 첫 화면', () => {
     await page.locator('.buy button.main').click();
     await expect(page.getByRole('heading', { name: '직업·재물운 리포트' })).toBeVisible();
     await expect(page.getByLabel('가장 알고 싶은 것 (선택)')).toHaveValue('내년에 이직해도 괜찮을까요');
+    // 이미 넣은 생일은 한 줄로 보여 주고, 고칠 때만 칸을 펼친다
+    await expect(page.getByText(/^양력 1990년 3월 15일/)).toBeVisible();
+    await expect(page.locator('select')).toHaveCount(0);
+    await page.getByRole('button', { name: '내 생년월일시 고치기' }).click();
     await expect(page.locator('select').first()).toHaveValue('1990');
+    // 뒤로 가면 읽던 대답이 그대로 있다
+    await page.goBack();
+    await expect(page.locator('.ans')).toBeVisible();
+    await expect(page.locator('.me')).toContainText('내년에 이직해도 괜찮을까요');
   });
 
   test('궁합은 두 사람을 차례로 묻고 상대 정보도 구매 화면에 채운다', async ({ page }) => {
@@ -56,8 +64,12 @@ test.describe('문답형 첫 화면', () => {
     await page.locator('form.birth button.main').click();
     await expect(page.locator('.ans')).toContainText('사이입니다');
     await page.locator('.buy button.main').click();
-    await expect(page.locator('select').nth(0)).toHaveValue('1990');
+    await expect(page.getByText(/^양력 1990년 3월 15일/)).toBeVisible();
+    await expect(page.getByRole('group', { name: '상대의 생년월일시' })).toContainText('양력 1988년 7월 20일');
+    await page.getByRole('button', { name: '상대의 생년월일시 고치기' }).click();
     await expect(page.getByRole('group', { name: '상대의 생년월일시' }).locator('select').first()).toHaveValue('1988');
+    await page.getByRole('button', { name: '읽던 대답으로 돌아가기' }).click();
+    await expect(page.locator('.ans')).toContainText('사이입니다');
   });
 
   test('대답 뒤에 다음 질문을 고르면 생일을 다시 묻지 않는다', async ({ page }) => {

@@ -2,7 +2,6 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { loadTossPayments, ANONYMOUS } from '@tosspayments/tosspayments-sdk';
 import { TAB_TRANSITION } from '../../constants/styles';
-import { PaperBackground } from '../welcome/PaperBackground';
 import type { ReportSection } from '../../lib/premiumOrderStore';
 import type { BirthFormInput, ReportAskInput } from '../../lib/runReportGeneration';
 import { buildMyeongsikFromBirth } from '../../lib/buildMyeongsik';
@@ -26,7 +25,9 @@ import { PHONE_RE, toDiaryFields, type DiaryFormFields } from '../../lib/diary/o
 
 const LazyReportGenerationProgress = lazy(() => import('../report/ReportGenerationProgress'));
 
-const PAPER_CARD = 'rounded-3xl border border-ink-300/30 bg-white shadow-sm';
+// 첫 화면(qna.css)과 같은 종이색과 글꼴
+const PAPER_CARD = 'rounded-3xl bg-[#fffaf0] shadow-sm';
+const TITLE = "font-['Song_Myung','Nanum_Myeongjo',serif] text-[#5b3a21]";
 
 // 무료 개방 여부(FREE_OPEN)와 상품별 개방 여부(PRODUCT_ACCESS)는 모두 db/productAccess.ts가 단일
 // 소스다. FREE_OPEN을 false로 바꾸면 아래 토스 결제 경로가 활성화되고, 서버의 무료 발급 API도
@@ -156,7 +157,7 @@ function CheckoutDone({
   return (
     <div className="space-y-6">
       <section className={`${PAPER_CARD} p-6 space-y-3`}>
-        <h3 className="font-serif text-[18px] font-bold text-ink-900">리포트가 발급되었습니다</h3>
+        <h3 className={`${TITLE} text-[22px]`}>리포트가 발급되었습니다</h3>
         <p className="text-[14px] text-ink-700 leading-relaxed">
           아래 <strong className="font-bold text-ink-900">사주 코드</strong>가 리포트의 유일한 열쇠입니다.{' '}
           <strong className="font-bold text-ink-900">복사 버튼으로 지금 저장해 두세요.</strong> 리포트는
@@ -245,6 +246,18 @@ function CheckoutDone({
   );
 }
 
+/** 첫 화면에서 이미 알려 준 생년월일시 한 줄 */
+function Told({ text, label, onEdit }: { text: string; label: string; onEdit: () => void }) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#f6efdc] px-4 py-3">
+      <p className="text-[16px] font-bold text-[#5b3a21] leading-relaxed">{text}</p>
+      <button type="button" aria-label={label} onClick={onEdit} className="shrink-0 min-h-[44px] px-2 text-[14px] text-[#5b3a21] underline underline-offset-4">
+        고치기
+      </button>
+    </div>
+  );
+}
+
 // ─── 메인 탭 ────────────────────────────────────────────────────────────────
 
 type Step = 'select' | 'birth' | 'pay' | 'confirming' | 'done' | 'error';
@@ -297,12 +310,18 @@ export default function CheckoutTab({
   // 가장 알고 싶은 것·가장 큰 고민 — 선택 입력, 리포트 프롬프트에만 사용.
   const [interest, setInterest] = useState(initialAsk?.interest ?? '');
   const [concern, setConcern] = useState('');
+  // 첫 화면에서 생일을 넣고 온 손님에게는 같은 칸을 다시 펼치지 않는다. '고치기'를 누르면 펼친다.
+  const [fromAnswer] = useState(Boolean(initialAsk));
+  // '입력 정보 지우기'처럼 밖에서 생일이 바뀌면 접어 둔 것을 풀어 다시 확인하게 한다
+  const [given, setGiven] = useState(initialAsk ? userData : null);
+  const folded = given === userData;
+  const [partnerFolded, setPartnerFolded] = useState(Boolean(initialAsk?.partner));
   // 궁합 리포트 전용 — 상대와의 관계·생년월일시. 전역 userData와 섞이지 않게 이 화면에만 둔다.
   const [partner, setPartner] = useState<CompatPartnerForm>(initialAsk?.partner ? { ...EMPTY_PARTNER, birth: initialAsk.partner } : EMPTY_PARTNER);
   // 코드 안내 메일 수신 주소 — 선택 입력. 서버는 발송 직후 폐기(저장·로그 없음).
   const [email, setEmail] = useState('');
   // 신년운세에 포함된 운세캘린더 — 밤에 개별 제작해 메일로 보내므로 이름·휴대폰·이메일과 동의를 받는다.
-  const [name, setName] = useState('');
+  const [name, setName] = useState(initialAsk ? userData.name : '');
   const [phone, setPhone] = useState('');
   const [agree, setAgree] = useState(false);
   const [age14, setAge14] = useState(false);
@@ -552,17 +571,13 @@ export default function CheckoutTab({
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: -20 }}
       transition={TAB_TRANSITION}
-      className="absolute inset-0 overflow-y-auto hide-scrollbar bg-paper-50"
+      className="absolute inset-0 overflow-y-auto hide-scrollbar bg-[#f6efdc] break-keep"
       data-theme="light"
     >
-      <div className="sticky top-0 left-0 w-full h-screen pointer-events-none -mb-[100vh]">
-        <PaperBackground />
-      </div>
-
       <div className="relative px-4 py-10 md:py-14 md:px-10">
         <div className="max-w-3xl mx-auto space-y-6">
           <header className="text-center space-y-3 pt-2 pb-2">
-            <h2 className="font-serif text-[28px] md:text-[36px] font-bold text-ink-900 leading-tight">리포트 받기</h2>
+            <h2 className={`${TITLE} text-[30px] md:text-[38px] leading-tight`}>리포트 받기</h2>
             <p className="text-[14px] text-ink-500 leading-relaxed">
               {FREE_OPEN
                 ? '지금은 무료로 개방 중입니다. 발급되는 사주 코드로 리포트를 열람합니다.'
@@ -585,7 +600,7 @@ export default function CheckoutTab({
             <div className="space-y-8">
               {CATALOG_GROUPS.map((g) => (
             <section key={g.id} className="space-y-3">
-            <h3 className="font-serif text-[18px] font-bold text-ink-900">{g.title}</h3>
+            <h3 className={`${TITLE} text-[22px]`}>{g.title}</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {visibleCatalog(g.id).map((p) => {
                 const open = isOpen(p);
@@ -603,7 +618,7 @@ export default function CheckoutTab({
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <p className="font-serif text-[18px] font-bold text-ink-900">{p.label}</p>
+                      <p className={`${TITLE} text-[21px]`}>{p.label}</p>
                       {open ? (
                         FREE_OPEN && (
                           <span className="shrink-0 rounded-full bg-seal/10 text-seal text-[12px] font-bold px-2.5 py-1">
@@ -644,25 +659,35 @@ export default function CheckoutTab({
           {!paymentBlocked && step === 'birth' && catalogItem && (
             <section className={`${PAPER_CARD} p-6 space-y-5`}>
               <div className="flex items-center justify-between">
-                <h3 className="font-serif text-[18px] font-bold text-ink-900">{catalogItem.orderName}</h3>
+                <h3 className={`${TITLE} text-[22px]`}>{catalogItem.orderName}</h3>
                 <button onClick={() => setStep('select')} className="text-[12px] text-ink-500 underline">
                   상품 변경
                 </button>
               </div>
               <p className="text-[14px] text-ink-500 leading-relaxed">
-                생년월일과 태어난 시간을 확인해 주세요. 사이트에서 이미 입력하셨다면 그대로 채워져
-                있습니다. 여기서 입력한 정보는 만세력에서도 그대로 쓰이고,{' '}
+                {folded
+                  ? '앞에서 알려 주신 생년월일시로 만들어 드립니다. 맞는지만 확인해 주세요. 이 정보는 만세력에서도 그대로 쓰이고, '
+                  : '생년월일과 태어난 시간을 확인해 주세요. 사이트에서 이미 입력하셨다면 그대로 채워져 있습니다. 여기서 입력한 정보는 만세력에서도 그대로 쓰이고, '}
                 {withCalendar
                   ? '리포트와 운세캘린더를 만드는 데 쓰입니다. 보관하는 정보는 다음 단계에서 동의를 받습니다.'
                   : '리포트를 만드는 데 쓰입니다. 로그인하셨다면 다음에 다시 쓰실 수 있게 계정에 저장됩니다.'}
               </p>
 
               {isCompat && <p className="text-[14px] font-bold text-ink-900">내 생년월일시</p>}
-              <BirthInputFields value={userData} onChange={setUserData} currentSeoulYear={currentSeoulYear} />
+              {folded ? (
+                <Told text={birthSummary(userData)} label="내 생년월일시 고치기" onEdit={() => setGiven(null)} />
+              ) : (
+                <BirthInputFields value={userData} onChange={setUserData} currentSeoulYear={currentSeoulYear} />
+              )}
 
               {isCompat && (
                 <div className="border-t border-ink-300/20 pt-4">
-                  <CompatInputFields value={partner} onChange={setPartner} currentSeoulYear={currentSeoulYear} />
+                  <CompatInputFields
+                    value={partner}
+                    onChange={setPartner}
+                    currentSeoulYear={currentSeoulYear}
+                    told={partnerFolded ? <Told text={birthSummary(partner.birth)} label="상대의 생년월일시 고치기" onEdit={() => setPartnerFolded(false)} /> : undefined}
+                  />
                 </div>
               )}
 
@@ -694,7 +719,7 @@ export default function CheckoutTab({
                 </p>
               </div>
 
-              <button onClick={goPay} className="px-5 py-2.5 rounded-xl bg-[#432a18] text-paper-50 text-[14px] font-bold">
+              <button onClick={goPay} className="w-full min-h-[52px] px-5 rounded-xl bg-[#5b3a21] text-paper-50 text-[16px] font-bold">
                 {FREE_OPEN ? '다음' : `결제 단계로 (${won(catalogItem.price)})`}
               </button>
               <p className="text-[12px] text-ink-500 leading-relaxed">
@@ -708,6 +733,11 @@ export default function CheckoutTab({
                 )}
                 에 동의한 것으로 봅니다.
               </p>
+              {fromAnswer && (
+                <button type="button" onClick={() => window.history.back()} className="min-h-[44px] text-[14px] text-ink-500 underline underline-offset-4">
+                  읽던 대답으로 돌아가기
+                </button>
+              )}
             </section>
           )}
 
@@ -715,7 +745,7 @@ export default function CheckoutTab({
           {!paymentBlocked && step === 'pay' && catalogItem && (
             <section className={`${PAPER_CARD} p-6 space-y-4`}>
               <div className="flex items-center justify-between">
-                <h3 className="font-serif text-[18px] font-bold text-ink-900">{catalogItem.orderName}</h3>
+                <h3 className={`${TITLE} text-[22px]`}>{catalogItem.orderName}</h3>
                 <span className="text-[14px] font-bold text-ink-900">{FREE_OPEN ? '무료' : won(payPrice)}</span>
               </div>
               {withCalendar && (
@@ -829,7 +859,7 @@ export default function CheckoutTab({
                   <button
                     onClick={() => void requestFree()}
                     disabled={busy || emailInvalid}
-                    className="w-full px-5 py-3 rounded-xl bg-[#432a18] text-paper-50 text-[14px] font-bold disabled:opacity-40"
+                    className="w-full min-h-[52px] px-5 rounded-xl bg-[#5b3a21] text-paper-50 text-[16px] font-bold disabled:opacity-40"
                   >
                     {busy ? '발급 중...' : '무료로 리포트 받기'}
                   </button>
@@ -852,7 +882,7 @@ export default function CheckoutTab({
                   <button
                     onClick={() => void requestPay()}
                     disabled={busy || codeBusy || emailInvalid}
-                    className="w-full px-5 py-3 rounded-xl bg-[#432a18] text-paper-50 text-[14px] font-bold disabled:opacity-40"
+                    className="w-full min-h-[52px] px-5 rounded-xl bg-[#5b3a21] text-paper-50 text-[16px] font-bold disabled:opacity-40"
                   >
                     {busy ? '결제창 여는 중...' : `${won(payPrice)} 결제하기`}
                   </button>
