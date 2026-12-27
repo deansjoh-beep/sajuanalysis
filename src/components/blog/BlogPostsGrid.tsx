@@ -7,6 +7,8 @@ import { blogPostPath } from '../../lib/blogRoutes';
 interface BlogPostsGridProps {
   posts: BlogPost[];
   isAdmin: boolean;
+  /** 첫 화면용 — PC 는 세 칸, 휴대폰은 작은 사진이 왼쪽에 붙는 한 줄 */
+  compact?: boolean;
   selectedPostIds: Set<string>;
   stripRichText: (content: string) => string;
   onPostClick: (post: BlogPost) => void;
@@ -17,7 +19,7 @@ interface BlogPostsGridProps {
 
 const PAPER_CARD_SHADOW = '0 1px 0 rgba(168, 138, 74, 0.1), 0 12px 28px -14px rgba(58, 53, 48, 0.14)';
 
-export const BlogPostsGrid: React.FC<BlogPostsGridProps> = ({ posts, isAdmin, selectedPostIds, stripRichText, onPostClick, onStartEditPost, onDeletePost, onToggleSelect }) => {
+export const BlogPostsGrid: React.FC<BlogPostsGridProps> = ({ posts, isAdmin, compact = false, selectedPostIds, stripRichText, onPostClick, onStartEditPost, onDeletePost, onToggleSelect }) => {
   if (posts.length === 0) {
     return (
       <div className="text-center py-24 space-y-2">
@@ -28,7 +30,7 @@ export const BlogPostsGrid: React.FC<BlogPostsGridProps> = ({ posts, isAdmin, se
   }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
+    <div className={compact ? 'grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-6' : 'grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8'}>
       {posts.map((post, index) => {
         const excerpt = post.excerpt?.trim() || stripRichText(post.content).slice(0, 140);
         const selected = selectedPostIds.has(post.id);
@@ -39,13 +41,13 @@ export const BlogPostsGrid: React.FC<BlogPostsGridProps> = ({ posts, isAdmin, se
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45, delay: Math.min(index, 5) * 0.05, ease: [0.22, 1, 0.36, 1] }}
             onClick={() => onPostClick(post)}
-            className={`group relative flex flex-col overflow-hidden rounded-3xl border bg-paper-50/70 backdrop-blur-sm cursor-pointer transition-colors hover:bg-paper-50/90 ${
+            className={`group relative flex ${compact ? 'md:flex-col rounded-2xl md:rounded-3xl' : 'flex-col rounded-3xl'} overflow-hidden border bg-paper-50/70 backdrop-blur-sm cursor-pointer transition-colors hover:bg-paper-50/90 ${
               selected ? 'border-ink-900/60' : 'border-ink-300/30'
             }`}
             style={{ boxShadow: PAPER_CARD_SHADOW }}
           >
-            <div className="relative aspect-[16/10] overflow-hidden bg-paper-100">
-              <img src={post.imageUrl} alt={post.title} className="w-full h-full object-cover" referrerPolicy="no-referrer" loading="lazy" />
+            <div className={`relative overflow-hidden bg-paper-100 ${compact ? 'w-28 min-h-28 shrink-0 md:w-auto md:min-h-0 md:aspect-[16/10]' : 'aspect-[16/10]'}`}>
+              <img src={post.imageUrl} alt={post.title} className={`w-full h-full object-cover ${compact ? 'absolute inset-0 object-[85%_50%] md:object-center' : ''}`} referrerPolicy="no-referrer" loading="lazy" />
 
               {isAdmin && (
                 <button
@@ -94,7 +96,7 @@ export const BlogPostsGrid: React.FC<BlogPostsGridProps> = ({ posts, isAdmin, se
               )}
             </div>
 
-            <div className="p-6 md:p-7 space-y-3 flex-1 flex flex-col">
+            <div className={compact ? 'min-w-0 p-4 md:p-5 space-y-1.5 md:space-y-2.5 flex-1' : 'p-6 md:p-7 space-y-3 flex-1 flex flex-col'}>
               <div className="flex items-center gap-2 text-[12px]">
                 <span className="font-bold text-brush-gold">{post.category}</span>
                 <span className="text-ink-300">·</span>
@@ -106,7 +108,7 @@ export const BlogPostsGrid: React.FC<BlogPostsGridProps> = ({ posts, isAdmin, se
                   </>
                 )}
               </div>
-              <h3 className="font-serif text-[18px] font-bold leading-snug text-ink-900 line-clamp-2 group-hover:underline underline-offset-4 decoration-ink-300/60">
+              <h3 className={`font-serif ${compact ? 'text-[15px] md:text-[17px]' : 'text-[18px]'} font-bold leading-snug text-ink-900 line-clamp-2 group-hover:underline underline-offset-4 decoration-ink-300/60`}>
                 <a
                   href={blogPostPath(post.id)}
                   onClick={(e) => {
@@ -118,7 +120,7 @@ export const BlogPostsGrid: React.FC<BlogPostsGridProps> = ({ posts, isAdmin, se
                   {post.title}
                 </a>
               </h3>
-              <p className="text-[14px] text-ink-700 leading-[1.85] line-clamp-3">{excerpt}</p>
+              <p className={compact ? 'hidden md:line-clamp-2 text-[13px] text-ink-700 leading-[1.8]' : 'text-[14px] text-ink-700 leading-[1.85] line-clamp-3'}>{excerpt}</p>
             </div>
           </motion.article>
         );

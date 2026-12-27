@@ -1,9 +1,10 @@
 import React from 'react';
 import { Plus } from 'lucide-react';
 
-export const BLOG_CATEGORIES = ['전체', '사주기초', '사주이야기', '사주책리뷰'];
+import { BLOG_ALL_POSTS, BLOG_HOME } from '../../lib/blogHome';
 
 interface BlogCategoryBarProps {
+  topics: string[];
   blogCategory: string;
   isAdmin: boolean;
   onBlogCategoryChange: (category: string) => void;
@@ -15,6 +16,7 @@ interface BlogCategoryBarProps {
  * 한지·먹 톤: 밑줄 탭, 관리자 새 글 버튼은 같은 줄 우측.
  */
 export const BlogCategoryBar: React.FC<BlogCategoryBarProps> = ({
+  topics,
   blogCategory,
   isAdmin,
   onBlogCategoryChange,
@@ -23,8 +25,8 @@ export const BlogCategoryBar: React.FC<BlogCategoryBarProps> = ({
   return (
     <div className="flex items-end justify-between gap-4 border-b border-ink-300/30">
       <div className="flex gap-1 overflow-x-auto no-scrollbar -mb-px">
-        {BLOG_CATEGORIES.map((category) => {
-          const active = blogCategory === category;
+        {[BLOG_HOME, ...topics].map((category) => {
+          const active = blogCategory === category || (category === BLOG_HOME && blogCategory === BLOG_ALL_POSTS);
           return (
             <button
               key={category}

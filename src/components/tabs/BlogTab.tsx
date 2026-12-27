@@ -1,12 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { User as FirebaseUser } from 'firebase/auth';
 import { AnimatePresence, motion } from 'motion/react';
-import { BLOG_POSTS, BlogPost } from '../../constants/blog';
+import { Search } from 'lucide-react';
+import { BlogPost } from '../../constants/blog';
 import { BlogTabController } from '../../hooks/useBlogTabState';
 import { BlogAdminPanel } from '../blog/BlogAdminPanel';
+import { BlogHome } from '../blog/BlogHome';
 import { BlogDetailView } from '../blog/BlogDetailView';
 import { BlogPostsGrid } from '../blog/BlogPostsGrid';
 import { BlogCategoryBar } from '../blog/BlogCategoryBar';
+import { BLOG_ALL_POSTS, BLOG_HOME, pickHomeSections, postTime, visibleTopics } from '../../lib/blogHome';
 import { PaperBackground } from '../welcome/PaperBackground';
 
 const formatDraftSavedTime = (iso: string | null) => {
@@ -54,12 +57,12 @@ export const BlogTab: React.FC<BlogTabProps> = ({
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
-  // 글 열기·목록 복귀 시 스크롤을 맨 위로 — 목록 스크롤 위치가 상세 화면에 이어지지 않게
+  // 글 열기·목록 복귀·분류 이동 시 스크롤을 맨 위로 — 목록 스크롤 위치가 상세 화면에 이어지지 않게
   useEffect(() => {
     scrollContainerRef.current?.scrollTo({ top: 0 });
-  }, [blog.selectedBlogPost?.id]);
+  }, [blog.selectedBlogPost?.id, blog.blogCategory]);
 
-  const allPosts = blog.blogPosts.length > 0 ? blog.blogPosts : BLOG_POSTS;
+  const allPosts = blog.blogPosts;
 
   const draftPostIds = useMemo(() => {
     if (typeof window === 'undefined') return new Set<string>();
@@ -74,7 +77,7 @@ export const BlogTab: React.FC<BlogTabProps> = ({
 
   const filteredPosts = useMemo(() => {
     const search = searchQuery.trim().toLowerCase();
-    const categoryFiltered = allPosts.filter((post) => blog.blogCategory === '전체' || post.category === blog.blogCategory);
+    const categoryFiltered = allPosts.filter((post) => [BLOG_HOME, BLOG_ALL_POSTS].includes(blog.blogCategory) || post.category === blog.blogCategory);
     const searched = categoryFiltered.filter((post) => {
       if (!search) return true;
       const target = [post.title, post.excerpt, post.category, stripRichText(post.content)].join(' ').toLowerCase();
@@ -91,15 +94,20 @@ export const BlogTab: React.FC<BlogTabProps> = ({
     return [...draftFiltered].sort((a, b) => {
       if (sortOption === 'popular') return (b.views || 0) - (a.views || 0);
       if (sortOption === 'title') return a.title.localeCompare(b.title, 'ko');
-      const timeA = a.createdAt?.toDate?.()?.getTime() || new Date(a.date).getTime();
-      const timeB = b.createdAt?.toDate?.()?.getTime() || new Date(b.date).getTime();
-      if (sortOption === 'oldest') return timeA - timeB;
-      return timeB - timeA;
+      if (sortOption === 'oldest') return postTime(a) - postTime(b);
+      return postTime(b) - postTime(a);
     });
   }, [allPosts, blog.blogCategory, draftFilter, draftPostIds, searchQuery, sortOption, stripRichText]);
 
-  const paginatedPosts = useMemo(() => filteredPosts.slice(0, visibleCount), [filteredPosts, visibleCount]);
-  const hasMorePosts = paginatedPosts.length < filteredPosts.length;
+  // 검색·정렬·필터를 건드리면 첫 화면 대신 목록을 보여 준다
+  const isHome = blog.blogCategory === BLOG_HOME && !searchQuery.trim() && sortOption === 'latest' && draftFilter === 'all';
+  const homeSections = useMemo(() => pickHomeSections(allPosts), [allPosts]);
+  // 첫 화면에서 관리자가 고르고 고칠 수 있는 글은 '새 글' 구역이다
+  const paginatedPosts = useMemo(
+    () => (isHome ? homeSections.latest : filteredPosts.slice(0, visibleCount)),
+    [isHome, homeSections, filteredPosts, visibleCount],
+  );
+  const hasMorePosts = !isHome && paginatedPosts.length < filteredPosts.length;
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
@@ -154,6 +162,20 @@ export const BlogTab: React.FC<BlogTabProps> = ({
     setSelectedPostIds(new Set());
   };
 
+  const renderPosts = (posts: BlogPost[], options: { editable: boolean; compact: boolean }) => (
+    <BlogPostsGrid
+      posts={posts}
+      isAdmin={isAdmin && options.editable}
+      compact={options.compact}
+      selectedPostIds={selectedPostIds}
+      stripRichText={stripRichText}
+      onPostClick={(post) => { void blog.handlePostClick(post); }}
+      onStartEditPost={blog.setIsEditingPost}
+      onDeletePost={(postId) => { void blog.handleDeletePost(postId); }}
+      onToggleSelect={handleToggleSelect}
+    />
+  );
+
   return (
     <motion.div
       key="blog"
@@ -195,11 +217,26 @@ export const BlogTab: React.FC<BlogTabProps> = ({
 
                 <div className="space-y-8">
                   <BlogCategoryBar
+                    topics={visibleTopics(allPosts, isAdmin)}
                     blogCategory={blog.blogCategory}
                     isAdmin={isAdmin}
                     onBlogCategoryChange={blog.setBlogCategory}
                     onOpenAddPost={() => blog.setIsAddingPost(true)}
                   />
+
+                  {!isAdmin && (
+                    <label className="flex items-center gap-3 rounded-full border border-ink-300/30 bg-white/70 px-5 min-h-[48px]">
+                      <Search className="w-4 h-4 text-ink-500 shrink-0" />
+                      <input
+                        type="search"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="글 검색 (예: 재물, 일간)"
+                        aria-label="블로그 글 검색"
+                        className="w-full bg-transparent outline-none text-[16px] md:text-[14px] text-ink-900"
+                      />
+                    </label>
+                  )}
 
                   <BlogAdminPanel
                     isAdmin={isAdmin}
@@ -251,16 +288,19 @@ export const BlogTab: React.FC<BlogTabProps> = ({
                     onLogout={onLogout}
                   />
 
-                  <BlogPostsGrid
-                    posts={paginatedPosts}
-                    isAdmin={isAdmin}
-                    selectedPostIds={selectedPostIds}
-                    stripRichText={stripRichText}
-                    onPostClick={(post) => { void blog.handlePostClick(post); }}
-                    onStartEditPost={blog.setIsEditingPost}
-                    onDeletePost={(postId) => { void blog.handleDeletePost(postId); }}
-                    onToggleSelect={handleToggleSelect}
-                  />
+                  {allPosts.length === 0 ? (
+                    <p className="py-24 text-center text-[14px] text-ink-500">글을 불러오고 있습니다.</p>
+                  ) : isHome ? (
+                    <BlogHome
+                      sections={homeSections}
+                      totalCount={allPosts.length}
+                      renderPosts={(posts, editable) => renderPosts(posts, { editable, compact: true })}
+                      onPostClick={(post) => { void blog.handlePostClick(post); }}
+                      onCategoryChange={blog.setBlogCategory}
+                    />
+                  ) : (
+                    renderPosts(paginatedPosts, { editable: true, compact: false })
+                  )}
 
                   {hasMorePosts && (
                     <div className="flex justify-center">
