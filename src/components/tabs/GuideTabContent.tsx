@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion } from 'motion/react';
 import ReactMarkdown from 'react-markdown';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ExternalLink } from 'lucide-react';
 import {
   DEFAULT_GUIDE_ABOUT,
   DEFAULT_GUIDE_TERMS,
@@ -9,6 +9,7 @@ import {
   DEFAULT_GUIDE_CONTACT,
   DEFAULT_GUIDE_REFUND,
 } from '../../constants/guideDefaults';
+import { ReviewsSection } from '../ReviewsSection';
 import { CONSULT_OPEN } from '../../lib/consult/plan';
 
 interface GuideTabContentProps {
@@ -24,7 +25,16 @@ interface GuideTabContentProps {
   guideTermsContent?: string;
   guidePrivacyContent?: string;
   guideContactContent?: string;
+  onWriteReview: () => void;
+  onOpenReviews: () => void;
+  /** 후기 작성 완료 후 다시 불러오기용 카운터 */
+  reviewsRefreshKey?: number;
 }
+
+const TOOLS = [
+  { href: 'https://k-manseryeok.vercel.app/', title: '만세력 달력', desc: '일진과 절기를 일정처럼' },
+  { href: 'https://lucky-number-generator-deansjoh.replit.app/', title: '사주별 행운 번호', desc: '오늘 운세와 오행 조합' },
+];
 
 interface GuideSection {
   heading: React.ReactNode;
@@ -35,7 +45,7 @@ const SECTIONS: GuideSection[] = [
   {
     heading: (
       <>
-        유아이 사주상담을<br />
+        유아이 운세를<br />
         이렇게 <span className="text-seal">활용하면 좋습니다.</span>
       </>
     ),
@@ -46,7 +56,7 @@ const SECTIONS: GuideSection[] = [
             01
           </span>
           <span>
-            <strong className="text-ink-900 font-bold">사주정보 입력</strong> — 홈의 ‘간단 무료사주’에서 생년월일시를 입력합니다.
+            <strong className="text-ink-900 font-bold">사주정보 입력</strong> — 첫 화면에서 궁금한 것을 고르고 생년월일시를 입력하면 핵심 대답을 바로 볼 수 있습니다.
           </span>
         </li>
         <li className="flex gap-4">
@@ -153,6 +163,9 @@ export const GuideTabContent: React.FC<GuideTabContentProps> = ({
   guideTermsContent,
   guidePrivacyContent,
   guideContactContent,
+  onWriteReview,
+  onOpenReviews,
+  reviewsRefreshKey,
 }) => {
   return (
     <motion.div
@@ -193,6 +206,29 @@ export const GuideTabContent: React.FC<GuideTabContentProps> = ({
                 </div>
               </motion.section>
             ))}
+
+            <ReviewsSection onWriteReview={onWriteReview} onOpenAll={onOpenReviews} refreshKey={reviewsRefreshKey} />
+
+            <section className="space-y-6">
+              <h2 className="font-serif font-bold text-[18px] text-ink-900">함께 쓰면 좋은 도구</h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {TOOLS.map((t) => (
+                  <a
+                    key={t.href}
+                    href={t.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-between rounded-2xl border border-ink-300/25 px-5 py-4 hover:bg-paper-100 transition-colors"
+                  >
+                    <span>
+                      <span className="block font-serif font-bold text-[14px] md:text-[15px] text-ink-900">{t.title}</span>
+                      <span className="block text-[12px] text-ink-500 mt-0.5">{t.desc}</span>
+                    </span>
+                    <ExternalLink className="w-4 h-4 text-ink-500" aria-hidden="true" />
+                  </a>
+                ))}
+              </div>
+            </section>
           </>
         ) : (
           <motion.div
@@ -261,7 +297,7 @@ export const GuideTabContent: React.FC<GuideTabContentProps> = ({
           <div className="mt-8 text-center space-y-2">
             <p className="text-[12px] text-ink-500/70">© 2024 UI Saju Consulting. All rights reserved.</p>
             <p className="text-[12px] text-ink-500/60 max-w-2xl mx-auto leading-relaxed">
-              유아이 사주상담은 인공지능 기술을 활용한 명리학 가이드 서비스입니다. 모든 분석 결과는 참고용이며, 삶의 최종 결정은 본인의 판단하에 이루어져야 합니다.
+              유아이 운세는 인공지능 기술을 활용한 명리학 가이드 서비스입니다. 모든 분석 결과는 참고용이며, 삶의 최종 결정은 본인의 판단하에 이루어져야 합니다.
             </p>
           </div>
         </div>

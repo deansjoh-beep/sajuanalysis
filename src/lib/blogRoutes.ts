@@ -3,7 +3,7 @@
  * 기본 제목·설명은 index.html 과 같아야 한다(blog.test.ts 가 검사).
  */
 export const SITE_ORIGIN = 'https://sajuanalysis.vercel.app';
-export const SITE_TITLE = '만세력은 AI가 읽고 풀이는 정통 명리로 씁니다 | 유아이 사주상담';
+export const SITE_TITLE = '만세력은 AI가 읽고 풀이는 정통 명리로 씁니다 | 유아이 운세';
 export const SITE_DESCRIPTION =
   '정밀한 만세력 데이타를 바탕으로 정통 명리학의 원리에 따라 당신의 인생에 네비게이션이 되어 드립니다.';
 export const SITE_OG_IMAGE = `${SITE_ORIGIN}/og-image.jpg`;
@@ -51,7 +51,7 @@ export const SITE_META: PageMeta = {
 };
 
 export const BLOG_LIST_META: PageMeta = {
-  title: `${BLOG_TITLE} | 유아이 사주상담`,
+  title: `${BLOG_TITLE} | 유아이 운세`,
   shareTitle: BLOG_TITLE,
   description: BLOG_DESCRIPTION,
   image: SITE_OG_IMAGE,
@@ -59,9 +59,9 @@ export const BLOG_LIST_META: PageMeta = {
 };
 
 export const REVIEWS_META: PageMeta = {
-  title: '전체 후기 | 유아이 사주상담',
-  shareTitle: '유아이 사주상담 전체 후기',
-  description: '유아이 사주상담을 이용하신 분들이 남겨 주신 후기를 모두 모았습니다.',
+  title: '전체 후기 | 유아이 운세',
+  shareTitle: '유아이 운세 전체 후기',
+  description: '유아이 운세를 이용하신 분들이 남겨 주신 후기를 모두 모았습니다.',
   image: SITE_OG_IMAGE,
   url: `${SITE_ORIGIN}/reviews`,
 };

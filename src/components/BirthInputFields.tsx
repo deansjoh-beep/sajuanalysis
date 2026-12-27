@@ -168,7 +168,7 @@ export function BirthInputFields<T extends BirthDraft>({
               onClick={() => set({ calendarType: 'solar' })}
               disabled={disabled}
               className={`flex-1 py-2 min-h-[44px] rounded-lg text-[11px] font-bold transition-all ${
-                value.calendarType === 'solar' ? 'bg-ink-900 text-paper-50 shadow-md' : 'text-ink-500'
+                value.calendarType === 'solar' ? 'bg-[#432a18] text-paper-50 shadow-md' : 'text-ink-500'
               }`}
             >
               양력
@@ -177,7 +177,7 @@ export function BirthInputFields<T extends BirthDraft>({
               onClick={() => set({ calendarType: 'lunar' })}
               disabled={disabled}
               className={`flex-1 py-2 min-h-[44px] rounded-lg text-[11px] font-bold transition-all ${
-                value.calendarType === 'lunar' ? 'bg-ink-900 text-paper-50 shadow-md' : 'text-ink-500'
+                value.calendarType === 'lunar' ? 'bg-[#432a18] text-paper-50 shadow-md' : 'text-ink-500'
               }`}
             >
               음력(평)
@@ -186,7 +186,7 @@ export function BirthInputFields<T extends BirthDraft>({
               onClick={() => set({ calendarType: 'leap' })}
               disabled={disabled}
               className={`flex-1 py-2 min-h-[44px] rounded-lg text-[11px] font-bold transition-all ${
-                value.calendarType === 'leap' ? 'bg-ink-900 text-paper-50 shadow-md' : 'text-ink-500'
+                value.calendarType === 'leap' ? 'bg-[#432a18] text-paper-50 shadow-md' : 'text-ink-500'
               }`}
             >
               음력(윤)
@@ -200,7 +200,7 @@ export function BirthInputFields<T extends BirthDraft>({
               onClick={() => set({ gender: 'M' })}
               disabled={disabled}
               className={`flex-1 py-2 min-h-[44px] rounded-lg text-[11px] font-bold transition-all ${
-                value.gender === 'M' ? 'bg-ink-900 text-paper-50 shadow-md' : 'text-ink-500'
+                value.gender === 'M' ? 'bg-[#432a18] text-paper-50 shadow-md' : 'text-ink-500'
               }`}
             >
               남자
@@ -209,7 +209,7 @@ export function BirthInputFields<T extends BirthDraft>({
               onClick={() => set({ gender: 'F' })}
               disabled={disabled}
               className={`flex-1 py-2 min-h-[44px] rounded-lg text-[11px] font-bold transition-all ${
-                value.gender === 'F' ? 'bg-ink-900 text-paper-50 shadow-md' : 'text-ink-500'
+                value.gender === 'F' ? 'bg-[#432a18] text-paper-50 shadow-md' : 'text-ink-500'
               }`}
             >
               여자

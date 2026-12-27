@@ -32,7 +32,7 @@ export function CompatInputFields({
               aria-pressed={value.relationship === r}
               onClick={() => onChange({ ...value, relationship: r })}
               className={`min-h-[44px] px-3 py-2 rounded-xl border text-[14px] ${
-                value.relationship === r ? 'border-ink-900 bg-ink-900 text-paper-50 font-bold' : 'border-ink-300/40 text-ink-700'
+                value.relationship === r ? 'border-[#432a18] bg-[#432a18] text-paper-50 font-bold' : 'border-ink-300/40 text-ink-700'
               }`}
             >
               {r}

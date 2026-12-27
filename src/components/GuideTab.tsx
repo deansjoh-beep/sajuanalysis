@@ -87,7 +87,7 @@ const GuideTab: React.FC<GuideTabProps> = ({ guideSubPage, setGuideSubPage }) =>
                   </div>
                 </div>
                 <div className="pt-8 border-t border-black/5 text-right">
-                  <p className="text-[13px] font-serif opacity-60 italic">유아이사주상담 디렉터 배상</p>
+                  <p className="text-[13px] font-serif opacity-60 italic">유아이 운세 디렉터 배상</p>
                 </div>
               </div>
             </div>
@@ -256,7 +256,7 @@ const GuideTab: React.FC<GuideTabProps> = ({ guideSubPage, setGuideSubPage }) =>
                 <ReactMarkdown>{`
 # 유아이사주(UI Saju) 소개
 
-유아이(UI) 사주상담은 수천 년의 역사를 가진 동양의 명리학적 지혜와 현대의 최첨단 인공지능 기술을 결합하여, 현대인들에게 가장 정밀하고 실질적인 인생의 전략을 제시하는 프리미엄 사주 분석 플랫폼입니다.
+유아이(UI) 운세는 수천 년의 역사를 가진 동양의 명리학적 지혜와 현대의 최첨단 인공지능 기술을 결합하여, 현대인들에게 가장 정밀하고 실질적인 인생의 전략을 제시하는 프리미엄 사주 분석 플랫폼입니다.
 
 ## 우리의 미션
 동양에서 예전부터 나라의 중요한 행정, 정치, 경제 운영에 광범위하게 활용되었던 사주명리학을 기반으로 현대의 첨단 인공지능 기술을 결합하여 각 개인이 더 나은 삶을 살아가는데 도움이 되는 것입니다. 삶의 중요한 결정의 순간에 최선의 선택을 할 수 있도록 돕겠습니다.
@@ -280,7 +280,7 @@ const GuideTab: React.FC<GuideTabProps> = ({ guideSubPage, setGuideSubPage }) =>
                 <ReactMarkdown>{`
 # 이용약관 (Terms of Service)
 
-본 약관은 유아이 사주상담(이하 "서비스")이 제공하는 모든 서비스의 이용 조건 및 절차에 관한 사항을 규정합니다.
+본 약관은 유아이 운세(이하 "서비스")이 제공하는 모든 서비스의 이용 조건 및 절차에 관한 사항을 규정합니다.
 
 ## 제1조 (목적)
 본 서비스는 인공지능 기술을 활용한 사주 분석 및 상담을 제공하며, 사용자의 자기 이해와 삶의 참고 자료로 활용됨을 목적으로 합니다.
@@ -309,7 +309,7 @@ const GuideTab: React.FC<GuideTabProps> = ({ guideSubPage, setGuideSubPage }) =>
                 <ReactMarkdown>{`
 # 개인정보 처리방침 (Privacy Policy)
 
-유아이 사주상담(이하 "서비스")은 사용자의 개인정보를 소중히 여기며, 관련 법령을 준수합니다. 본 방침은 구글 애드센스 광고 게재와 관련된 내용을 포함하고 있습니다.
+유아이 운세(이하 "서비스")은 사용자의 개인정보를 소중히 여기며, 관련 법령을 준수합니다. 본 방침은 구글 애드센스 광고 게재와 관련된 내용을 포함하고 있습니다.
 
 ## 1. 수집하는 개인정보 항목
 서비스는 사주 분석 및 상담을 위해 다음과 같은 정보를 수집합니다.
@@ -347,7 +347,7 @@ const GuideTab: React.FC<GuideTabProps> = ({ guideSubPage, setGuideSubPage }) =>
                 <ReactMarkdown>{`
 # 문의하기 (Contact Us)
 
-유아이 사주상담 서비스 이용 중 궁금한 점이나 제안하고 싶은 내용이 있다면 언제든지 연락해 주세요.
+유아이 운세 서비스 이용 중 궁금한 점이나 제안하고 싶은 내용이 있다면 언제든지 연락해 주세요.
 
 ## 연락처 정보
 - **이메일**: [dean.uitrading@gmail.com](mailto:dean.uitrading@gmail.com)
@@ -378,7 +378,7 @@ const GuideTab: React.FC<GuideTabProps> = ({ guideSubPage, setGuideSubPage }) =>
           <div className="mt-8 text-center space-y-2">
             <p className="text-[11px] text-zinc-500 opacity-60">© 2024 UI Saju Consulting. All rights reserved.</p>
             <p className="text-[11px] text-zinc-500 opacity-40 max-w-2xl mx-auto leading-relaxed">
-              유아이 사주상담은 인공지능 기술을 활용한 명리학 가이드 서비스입니다. 모든 분석 결과는 참고용이며, 삶의 최종 결정은 본인의 판단하에 이루어져야 합니다.
+              유아이 운세는 인공지능 기술을 활용한 명리학 가이드 서비스입니다. 모든 분석 결과는 참고용이며, 삶의 최종 결정은 본인의 판단하에 이루어져야 합니다.
             </p>
           </div>
         </div>

@@ -39,7 +39,7 @@ export const MemberButton: React.FC<MemberButtonProps> = ({ user, isAdmin, onLog
         title="로그인"
       >
         <LogIn className="w-4 h-4" />
-        <span className="hidden md:block text-[13px] font-bold">로그인</span>
+        <span className="hidden xl:block whitespace-nowrap text-[13px] font-bold">로그인</span>
       </button>
     );
   }
@@ -70,7 +70,7 @@ export const MemberButton: React.FC<MemberButtonProps> = ({ user, isAdmin, onLog
             <UserIcon className="w-3.5 h-3.5" />
           </span>
         )}
-        <span className="hidden md:block text-[13px] font-bold max-w-[100px] truncate">{displayName}</span>
+        <span className="hidden xl:block whitespace-nowrap text-[13px] font-bold max-w-[100px] truncate">{displayName}</span>
       </button>
 
       {open && (

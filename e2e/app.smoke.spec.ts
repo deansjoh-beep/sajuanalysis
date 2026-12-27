@@ -4,7 +4,7 @@ test.describe('앱 전체 스모크 E2E', () => {
   test('헤더/네비게이션이 렌더링된다', async ({ page }) => {
     await page.goto('/');
 
-    await expect(page.getByText('유아이 사주상담').first()).toBeVisible({ timeout: 20000 });
+    await expect(page.getByText('유아이 운세').first()).toBeVisible({ timeout: 20000 });
     await expect(page.getByRole('button', { name: 'HOME' }).first()).toBeVisible();
     await expect(page.getByRole('button', { name: '만세력' }).first()).toBeVisible();
     // 상담은 판매 전이라 메뉴에 없다
@@ -24,7 +24,7 @@ test.describe('앱 전체 스모크 E2E', () => {
 
   test('주요 탭 전환이 동작한다', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByText('유아이 사주상담').first()).toBeVisible({ timeout: 20000 });
+    await expect(page.getByText('유아이 운세').first()).toBeVisible({ timeout: 20000 });
 
     await page.getByRole('button', { name: '리포트 조회' }).first().click();
     await expect(page.getByText('구매 시 받은 사주 코드로 리포트를 다시 열람하세요', { exact: false }).first()).toBeVisible();

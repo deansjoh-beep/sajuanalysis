@@ -48,7 +48,7 @@ describe('글 페이지', () => {
     expect(result.body).toContain('<p><strong>둘째</strong> 문단</p>');
     expect(result.body).toContain('<img src="https://img.example/a.jpg" alt="운 &quot;$&amp;&quot; &lt;b&gt;"');
     expect(result.body).not.toContain('alert(1)');
-    expect(result.body).not.toContain('유아이(UI) 사주상담 서비스 소개');
+    expect(result.body).not.toContain('유아이(UI) 운세 서비스 소개');
     expect(result.body).toContain('src="/src/main.tsx"');
     expect(result.body.match(/<title>/g)).toHaveLength(1);
   });
