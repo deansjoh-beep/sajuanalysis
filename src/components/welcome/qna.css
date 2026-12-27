@@ -1,0 +1,75 @@
+/* 문답형 첫 화면(QnaHome) 전용. 색: 종이색 바탕, 나무색 글자, 짙은 나무색 강조 */
+.qna{--paper:#f6efdc;--card:#fffaf0;--ink:#5b3a21;--sub:#7a5a40;--line:#d9ccb0;--night:#432a18;--red:#a5342b;--good:#26513f;position:relative;height:100%;background:var(--paper);color:var(--ink);font-size:16px;line-height:1.65;word-break:keep-all}
+.qna :focus-visible{outline:3px solid var(--red);outline-offset:2px}.qna [tabindex="-1"]:focus{outline:0}
+.qna .scroll{height:100%;overflow-y:auto}
+.qna .steps{min-height:100%;display:flex;flex-direction:column}
+.qna .ui,.qna .in{width:100%;max-width:620px;margin:0 auto;padding:36px 20px 40px}
+.qna .ui{padding-top:56px}
+.qna .mine{flex:1;display:flex;background:var(--card);border-radius:26px 26px 0 0}
+.qna .in{display:flex;flex-direction:column;padding:32px 20px 0}
+.qna h1,.qna h2,.qna h3{font-family:"Song Myung","Nanum Myeongjo",serif;font-weight:400;line-height:1.4;margin:0}
+.qna h1{font-size:clamp(31px,8.6vw,44px)}.qna h2{font-size:26px}.qna h3{font-size:21px}
+.qna .hello{font-size:17px;color:var(--sub);margin-bottom:14px}
+.qna .lead{margin-top:14px;color:var(--sub)}.qna .small{font-size:14px;color:var(--sub)}
+.qna .step{animation:qna-in .35s ease both}@keyframes qna-in{from{opacity:0;transform:translateY(12px)}}
+@media(prefers-reduced-motion:reduce){.qna .step{animation:none}}
+.qna .me{display:flex;justify-content:flex-end;margin-bottom:28px}
+.qna .me span{background:var(--night);color:#fff;border-radius:18px 18px 4px 18px;padding:10px 16px;overflow-wrap:anywhere}
+.qna .ch{position:relative}.qna .ch.off{color:transparent}.qna .ch[data-p]::before{content:attr(data-p);position:absolute;left:0;color:var(--ink)}
+
+.qna .btn{min-height:52px;border-radius:12px;font-weight:700;padding:8px 18px;display:grid;place-items:center;text-align:center}
+.qna .btn.main{background:var(--ink);color:#fff}.qna .btn:disabled{opacity:.6}.qna .wide{width:100%}
+.qna .opts{display:grid;gap:2px 8px;margin:0 -14px}
+.qna .opts button{min-height:48px;padding:8px 14px;text-align:left;border-radius:14px;font-weight:600}
+.qna .opts button:hover,.qna .opts button:active,.qna .btn:not(.main):hover,.qna .btn:not(.main):active{background:#eadbbd}
+.qna .etc{display:flex;align-items:center;gap:4px;margin:0 -20px 18px;padding:6px 12px 0;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+.qna .etc button{min-height:46px;min-width:44px;padding:0 8px;border-radius:12px;font-weight:600}
+.qna .etc button:hover,.qna .etc button:active{background:#eadbbd}
+@media(min-width:560px){.qna .opts{grid-template-columns:1fr 1fr}}
+.qna .next{font-size:22px;margin-bottom:12px}
+.qna .links{display:flex;flex-wrap:wrap;gap:4px 20px;margin:8px 0 40px}
+.qna .links button,.qna .links a{text-decoration:underline;text-underline-offset:3px;min-height:44px;display:inline-flex;align-items:center}
+
+.qna input:not([type=radio],[type=checkbox]){min-height:52px;width:100%;border:1px solid #b9a982;border-radius:12px;background:#fff;padding:0 14px;color:var(--ink)}
+.qna input::placeholder{color:#8a6f57}.qna input:disabled{opacity:.5}
+.qna .ask{display:flex;gap:8px;margin-top:auto;padding:14px 0 18px;position:sticky;bottom:0;background:var(--card)}
+.qna .fld{flex:1;position:relative;min-width:0}.qna .fld:has(button) input{padding-right:58px}
+.qna .fld button{position:absolute;right:4px;top:4px;width:44px;height:44px;border-radius:10px;display:grid;place-items:center}
+.qna .fld button[aria-pressed=true]{background:var(--red);color:#fff}
+.qna .birth{display:grid;gap:18px;padding-bottom:12px}
+.qna label.t,.qna legend{font-weight:700;font-size:15px;display:block;margin-bottom:6px}
+.qna .seg{display:flex;gap:8px}.qna .seg label{flex:1;position:relative}
+.qna .seg input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.qna .seg span{display:grid;place-items:center;min-height:48px;border-radius:12px}
+.qna .seg input:checked+span{background:var(--night);color:#fff}.qna .seg input:focus-visible+span{outline:3px solid var(--red);outline-offset:2px}
+.qna .row{display:flex;gap:12px;align-items:center}.qna .row>input{flex:1}
+.qna .chk{display:flex;align-items:center;gap:8px;min-height:48px;white-space:nowrap}.qna .chk input{width:20px;height:20px;accent-color:var(--ink)}
+.qna .err{color:var(--red);font-weight:700}.qna .err:empty{display:none}
+
+/* 유아이의 대답: 한지에 먹으로 쓴 글 */
+.qna .hanji{--sumi:#1b1815;position:relative;color:var(--sumi);font-family:"Song Myung","Nanum Myeongjo",serif;font-size:20px;line-height:1.95;background:#faf5e8 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='4' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .43 0 0 0 0 .24 0 0 0 .32 -.1'/%3E%3C/filter%3E%3Crect width='420' height='420' filter='url(%23g)'/%3E%3Cg fill='none' stroke='%23876a3d' stroke-linecap='round'%3E%3Cpath stroke-width='.6' opacity='.3' d='M92 325Q75 356 77 366M135 54Q103 94 101 104M44 34Q43 55 24 94M52 269Q63 274 46 307M289 140Q284 165 307 163M172 342Q164 333 134 347M101 372Q112 375 109 391M48 259Q54 294 86 303M26 176Q62 183 86 203M43 323Q39 338 38 350M394 312Q398 334 409 350M20 348Q27 365 2 414M100 170Q74 211 73 226M101 118Q109 150 131 168M192 384Q199 390 182 418M258 138Q260 145 248 166M288 118Q272 153 270 176M253 126Q264 162 306 166M176 115Q184 122 189 130M138 33Q149 52 186 44M300 69Q303 112 333 129M26 272Q31 286 63 273M31 248Q54 256 64 277M316 271Q292 282 275 285M278 97Q270 96 252 105M209 112Q227 121 237 139M355 166Q356 198 381 207M153 360Q179 347 173 364M208 140Q175 143 146 143M335 126Q315 154 309 168M137 321Q145 326 155 329M312 121Q304 123 265 156M210 399Q205 398 187 411M357 23Q347 43 336 64M371 67Q363 95 382 96M224 320Q219 314 191 330M212 34Q209 59 221 69'/%3E%3Cpath stroke-width='1.1' opacity='.17' d='M192 233Q196 265 199 298M387 268Q387 296 418 292M187 340Q178 360 168 381M48 99Q70 105 99 102M301 377Q299 367 273 382M50 38Q42 58 49 62M373 391Q379 399 375 416M55 73Q73 83 76 108M242 73Q265 61 262 74M141 400Q147 401 138 418M362 351Q358 352 331 375M263 397Q238 411 221 418M284 194Q282 214 278 236M63 199Q31 220 6 233M190 259Q183 260 147 289M95 333Q94 337 76 358M291 88Q305 96 306 117M53 374Q77 387 104 396M196 268Q197 268 178 289M103 350Q124 351 143 354M319 73Q326 79 318 99'/%3E%3C/g%3E%3C/svg%3E");padding:34px 24px 28px;margin:0 -4px;border-radius:2px;box-shadow:0 1px 2px rgba(67,42,24,.25),0 10px 26px rgba(67,42,24,.13)}
+.qna .hanji p+p,.qna .hanji h1+p{margin-top:20px}
+.qna .hanji .to{font-size:18px;opacity:.8}
+.qna .ans{font-size:clamp(29px,8vw,40px);line-height:1.45;margin:6px 0 4px}
+.qna .hanji .from{text-align:right;margin-top:30px}
+.qna .hanji .from i{display:inline-grid;place-items:center;width:34px;height:34px;margin-left:10px;border-radius:5px;background:var(--red);color:#fbf5e6;font-style:normal;font-size:21px;line-height:1;transform:rotate(-3deg)}
+.qna .hanji .w{display:inline-block;animation:qna-ink .7s ease-out both}.qna .hanji.dry .w{animation:none}
+@keyframes qna-ink{from{opacity:0;filter:blur(5px)}60%{opacity:.85;filter:blur(.6px)}}
+@media(prefers-reduced-motion:reduce){.qna .hanji .w{animation:none}}
+@media(min-width:560px){.qna .hanji{padding:48px 44px 38px;font-size:21px}}
+.qna .near{margin-top:16px}.qna details{margin-top:18px}.qna .glance{margin:8px 0 18px}
+.qna .yr{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:14px 0 8px}.qna .yr.n3{grid-template-columns:repeat(3,1fr)}
+.qna .yr li{border-radius:10px;border:1px solid var(--line);background:var(--card);text-align:center;padding:7px 0;font-size:14px;line-height:1.4}.qna .yr b{display:block}
+.qna .yr .좋음{background:#1b1815;border-color:#1b1815;color:#fff}.qna .yr .조심{border:2px solid var(--red);color:var(--red)}
+.qna details summary{min-height:44px;display:flex;align-items:center;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.qna .pil{display:flex;gap:6px;margin:6px 0 20px}
+.qna .pil li{flex:1;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 2px;font-size:13px;color:var(--sub)}
+.qna .pil b{display:block;font:400 21px "Song Myung",serif;color:var(--ink)}
+.qna .buy{margin:28px 0 20px;background:var(--card);border:1px solid var(--line);border-top:5px solid var(--red);border-radius:4px 4px 16px 16px;padding:24px 20px;display:grid;gap:14px}
+.qna .buy ul{padding-left:20px;list-style:disc}.qna .buy li{margin:4px 0}.qna .price{font-size:22px;font-weight:700}
+.qna .note{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);z-index:5;background:var(--night);color:#fff;border:1px solid #fff;padding:12px 18px;border-radius:12px;width:max-content;max-width:90%;font-size:14px}.qna .note:empty{display:none}
+
+.qna footer{background:var(--paper);border-top:1px solid var(--line);font-size:14px}
+.qna footer>div{max-width:620px;margin:0 auto;padding:24px 20px 40px}
+.qna footer .links{margin:0 0 12px}.qna footer dl{display:grid;gap:4px;color:var(--sub);font-size:13px}
+.qna footer dl div{display:flex;gap:12px}.qna footer dt{flex:none;width:92px}.qna footer dd{overflow-wrap:anywhere}

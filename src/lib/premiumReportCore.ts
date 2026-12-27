@@ -37,6 +37,7 @@ import { buildSajuAnalysis, type SajuAnalysis } from './analysis/schema';
 import { toSolarBirthDate } from './manseryeok/lunar';
 import { applyYearlyFacts, buildYearlyFacts, checkYearlyText, yearlyFactsText, type YearlyFacts } from './diary/yearlyFacts';
 import { applyCompatFacts, buildCompatFacts, checkCompatText, compatFactsText, type CompatFacts } from './analysis/compat';
+import { checkFlowText, flowYearsText, loveYears, moveYears, type FlowYears } from './analysis/flowYears';
 import { sajuAnalysisToPromptContext } from './analysis/promptContext';
 import { buildCareerDriveContext, buildDriveContext, buildLoveDriveContext, buildYearlyDriveContext, driveCheckOf, type DriveCheck } from './analysis/driveProfile';
 import type { ReportInputData, ReportSection, DaeunBlock, LifeEvent, ProductType } from './premiumOrderStore';
@@ -452,7 +453,7 @@ export const evaluatePremiumReportQuality = (
   lifeEvents: LifeEvent[],
   expectedDaeunCount: number,
   /** yearlyFacts: 신년운세 2027 — 별점·날짜 줄을 계산값으로 찍고, 글이 계산과 맞는지 본다 */
-  opts?: { reportLevel?: ReportInputData['reportLevel']; yearlyFacts?: YearlyFacts; driveCheck?: DriveCheck; compatFacts?: CompatFacts },
+  opts?: { reportLevel?: ReportInputData['reportLevel']; yearlyFacts?: YearlyFacts; driveCheck?: DriveCheck; compatFacts?: CompatFacts; flowYears?: FlowYears },
 ): PremiumReportQuality => {
   if (opts?.yearlyFacts) rawText = applyYearlyFacts(rawText, opts.yearlyFacts);
   if (opts?.compatFacts) rawText = applyCompatFacts(rawText, opts.compatFacts);
@@ -474,6 +475,13 @@ export const evaluatePremiumReportQuality = (
     for (const { message, heavy } of checkCompatText(quality.normalizedText, opts.compatFacts)) {
       quality.issues.push(message);
       quality.score = Math.max(0, quality.score - (heavy ? 24 : 12));
+    }
+  }
+
+  if (opts?.flowYears) {
+    for (const message of checkFlowText(quality.sections, opts.flowYears)) {
+      quality.issues.push(message);
+      quality.score = Math.max(0, quality.score - 24); // 첫 화면과 다른 해를 권하면 하나만으로 보정(80점 미만)
     }
   }
 
@@ -519,6 +527,8 @@ export type PremiumReportPromptBundle = {
   yearlyFacts?: YearlyFacts;
   /** 인생가이드북 drive 섹션 글 검사 기준 — 품질 평가에 그대로 넘긴다 */
   driveCheck?: DriveCheck;
+  /** 직업·연애 리포트의 3년 판정 — 첫 화면과 같은 값. 품질 평가에 그대로 넘긴다 */
+  flowYears?: FlowYears;
   /** 궁합 리포트의 계산된 판정 — 품질 평가에 그대로 넘긴다 */
   compatFacts?: CompatFacts;
 };
@@ -581,6 +591,7 @@ export const assemblePremiumReportPrompt = (
   let yearlyFacts: YearlyFacts | undefined;
   let driveCheck: DriveCheck | undefined;
   let compatFacts: CompatFacts | undefined;
+  let flowYears: FlowYears | undefined;
 
   if (inputData.productType === 'compat') {
     const partner = inputData.partner;
@@ -605,6 +616,7 @@ export const assemblePremiumReportPrompt = (
     system = built.system;
     user = built.user;
   } else if (isLoveMarriage) {
+    flowYears = loveYears(analysis) ?? undefined;
     // 연애·결혼운 가이드북: 3년 흐름 세운 고정 블록 주입(연도는 constants/reportYears.ts)
     const built = buildLoveMarriagePrompt({
       userName: inputData.name,
@@ -622,14 +634,17 @@ export const assemblePremiumReportPrompt = (
       todayDateText,
       seun3YText: FLOW_SEUN_TEXT,
       relationshipStatus: inputData.relationshipStatus || '',
-      loveConcern: inputData.concern || '',
+      // 질문만 적고 고민 칸을 비우면(첫 화면에서 온 손님) 그 질문에 직답하게 한다
+      loveConcern: inputData.concern || inputData.interest || '',
       desiredDirection: inputData.interest || '',
       driveContext: buildLoveDriveContext(analysis),
+      flowContext: flowYearsText(flowYears ?? null),
       loveMarriageGuideline: LOVE_MARRIAGE_GUIDELINE,
     });
     system = built.system;
     user = built.user;
   } else if (isJobCareer) {
+    flowYears = moveYears(analysis) ?? undefined;
     // 직업운 리포트: 3년 흐름 세운 고정 블록 주입(연도는 constants/reportYears.ts)
     const built = buildJobCareerPrompt({
       userName: inputData.name,
@@ -647,10 +662,12 @@ export const assemblePremiumReportPrompt = (
       todayDateText,
       seun3YText: FLOW_SEUN_TEXT,
       currentJob: inputData.currentJob || '',
-      careerConcern: inputData.concern || '',
+      // 질문만 적고 고민 칸을 비우면(첫 화면에서 온 손님) 그 질문에 직답하게 한다
+      careerConcern: inputData.concern || inputData.interest || '',
       careerGoal: inputData.interest || '',
       workHistory: inputData.workHistory || '',
       driveContext: buildCareerDriveContext(analysis),
+      flowContext: flowYearsText(flowYears ?? null),
       jobCareerGuideline: JOB_CAREER_GUIDELINE,
     });
     system = built.system;
@@ -777,5 +794,5 @@ export const assemblePremiumReportPrompt = (
   const finalRules = yearlyFacts ? `\n\n${YEARLY_FORTUNE_2027_FINAL_RULES}` : '';
   // 궁합은 판정이 모두 계산돼 있어 간명 지침(SAJU_GUIDELINE)이 필요 없다 — 다시 판정하지 않게 하고 입력 비용도 줄인다.
   const base = compatFacts ? '' : `${SAJU_GUIDELINE}\n\n`;
-  return { system: `${base}${system}\n\n${REPORT_WRITING_STYLE_GUIDELINE}${finalRules}`, user, analysis, yearlyFacts, driveCheck, compatFacts };
+  return { system: `${base}${system}\n\n${REPORT_WRITING_STYLE_GUIDELINE}${finalRules}`, user, analysis, yearlyFacts, driveCheck, compatFacts, flowYears };
 };

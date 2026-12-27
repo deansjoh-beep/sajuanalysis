@@ -78,7 +78,7 @@ export const buildConsultingSystemInstruction = ({
     ['모레', nearbyDayPillars.dayAfterTomorrow],
   ];
   return [
-    "당신은 '유아이 사주상담'의 1:1 상담사입니다. 아래 지침과 자료로 고객의 질문에 답합니다.",
+    "당신은 '유아이 운세'의 1:1 상담사입니다. 아래 지침과 자료로 고객의 질문에 답합니다.",
     modeSpecificGuideline,
     `[오늘 날짜(서울)] ${todayDayPillar.dateText}`,
     `[일진]\n${days.map(([label, d]) => `${label}(${d.dateText}) ${d.dayPillarHangul}(${d.dayPillarHanja})`).join('\n')}`,
@@ -497,6 +497,8 @@ export interface JobCareerReportParams {
   workHistory: string;
   /** 동기·행복 판정 — analysis/driveProfile */
   driveContext: string;
+  /** 3년 이직 시기 확정 판정 — analysis/flowYears */
+  flowContext: string;
   jobCareerGuideline: string;
 }
 
@@ -554,6 +556,9 @@ ${p.driveContext}
 
 [세운 데이터] (반드시 아래 값만 사용, 임의 계산 금지)
 ${p.seun3YText}
+
+[3년 이직 시기 판정]
+${p.flowContext}
 
 [현재 직업]
 ${p.currentJob || '미입력'}
@@ -645,6 +650,8 @@ interface LoveMarriageReportParams {
   desiredDirection: string;
   /** 동기·행복 판정 — analysis/driveProfile */
   driveContext: string;
+  /** 3년 인연 시기 확정 판정 — analysis/flowYears */
+  flowContext: string;
   loveMarriageGuideline: string;
 }
 
@@ -704,6 +711,9 @@ ${p.driveContext}
 
 [세운 데이터] (반드시 아래 값만 사용, 임의 계산 금지)
 ${p.seun3YText}
+
+[3년 인연 시기 판정]
+${p.flowContext}
 
 [현재 관계 상태]
 ${p.relationshipStatus || '미입력'}

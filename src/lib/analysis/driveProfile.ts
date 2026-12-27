@@ -30,7 +30,7 @@ const DEITY_GROUP: Record<string, DriveGroup> = {
   비견: '비겁', 겁재: '비겁', 식신: '식상', 상관: '식상', 편재: '재성',
   정재: '재성', 편관: '관성', 정관: '관성', 편인: '인성', 정인: '인성',
 };
-const GYEOK_GROUP: Record<string, DriveGroup> = {
+export const GYEOK_GROUP: Record<string, DriveGroup> = {
   건록격: '비겁', 양인격: '비겁', 식신격: '식상', 상관격: '식상', 편재격: '재성',
   정재격: '재성', 편관격: '관성', 정관격: '관성', 편인격: '인성', 정인격: '인성',
 };
@@ -44,7 +44,7 @@ export const WEAK_SHARE = 7;
 // ── 문구표 — 서술 원칙 v3(용어·비유 금지, 실생활 장면)에 맞춰 다시 쓴 것 ──
 
 /** 동기: 십성 10종. 같은 묶음이라도 음양에 따라 움직이는 이유가 다르다. */
-const MOTIVE: Record<string, { name: string; moves: string; scene: string }> = {
+export const MOTIVE: Record<string, { name: string; moves: string; scene: string }> = {
   비견: { name: '내 방식대로 하는 것', moves: '스스로 정하고 책임질 수 있을 때', scene: '방법까지 정해 준 일은 미루다가, "알아서 해 보세요"라는 말을 들으면 바로 시작합니다' },
   겁재: { name: '이기고 앞서는 것', moves: '비교할 상대나 순위가 보일 때', scene: '혼자 하는 운동은 며칠 만에 그만둬도, 같이 겨루는 사람이 생기면 끝까지 합니다' },
   식신: { name: '좋아하는 일을 꾸준히 하는 것', moves: '재미있고 내 손으로 만든 결과가 남을 때', scene: '보상이 작아도 재미있으면 몇 시간씩 붙잡고, 재미가 없으면 돈을 더 줘도 손이 안 갑니다' },
@@ -58,7 +58,7 @@ const MOTIVE: Record<string, { name: string; moves: string; scene: string }> = {
 };
 
 /** 반응이 약한 동기 — 남들에게 통하지만 이 사람에게는 잘 안 통하는 말. */
-const WEAK: Record<DriveGroup, string> = {
+export const WEAK: Record<DriveGroup, string> = {
   비겁: '"옆 사람은 벌써 했다"는 비교나 경쟁',
   식상: '"마음껏 표현해 보라"는 자유로운 과제',
   재성: '"이만큼 더 벌 수 있다"는 돈 이야기',
@@ -67,7 +67,7 @@ const WEAK: Record<DriveGroup, string> = {
 };
 
 /** 행복: 채워지면 편안해지는 조건과 장면. */
-const COMFORT: Record<DriveGroup, { when: string; scenes: string[]; drains: string }> = {
+export const COMFORT: Record<DriveGroup, { when: string; scenes: string[]; drains: string }> = {
   비겁: { when: '마음 맞는 사람과 나란히 있을 때', scenes: ['오래된 친구와 저녁을 먹는 날', '동료와 일을 나눠 맡아 끝낸 날', '모임에서 함께 운동한 날'], drains: '혼자 다 떠안는 일' },
   식상: { when: '머릿속에 있던 것을 밖으로 꺼냈을 때', scenes: ['직접 만든 음식을 나눠 먹는 날', '글·그림·영상을 하나 끝낸 날', '아는 것을 누군가에게 가르쳐 준 날'], drains: '말할 기회 없이 듣기만 하는 자리' },
   재성: { when: '한 일이 눈에 보이는 결과로 남았을 때', scenes: ['할 일 목록을 다 지운 저녁', '목표한 금액이 통장에 모인 날', '집이나 책상을 말끔히 정리한 날'], drains: '끝이 안 보이고 결과를 확인할 수 없는 일' },
@@ -262,14 +262,14 @@ const motiveLines = (p: DriveProfile): string[] => [
 const UNKNOWN_TIME_NOTE = '※ 태어난 시간을 몰라 시간 자리를 뺀 판정';
 
 /** 직업·재물운 — 동기로 고를 자리, 행복 조건으로 오래 있을 자리를 가른다. */
-const WORK_ASK: Record<DriveGroup, string> = {
+export const WORK_ASK: Record<DriveGroup, string> = {
   비겁: '일하는 방법을 어디까지 스스로 정할 수 있는지',
   식상: '새로 낸 제안이 실제로 반영된 예가 있는지',
   재성: '성과급과 인상 기준이 문서로 정해져 있는지',
   관성: '맡게 될 책임과 권한, 직함이 무엇인지',
   인성: '배우는 기간과 인수인계가 얼마나 되는지',
 };
-const WORK_STAY: Record<DriveGroup, string> = {
+export const WORK_STAY: Record<DriveGroup, string> = {
   비겁: '일을 나눠 맡을 동료가 있는 자리',
   식상: '의견을 낼 수 있고 내가 만든 결과물이 남는 자리',
   재성: '한 일의 결과가 숫자나 완성품으로 확인되는 자리',
@@ -283,14 +283,14 @@ const WORK_ALIGNMENT: Record<Alignment, string> = {
 };
 
 /** 연애·결혼운 — 끌리는 상대(동기)와 편안한 상대(행복 조건). */
-const LOVE_DRAW: Record<DriveGroup, string> = {
+export const LOVE_DRAW: Record<DriveGroup, string> = {
   비겁: '내 방식을 존중하면서도 할 말은 하는, 대등한 사람. 하자는 대로만 따라오면 금방 심심해진다',
   식상: '내 이야기에 바로 웃고 반응해 주는 사람. 답장이 짧고 표정이 없으면 마음이 식는다',
   재성: '말한 것을 실제로 해 주고 자기 생활을 잘 꾸리는 사람. "언젠가"라는 말만 하면 마음이 식는다',
   관성: '맡은 일을 책임지고 주변에서 믿음을 얻는 사람. 약속을 가볍게 여기면 마음이 식는다',
   인성: '내 말을 끝까지 듣고, 배울 점이 있는 사람. 겉도는 이야기만 오가면 마음이 식는다',
 };
-const LOVE_COMFORT: Record<DriveGroup, { with: string; scene: string; drains: string }> = {
+export const LOVE_COMFORT: Record<DriveGroup, { with: string; scene: string; drains: string }> = {
   비겁: { with: '친구처럼 나란히 움직이는 관계', scene: '장보기나 운동을 같이 하고 집안일을 반씩 나눠 끝낸 저녁', drains: '모든 결정을 혼자 떠안는 관계' },
   식상: { with: '하고 싶은 말을 참지 않아도 되는 관계', scene: '오늘 있었던 일을 한참 떠들어도 상대가 휴대폰을 내려놓고 듣는 저녁', drains: '말을 꺼낼 때마다 지적이 돌아오는 관계' },
   재성: { with: '함께 세운 계획이 하나씩 이뤄지는 관계', scene: '같이 모은 돈으로 예약한 여행을 떠나는 날', drains: '말만 있고 몇 달째 달라지는 것이 없는 관계' },

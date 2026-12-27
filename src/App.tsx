@@ -44,6 +44,7 @@ import { BlogMediaAsset } from "./components/BlogMediaLibrary";
 import { ChatTabContent } from "./components/tabs/ChatTabContent";
 import { TaekilTabContent } from "./components/tabs/TaekilTabContent";
 import WelcomeTab from "./components/tabs/WelcomeTab";
+import type { CheckoutAsk } from "./components/welcome/QnaHome";
 import ManseTab from "./components/tabs/ManseTab";
 import { useChatTabState, isTextMessage } from "./hooks/useChatTabState";
 import { useReportTabState } from "./hooks/useReportTabState";
@@ -161,6 +162,8 @@ const App: React.FC = () => {
     return item && !item.kind ? item.id : null;
   });
   // 리포트 생성 완료 시 조회 탭이 자동 조회할 코드 (CheckoutTab onReportReady → CodeLookupTab initialCode)
+  /** 첫 화면에서 받은 질문과 상대 정보 — 구매 화면이 한 번 읽고 비운다 */
+  const [checkoutAsk, setCheckoutAsk] = useState<CheckoutAsk | null>(null);
   const [lookupAutoCode, setLookupAutoCode] = useState<string | null>(null);
   const [guideSubPage, setGuideSubPage] = useState<"main" | "privacy" | "terms" | "refund" | "about" | "contact" | "taekil">("main");
   const isDarkMode = false;
@@ -393,10 +396,9 @@ const App: React.FC = () => {
     stripRichText,
     createDefaultNewPost
   });
-  const recommendedPosts = blogTab.recommendedPosts;
 
   const handleReset = () => {
-    if (window.confirm("상담을 종료하고 모든 입력 데이터를 삭제하시겠습니까? (이 작업은 되돌릴 수 없습니다)")) {
+    if (window.confirm("입력하신 생년월일과 이 브라우저에 보관된 정보를 지울까요? 지우면 되돌릴 수 없습니다.")) {
       clearStoredUserData();
       clearConsultCodes();
       activeChatRequestIdRef.current += 1;
@@ -901,7 +903,7 @@ const App: React.FC = () => {
         return `[${role}]\n${msg.text}\n`;
       }).join('\n---\n\n');
     
-    const blob = new Blob([`유아이 사주상담 내역\n날짜: ${new Date().toLocaleString()}\n\n${chatContent}`], { type: 'text/plain' });
+    const blob = new Blob([`유아이 운세 상담 내역\n날짜: ${new Date().toLocaleString()}\n\n${chatContent}`], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -1216,15 +1218,15 @@ const App: React.FC = () => {
 
       <div className={`w-full h-full md:h-screen text-[#1a1a1a] overflow-hidden shadow-2xl relative flex flex-col transition-all duration-300 font-sans ${GLASS_TAB_BG_CLASS}`}>
         {/* Navigation Header — 기와집 스타일 */}
-        <div className="sticky top-0 z-30">
+        <div className="sticky top-0 z-30 bg-[#e8dcc0]">
         <header
-          className="px-4 py-3 md:px-10 md:py-4 flex items-center justify-between safe-top"
+          className="px-4 pb-3 md:px-10 flex items-center justify-between safe-top-px"
           style={{
-            backgroundColor: '#181a26',
+            backgroundColor: '#432a18',
             backgroundImage: [
               'repeating-linear-gradient(135deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 22px)',
               'repeating-linear-gradient(45deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 22px)',
-              'linear-gradient(180deg, #1e2030 0%, #181a26 100%)',
+              'linear-gradient(180deg, #4f3320 0%, #432a18 100%)',
             ].join(', '),
           }}
         >
@@ -1233,8 +1235,8 @@ const App: React.FC = () => {
               <span className="font-serif font-bold text-[13px] text-seal">命</span>
             </div>
             <div className="flex flex-col">
-              <h1 className="text-[15px] md:text-[16px] font-title font-bold tracking-tight text-white">유아이 사주상담</h1>
-              <p className="hidden md:block text-[11px] text-white/35 uppercase tracking-widest font-bold">전문 사주 분석</p>
+              <h1 className="text-[15px] md:text-[16px] whitespace-nowrap font-title font-bold tracking-tight text-white">유아이 운세</h1>
+              <p className="hidden xl:block whitespace-nowrap text-[11px] text-white/35 uppercase tracking-widest font-bold">전문 사주 분석</p>
             </div>
           </div>
 
@@ -1249,10 +1251,10 @@ const App: React.FC = () => {
               { id: "blog", label: "블로그" },
               { id: "guide", label: "HELP" }
             ].map((tab) => {
-              const className = `px-4 py-2 rounded-xl transition-all text-[14px] font-bold tracking-tight ${
+              const className = `px-3 lg:px-4 py-2 whitespace-nowrap rounded-xl transition-all text-[14px] font-bold tracking-tight ${
                 activeTab === tab.id
                   ? 'bg-white/15 text-white'
-                  : 'text-white/50 hover:text-white/85 hover:bg-white/10'
+                  : 'text-white/70 hover:text-white hover:bg-white/10'
               }`;
               // 블로그는 검색엔진이 따라올 수 있게 실제 링크로 둔다
               return tab.id === 'blog' ? (
@@ -1276,17 +1278,17 @@ const App: React.FC = () => {
                 title="상담 내용 저장"
               >
                 <Download className="w-4 h-4" />
-                <span className="hidden md:block text-[13px] font-bold">텍스트 저장</span>
+                <span className="hidden xl:block whitespace-nowrap text-[13px] font-bold">텍스트 저장</span>
               </button>
             )}
             {/* 후기 남기기 버튼 */}
             <button
               onClick={() => openReviewModal('header')}
-              className="p-2 md:px-3 md:py-1.5 rounded-lg hover:bg-white/10 text-amber-400/70 hover:text-amber-300 transition-all flex items-center gap-2"
+              className="p-2 md:px-3 md:py-1.5 rounded-lg hover:bg-white/10 text-amber-300 hover:text-amber-200 transition-all flex items-center gap-2"
               title="후기 남기기"
             >
               <Star className="w-4 h-4" />
-              <span className="hidden md:block text-[13px] font-bold">후기 남기기</span>
+              <span className="hidden xl:block whitespace-nowrap text-[13px] font-bold">후기 남기기</span>
             </button>
             {/* 회원 로그인/프로필 */}
             <MemberButton
@@ -1298,11 +1300,11 @@ const App: React.FC = () => {
             />
             <button
               onClick={handleReset}
-              className="p-2 md:px-3 md:py-1.5 rounded-lg hover:bg-white/10 text-white/50 hover:text-red-400 transition-all flex items-center gap-2"
-              title="상담 종료 및 데이터 삭제"
+              className="p-2 md:px-3 md:py-1.5 rounded-lg hover:bg-white/10 text-white/70 hover:text-white transition-all flex items-center gap-2"
+              title="입력 정보 지우기"
             >
               <Trash2 className="w-4 h-4" />
-              <span className="hidden md:block text-[13px] font-bold">상담 종료</span>
+              <span className="hidden xl:block whitespace-nowrap text-[13px] font-bold">입력 정보 지우기</span>
             </button>
           </div>
         </header>
@@ -1311,7 +1313,9 @@ const App: React.FC = () => {
           aria-hidden="true"
           style={{
             height: '20px',
-            backgroundImage: 'radial-gradient(circle at 50% 0%, #181a26 0%, #181a26 73%, transparent 74%)',
+            // 첫 화면은 종이색이 처마 바로 아래까지 올라와 틈으로 바탕색이 비치지 않게 한다
+            marginBottom: activeTab === 'welcome' ? '-20px' : undefined,
+            backgroundImage: 'radial-gradient(circle at 50% 0%, #432a18 0%, #432a18 73%, transparent 74%)',
             backgroundSize: '28px 20px',
             backgroundRepeat: 'repeat-x',
             backgroundPosition: '0 0',
@@ -1326,12 +1330,16 @@ const App: React.FC = () => {
           <AnimatePresence mode="wait">
           {activeTab === "welcome" && (
             <WelcomeTab
-              setActiveTab={setActiveTab}
-              setOrderProductType={setOrderProductType}
-              openReviewModal={openReviewModal}
-              reviewsRefreshKey={reviewsRefreshKey}
-              recommendedPosts={recommendedPosts}
-              onPostClick={blogTab.handlePostClick}
+              userData={userData}
+              setUserData={setUserData}
+              currentSeoulYear={currentSeoulYear}
+              onBuy={(id, ask) => {
+                setOrderProductType(id);
+                setCheckoutAsk(ask);
+                setActiveTab('checkout');
+              }}
+              onOpenProducts={() => setActiveTab('checkout')}
+              onOpenFree={() => setActiveTab('free')}
               onOpenBlog={blogTab.openBlogList}
               onOpenPolicy={(page) => {
                 setGuideSubPage(page);
@@ -1416,7 +1424,11 @@ const App: React.FC = () => {
               <Suspense fallback={<div className="absolute inset-0 flex items-center justify-center bg-paper-50 text-ink-500 text-[14px]">불러오는 중...</div>}>
                 <LazyCheckoutTab
                   initialProduct={orderProductType ?? undefined}
-                  onPreselectConsumed={() => setOrderProductType(null)}
+                  initialAsk={checkoutAsk ?? undefined}
+                  onPreselectConsumed={() => {
+                    setOrderProductType(null);
+                    setCheckoutAsk(null);
+                  }}
                   userData={userData}
                   setUserData={setUserData}
                   currentSeoulYear={currentSeoulYear}
@@ -1536,6 +1548,9 @@ const App: React.FC = () => {
                 guideTermsContent={guideTermsContent}
                 guidePrivacyContent={guidePrivacyContent}
                 guideContactContent={guideContactContent}
+                onWriteReview={() => openReviewModal('help-reviews')}
+                onOpenReviews={() => setActiveTab('reviews')}
+                reviewsRefreshKey={reviewsRefreshKey}
               />
             </Suspense>
           )}
@@ -1563,7 +1578,7 @@ const App: React.FC = () => {
       <nav
         className="md:hidden px-2 pt-3 pb-2 border-t border-white/10 z-30 safe-bottom-px"
         style={{
-          background: '#181a26',
+          background: '#432a18',
           backgroundImage: [
             'repeating-linear-gradient(135deg, rgba(255,255,255,0.025) 0px, rgba(255,255,255,0.025) 1px, transparent 1px, transparent 22px)',
             'repeating-linear-gradient(45deg, rgba(255,255,255,0.025) 0px, rgba(255,255,255,0.025) 1px, transparent 1px, transparent 22px)',
@@ -1582,7 +1597,7 @@ const App: React.FC = () => {
             { id: "guide", label: "HELP" }
           ].map((tab) => {
             const className = `relative flex flex-col items-center gap-1 py-1 px-2 transition-all ${
-              activeTab === tab.id ? 'text-white' : 'text-white/35'
+              activeTab === tab.id ? 'text-white' : 'text-white/70'
             }`;
             const content = (
               <>

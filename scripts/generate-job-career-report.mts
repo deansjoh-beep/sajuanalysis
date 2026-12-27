@@ -11,6 +11,7 @@ import { getCurrentYearPillarKST } from '../src/lib/seoulDateGanji.js';
 import { JOB_CAREER_GUIDELINE } from '../src/constants/guidelines/job-career.js';
 import { buildJobCareerPrompt } from '../src/lib/promptBuilders.js';
 import { buildSajuAnalysis } from '../src/lib/analysis/schema.js';
+import { flowYearsText, moveYears } from '../src/lib/analysis/flowYears.js';
 import { buildCareerDriveContext } from '../src/lib/analysis/driveProfile.js';
 import fs from 'fs';
 import path from 'path';
@@ -106,6 +107,7 @@ const { system, user } = buildJobCareerPrompt({
   careerConcern: CAREER_CONCERN,
   careerGoal: CAREER_GOAL,
   workHistory: WORK_HISTORY,
+  flowContext: flowYearsText(moveYears(buildSajuAnalysis({ dateStr: BIRTH_DATE, timeStr: BIRTH_TIME, isLunar: IS_LUNAR, isLeap: IS_LEAP, gender: GENDER, unknownTime: UNKNOWN_TIME }))),
   driveContext: buildCareerDriveContext(buildSajuAnalysis({ dateStr: BIRTH_DATE, timeStr: BIRTH_TIME, isLunar: IS_LUNAR, isLeap: IS_LEAP, gender: GENDER, unknownTime: UNKNOWN_TIME })),
   jobCareerGuideline: JOB_CAREER_GUIDELINE,
 });

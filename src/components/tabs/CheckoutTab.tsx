@@ -9,6 +9,7 @@ import { buildMyeongsikFromBirth } from '../../lib/buildMyeongsik';
 import { addSavedCode } from '../../lib/memberStore';
 import { BirthInputFields, userDataToBirthForm } from '../BirthInputFields';
 import { AgeConfirm } from '../AgeConfirm';
+import type { CheckoutAsk } from '../welcome/QnaHome';
 import { CompatInputFields, type CompatPartnerForm } from '../CompatInputFields';
 import { EMPTY_PARTNER, birthSummary, partnerProblem, partnerToAsk } from '../../lib/compatForm';
 import { isValidBirthDate } from '../../utils/birthDate';
@@ -94,7 +95,7 @@ function CodeWithCopy({ code }: { code: string }) {
           onClick={() => void copy()}
           className={`shrink-0 px-3 py-1.5 rounded-xl border text-[13px] font-bold transition-colors ${
             copied
-              ? 'border-ink-900 bg-ink-900 text-paper-50'
+              ? 'border-[#432a18] bg-[#432a18] text-paper-50'
               : 'border-ink-300/40 text-ink-700 hover:border-ink-900/40'
           }`}
         >
@@ -255,6 +256,8 @@ interface CheckoutTabProps {
    * 들어온 경로에서는 반드시 undefined여야 선택 화면이 뜬다.
    */
   initialProduct?: CatalogId;
+  /** 문답형 첫 화면에서 넘어온 질문과 상대 생년월일시 — 처음 한 번만 채운다 */
+  initialAsk?: CheckoutAsk;
   /** initialProduct를 소비했음을 알린다 — App이 값을 비워 다음 진입에 새지 않게 한다. */
   onPreselectConsumed?: () => void;
   /** 전역 생년월일시(App userData) — 랜딩·상담·만세력과 단일 소스 공유. */
@@ -276,6 +279,7 @@ interface CheckoutTabProps {
 
 export default function CheckoutTab({
   initialProduct,
+  initialAsk,
   onPreselectConsumed,
   userData,
   setUserData,
@@ -291,10 +295,10 @@ export default function CheckoutTab({
   const [step, setStep] = useState<Step>('select');
   const [product, setProduct] = useState<CatalogId | null>(null);
   // 가장 알고 싶은 것·가장 큰 고민 — 선택 입력, 리포트 프롬프트에만 사용.
-  const [interest, setInterest] = useState('');
+  const [interest, setInterest] = useState(initialAsk?.interest ?? '');
   const [concern, setConcern] = useState('');
   // 궁합 리포트 전용 — 상대와의 관계·생년월일시. 전역 userData와 섞이지 않게 이 화면에만 둔다.
-  const [partner, setPartner] = useState<CompatPartnerForm>(EMPTY_PARTNER);
+  const [partner, setPartner] = useState<CompatPartnerForm>(initialAsk?.partner ? { ...EMPTY_PARTNER, birth: initialAsk.partner } : EMPTY_PARTNER);
   // 코드 안내 메일 수신 주소 — 선택 입력. 서버는 발송 직후 폐기(저장·로그 없음).
   const [email, setEmail] = useState('');
   // 신년운세에 포함된 운세캘린더 — 밤에 개별 제작해 메일로 보내므로 이름·휴대폰·이메일과 동의를 받는다.
@@ -647,7 +651,7 @@ export default function CheckoutTab({
               </div>
               <p className="text-[14px] text-ink-500 leading-relaxed">
                 생년월일과 태어난 시간을 확인해 주세요. 사이트에서 이미 입력하셨다면 그대로 채워져
-                있습니다. 여기서 입력한 정보는 상담·만세력에서도 다시 입력할 필요 없이 그대로 사용되며,
+                있습니다. 여기서 입력한 정보는 만세력에서도 그대로 쓰이고,{' '}
                 {withCalendar
                   ? '리포트와 운세캘린더를 만드는 데 쓰입니다. 보관하는 정보는 다음 단계에서 동의를 받습니다.'
                   : '리포트를 만드는 데 쓰입니다. 로그인하셨다면 다음에 다시 쓰실 수 있게 계정에 저장됩니다.'}
@@ -690,7 +694,7 @@ export default function CheckoutTab({
                 </p>
               </div>
 
-              <button onClick={goPay} className="px-5 py-2.5 rounded-xl bg-ink-900 text-paper-50 text-[14px] font-bold">
+              <button onClick={goPay} className="px-5 py-2.5 rounded-xl bg-[#432a18] text-paper-50 text-[14px] font-bold">
                 {FREE_OPEN ? '다음' : `결제 단계로 (${won(catalogItem.price)})`}
               </button>
               <p className="text-[12px] text-ink-500 leading-relaxed">
@@ -825,7 +829,7 @@ export default function CheckoutTab({
                   <button
                     onClick={() => void requestFree()}
                     disabled={busy || emailInvalid}
-                    className="w-full px-5 py-3 rounded-xl bg-ink-900 text-paper-50 text-[14px] font-bold disabled:opacity-40"
+                    className="w-full px-5 py-3 rounded-xl bg-[#432a18] text-paper-50 text-[14px] font-bold disabled:opacity-40"
                   >
                     {busy ? '발급 중...' : '무료로 리포트 받기'}
                   </button>
@@ -848,7 +852,7 @@ export default function CheckoutTab({
                   <button
                     onClick={() => void requestPay()}
                     disabled={busy || codeBusy || emailInvalid}
-                    className="w-full px-5 py-3 rounded-xl bg-ink-900 text-paper-50 text-[14px] font-bold disabled:opacity-40"
+                    className="w-full px-5 py-3 rounded-xl bg-[#432a18] text-paper-50 text-[14px] font-bold disabled:opacity-40"
                   >
                     {busy ? '결제창 여는 중...' : `${won(payPrice)} 결제하기`}
                   </button>

@@ -94,7 +94,7 @@ const PACE_TEXT: Record<'good' | 'bad' | 'none', string> = {
 };
 
 /** 상대가 나에게 어떤 사람인가 — 내 일간에서 본 상대 일간(십성) */
-const ROLE: Record<string, string> = {
+export const ROLE: Record<string, string> = {
   비견: '친구처럼 편한 사람. 취향과 속도가 비슷하지만 서로 양보를 기다리다 결정이 늦어질 수 있다',
   겁재: '지기 싫은 마음을 깨우는 사람. 함께 있으면 의욕이 나지만 사소한 일로 겨루게 된다',
   식신: '자꾸 챙겨 주고 싶은 사람. 맛있는 것을 보면 생각나고, 함께 있으면 말이 많아진다',
