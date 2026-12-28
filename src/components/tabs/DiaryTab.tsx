@@ -10,6 +10,7 @@ import { isValidBirthDate } from '../../utils/birthDate';
 import type { UserData } from '../../types/app';
 import { PRODUCT_ACCESS } from '@/db/productAccess';
 import { KO } from '../../lib/diary/sajucal';
+import { COUPON_EXPIRED_MESSAGE, COUPON_INVALID_MESSAGE, couponPercent, couponPrice, isPartnerCoupon, PARTNER_COUPON } from '../../lib/partnerCoupon';
 import { priceDisplay } from '../../lib/diary/pricing';
 import { DIARY_SOLO_SKU, FORTUNE_PRODUCTS, josa, type FortuneKind } from '../../lib/diary/products';
 import { trackCharacter, visitSource } from '../../lib/characterVisit';
@@ -135,6 +136,9 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ code: string; emailSent: boolean } | null>(null);
   const [infoCode, setInfoCode] = useState('');
+  const [couponInput, setCouponInput] = useState('');
+  const [coupon, setCoupon] = useState<string | null>(null);
+  const [couponNotice, setCouponNotice] = useState<string | null>(null);
 
   const fields = useMemo(() => toDiaryFields(userData, name, phone, email), [userData, name, phone, email]);
   const myeongsik = useMemo(() => {
@@ -225,6 +229,12 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
     if (!err) setStep('confirm');
   };
 
+  const applyCoupon = () => {
+    const usable = couponPercent(couponInput) !== null;
+    setCoupon(usable ? PARTNER_COUPON.code : null);
+    setCouponNotice(usable ? null : isPartnerCoupon(couponInput) ? COUPON_EXPIRED_MESSAGE : COUPON_INVALID_MESSAGE);
+  };
+
   const requestPay = async () => {
     if (!clientKey || !myeongsik || busy) return;
     setError(null);
@@ -237,7 +247,7 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
       const intentRes = await fetch('/api/payment/diary-intent', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ kind }),
+        body: JSON.stringify({ kind, ...(coupon ? { coupon } : {}) }),
       });
       const intent = (await intentRes.json().catch(() => ({}))) as { orderId?: string; amount?: number; message?: string };
       if (!intentRes.ok || !intent.orderId || !intent.amount) throw new Error(intent.message || '주문을 만들지 못했어요. 잠시 후 다시 시도해 주세요.');
@@ -485,6 +495,29 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
                 <p className="text-[14px] text-ink-700">결제 준비 중이에요. 잠시 후 다시 이용해 주세요.</p>
               ) : (
                 <>
+                  <div className="space-y-1 border-t border-ink-300/20 pt-3">
+                    <label htmlFor="fortune-coupon" className="block text-[12px] text-ink-500">
+                      할인 코드 (선택, 쿠폰)
+                    </label>
+                    {coupon ? (
+                      <>
+                        <p className="text-[14px] text-ink-900">{coupon} 할인이 적용되었어요.</p>
+                        <p className="text-[12px] text-ink-500">첫 결제에만 쓸 수 있고 다른 할인과 함께 쓸 수 없어요.</p>
+                      </>
+                    ) : (
+                      <div className="flex gap-2">
+                        <input id="fortune-coupon" value={couponInput} onChange={(e) => setCouponInput(e.target.value)} maxLength={20} className={FIELD} />
+                        <button
+                          onClick={applyCoupon}
+                          disabled={!couponInput.trim()}
+                          className="shrink-0 px-4 py-2 rounded-xl border border-ink-300/40 text-ink-700 text-[14px] font-bold disabled:opacity-40"
+                        >
+                          적용
+                        </button>
+                      </div>
+                    )}
+                    {couponNotice && !coupon && <p className="text-[12px] text-red-600">{couponNotice}</p>}
+                  </div>
                   <p className="text-[12px] text-ink-500 leading-relaxed border-t border-ink-300/20 pt-3">
                     결제 당일 밤 9시 제작이 시작된 뒤에는 전자상거래법 제17조 제2항에 따라 청약철회가 제한돼요. 제작
                     시작 전에는 전액 환불해 드려요. 결제하시면 위 취소·환불 규정에 동의한 것으로 봐요.
@@ -494,7 +527,7 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
                     disabled={busy}
                     className="w-full px-5 py-3 rounded-xl bg-ink-900 text-paper-50 text-[14px] font-bold disabled:opacity-40"
                   >
-                    {busy ? '결제창 여는 중...' : `맞아요, ${price.payLabel}`}
+                    {busy ? '결제창 여는 중...' : `맞아요, ${coupon ? `${couponPrice(price.amount).toLocaleString('ko-KR')}원 결제하기` : price.payLabel}`}
                   </button>
                 </>
               )}

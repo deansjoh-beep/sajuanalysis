@@ -956,7 +956,7 @@ async function startServer() {
   // 운세 다이어리 주문 생성(금액 고정) — api/payment.ts `diary-intent`와 동일.
   app.post("/api/payment/diary-intent", expressRateLimit(paymentLimiter), (req, res) => {
     if (!requirePaymentReady(res)) return;
-    const out = handleDiaryIntent((req.body || {}).kind);
+    const out = handleDiaryIntent((req.body || {}).kind, undefined, (req.body || {}).coupon);
     return res.status(out.status).json(out.body);
   });
 

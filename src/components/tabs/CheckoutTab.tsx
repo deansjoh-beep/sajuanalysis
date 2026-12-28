@@ -18,6 +18,7 @@ import { priceDisplay } from '../../lib/diary/pricing';
 import { FORTUNE_PRODUCTS, includesFortuneCalendar, YEARLY_SOLO_ORDER_PREFIX, YEARLY_SOLO_SKU, type FortuneKind } from '../../lib/diary/products';
 import { CATALOG_GROUPS, catalogItem as findCatalogItem, visibleCatalog, type CatalogId, type CatalogItem } from '../../lib/productCatalog';
 import { lookupCodeClient } from '../../lib/chatCodeClient';
+import { COUPON_EXPIRED_MESSAGE, couponPercent, couponPrice, isPartnerCoupon, PARTNER_COUPON } from '../../lib/partnerCoupon';
 import { REPURCHASE_DISCOUNT_PERCENT, repurchasePrice } from '../../lib/repurchaseDiscount';
 import { trackCharacter, visitSource } from '../../lib/characterVisit';
 import { SUPPORT_EMAIL, SUPPORT_REPLY_TIME } from '../../constants/support';
@@ -45,7 +46,7 @@ interface PendingCheckout {
   email?: string;
   /** 신년운세에 포함된 운세캘린더 제작 정보 — 동의를 받고 주문 대장에 남긴다. 승인되면 여기서 지운다. */
   calendarInfo?: DiaryFormFields;
-  /** 재구매 할인에 쓴 기존 사주 코드 — 서버가 구매 이력을 다시 확인한다. */
+  /** 할인에 쓴 제휴 쿠폰 또는 기존 사주 코드 — 서버가 다시 확인한다. */
   discountCode?: string;
 }
 
@@ -326,7 +327,7 @@ export default function CheckoutTab({
   const [agree, setAgree] = useState(false);
   const [age14, setAge14] = useState(false);
   const [ageMissing, setAgeMissing] = useState(false);
-  // 재구매 할인 — 구매 이력이 있는 사주 코드를 확인하면 할인된 금액으로 결제한다.
+  // 할인 — 제휴 쿠폰이나 구매 이력이 있는 사주 코드를 확인하면 할인된 금액으로 결제한다.
   const [codeInput, setCodeInput] = useState('');
   const [discountCode, setDiscountCode] = useState<string | null>(null);
   const [codeNotice, setCodeNotice] = useState<string | null>(null);
@@ -350,10 +351,17 @@ export default function CheckoutTab({
   const emailInvalid = trimmedEmail !== '' && !isValidEmail(trimmedEmail);
   const withCalendar = !FREE_OPEN && includesFortuneCalendar(product);
 
-  const payPrice = catalogItem ? (discountCode ? repurchasePrice(catalogItem.price) : catalogItem.price) : 0;
+  const couponApplied = discountCode !== null && isPartnerCoupon(discountCode);
+  const payPrice = !catalogItem ? 0 : !discountCode ? catalogItem.price : couponApplied ? couponPrice(catalogItem.price) : repurchasePrice(catalogItem.price);
 
   const applyDiscount = async () => {
     if (codeBusy || !codeInput.trim()) return;
+    if (isPartnerCoupon(codeInput)) {
+      const usable = couponPercent(codeInput) !== null;
+      setDiscountCode(usable ? PARTNER_COUPON.code : null);
+      setCodeNotice(usable ? null : COUPON_EXPIRED_MESSAGE);
+      return;
+    }
     setCodeBusy(true);
     setCodeNotice(null);
     const result = await lookupCodeClient(codeInput);
@@ -798,10 +806,13 @@ export default function CheckoutTab({
               {!FREE_OPEN && (
                 <div className="space-y-1">
                   <label htmlFor="repurchase-code" className="block text-[12px] text-ink-500">
-                    전에 받은 사주 코드 (선택, 리포트 재구매 {REPURCHASE_DISCOUNT_PERCENT}% 할인)
+                    할인 코드 (선택, 쿠폰 또는 전에 받은 사주 코드. 리포트 재구매는 {REPURCHASE_DISCOUNT_PERCENT}% 할인)
                   </label>
                   {discountCode ? (
-                    <p className="text-[14px] text-ink-900">{discountCode} 할인이 적용되었습니다.</p>
+                    <>
+                      <p className="text-[14px] text-ink-900">{discountCode} 할인이 적용되었습니다.</p>
+                      {couponApplied && <p className="text-[12px] text-ink-500">첫 결제에만 쓸 수 있고 다른 할인과 함께 쓸 수 없습니다.</p>}
+                    </>
                   ) : (
                     <div className="flex gap-2">
                       <input

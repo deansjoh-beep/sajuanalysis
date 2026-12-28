@@ -1,6 +1,7 @@
 import type { Db } from '../../../db/client.js';
 import type { TossClient } from '../toss.js';
 import { confirmPaymentAndPersist } from '../../../db/payment.js';
+import { couponPercent, COUPON_EXPIRED_MESSAGE, COUPON_INVALID_MESSAGE, isPartnerCoupon } from '../../../src/lib/partnerCoupon.js';
 import { createDiaryIntent, DiaryIntentError, verifyDiaryIntent, type DiaryIntent } from './intent.js';
 import { isClosedProduct } from '../../../db/productAccess.js';
 import { redeemGiftCode } from '../../../db/code.js';
@@ -52,15 +53,20 @@ export interface DiaryDeps {
 /**
  * POST /api/payment/diary-intent — 결제창을 열기 전 주문 생성. 지금 가격으로 금액을 고정한 orderId 를 준다.
  * 클라이언트는 받은 amount 그대로 결제를 요청한다(표시 가격과 같은 함수).
+ * 쿠폰을 보냈는데 쓸 수 없으면 정가로 넘기지 않고 거부한다(화면 금액과 달라지는 것 방지).
  */
-export function handleDiaryIntent(rawKind: unknown = 'PDF', now?: Date): HandlerResult {
+export function handleDiaryIntent(rawKind: unknown = 'PDF', now?: Date, rawCoupon?: unknown): HandlerResult {
   const kind: FortuneKind | null = rawKind === undefined || rawKind === null || rawKind === '' ? 'PDF' : isFortuneKind(rawKind) ? rawKind : null;
   if (!kind) return { status: 400, body: { error: 'INVALID_PRODUCT', message: '알 수 없는 상품입니다.' } };
   if (isClosedProduct(FORTUNE_PRODUCTS[kind].dbProduct)) {
     return { status: 410, body: { error: 'PRODUCT_CLOSED', message: '판매가 종료된 상품입니다.' } };
   }
+  const coupon = String(rawCoupon || '').trim();
+  if (coupon && couponPercent(coupon, now) === null) {
+    return { status: 400, body: { error: 'COUPON_INVALID', message: isPartnerCoupon(coupon) ? COUPON_EXPIRED_MESSAGE : COUPON_INVALID_MESSAGE } };
+  }
   try {
-    const intent = createDiaryIntent(kind, now);
+    const intent = createDiaryIntent(kind, now, Boolean(coupon));
     return { status: 200, body: { kind, orderId: intent.orderId, amount: intent.amount } };
   } catch (error) {
     if (error instanceof DiaryIntentError) return { status: 503, body: { error: error.code, message: error.message } };

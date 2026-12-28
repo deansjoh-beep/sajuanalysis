@@ -7,4 +7,6 @@
  */
 export const REPURCHASE_DISCOUNT_PERCENT = 30;
 
-export const repurchasePrice = (price: number): number => Math.round((price * (100 - REPURCHASE_DISCOUNT_PERCENT)) / 100);
+export const discountedPrice = (price: number, percent: number): number => Math.round((price * (100 - percent)) / 100);
+
+export const repurchasePrice = (price: number): number => discountedPrice(price, REPURCHASE_DISCOUNT_PERCENT);

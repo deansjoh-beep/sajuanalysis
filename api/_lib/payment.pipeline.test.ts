@@ -169,6 +169,55 @@ describe('구매 파이프라인', () => {
     expect(h.rows).toHaveLength(1);
   });
 
+  describe('제휴 쿠폰 MANGO20', () => {
+    const COUPON_PRICE: Record<number, number> = { 9900: 7920, 6900: 5520, 4900: 3920 };
+
+    it.each(PRODUCT_CATALOG.map((p) => p.id))('%s — 20% 할인된 금액으로 승인하고 주문에 남긴다', async (id) => {
+      const item = catalogItem(id)!;
+      const want = COUPON_PRICE[EXPECT[id].price];
+      let out;
+      if (item.kind) {
+        const intent = await call('diary-intent', { kind: item.kind, coupon: ' mango20 ' });
+        expect(intent.body.amount).toBe(want);
+        out = await buy(id, { orderId: intent.body.orderId, amount: want });
+      } else out = await buy(id, { amount: want, discountCode: 'mango20' });
+      expect(out.status).toBe(200);
+      expect(h.confirmed).toEqual([want]);
+      expect((await lookupCode(h.db, out.body.code)).orders[0].amount).toBe(want);
+      if (EXPECT[id].ledger) expect(h.rows).toHaveLength(2);
+    });
+
+    it.each(['premium', 'diary2027'] as const)('%s — 쿠폰으로 산 사람도 다음 리포트에서 재구매 30%%를 받는다', async (id) => {
+      const kind = catalogItem(id)!.kind;
+      const intent = kind ? await call('diary-intent', { kind, coupon: 'MANGO20' }) : null;
+      const first = await buy(id, { amount: 7920, ...(intent ? { orderId: intent.body.orderId } : { discountCode: 'MANGO20' }) });
+      expect((await buy('compat', { amount: 3430, discountCode: first.body.code })).status).toBe(200);
+      expect(h.confirmed).toEqual([7920, 3430]);
+    });
+
+    it('쿠폰 없이 할인 금액을 보내거나 모르는 쿠폰이면 거부한다', async () => {
+      expect((await buy('premium', { amount: 7920 })).body.error).toBe('AMOUNT_MISMATCH');
+      expect((await buy('premium', { amount: 7920, discountCode: 'MANGO30' })).body.error).toBe('AMOUNT_MISMATCH');
+      expect((await call('diary-intent', { kind: 'PDF', coupon: 'MANGO30' })).body.error).toBe('COUPON_INVALID');
+      expect(h.confirmed).toEqual([]);
+    });
+
+    it('4월 1일부터는 거부하되, 자정 전에 연 결제는 승인한다', async () => {
+      const before = Date.now();
+      const intent = await call('diary-intent', { kind: 'CAL', coupon: 'MANGO20' });
+      expect(intent.status).toBe(200);
+      try {
+        vi.setSystemTime(new Date('2027-04-01T01:00:00+09:00'));
+        expect((await call('diary-intent', { kind: 'CAL', coupon: 'MANGO20' })).body.error).toBe('COUPON_INVALID');
+        expect((await buy('premium', { amount: 7920, discountCode: 'MANGO20' })).status).toBe(200);
+        vi.setSystemTime(new Date('2027-04-01T04:00:00+09:00'));
+        expect((await buy('premium', { amount: 7920, discountCode: 'MANGO20' })).body.error).toBe('AMOUNT_MISMATCH');
+      } finally {
+        vi.setSystemTime(before);
+      }
+    });
+  });
+
   it('다이어리 단품 주문번호를 묶음으로 바꾸면 거부', async () => {
     const intent = await call('diary-intent', { kind: 'DRY' });
     const out = await call('diary-confirm', { paymentKey: 'pk', orderId: intent.body.orderId.replace(/^do-/, 'dy-'), amount: 4900, diary: INFO, myeongsik });
