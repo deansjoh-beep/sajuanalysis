@@ -149,7 +149,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
   // 운세 다이어리 주문 생성 — 지금 가격으로 금액을 고정한 orderId (승인 때 이 금액으로 검증)
   if (action === 'diary-intent') {
-    const out = handleDiaryIntent((req.body || {}).kind);
+    const out = handleDiaryIntent((req.body || {}).kind, undefined, (req.body || {}).coupon);
     return res.status(out.status).json(out.body);
   }
   try {

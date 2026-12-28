@@ -12,7 +12,8 @@ import type { TossClient } from '../api/_lib/toss.js';
 import type { Db } from './client.js';
 import { codeDiscountPercent, issueCode, isUniqueViolation, type IssueCodeOptions } from './code.js';
 import { codes, orders, type MyeongsikParams } from './schema.js';
-import { repurchasePrice } from '../src/lib/repurchaseDiscount.js';
+import { couponPercentAtConfirm } from '../src/lib/partnerCoupon.js';
+import { discountedPrice } from '../src/lib/repurchaseDiscount.js';
 import { REGULAR_CAL_PRICE, REGULAR_PDF_PRICE } from '../src/lib/diary/pricing.js';
 
 /**
@@ -76,7 +77,7 @@ export interface ConfirmPaymentInput {
   afterPersist?: (issued: { code: string; orderId: string }) => Promise<void>;
   /** 주문 생성 때 고정한 금액(다이어리 기간 가격). 있으면 PRODUCT_PRICES 대신 이 값과 비교한다. */
   expectedAmount?: number;
-  /** 재구매 할인용 기존 사주 코드. 구매 이력이 확인되면 할인된 금액과 비교한다. */
+  /** 제휴 쿠폰 또는 재구매 할인용 기존 사주 코드. 확인되면 할인된 금액과 비교한다. */
   discountCode?: string;
 }
 
@@ -102,8 +103,10 @@ export async function confirmPaymentAndPersist(
   const { orderNo, paymentKey, amount, product, myeongsik } = input;
 
   const basePrice = input.expectedAmount ?? PRODUCT_PRICES[product];
-  const discounted = Boolean(input.discountCode) && (await codeDiscountPercent(db, input.discountCode!)) !== null;
-  const expected = discounted ? repurchasePrice(basePrice) : basePrice;
+  const percent = input.discountCode
+    ? (couponPercentAtConfirm(input.discountCode) ?? (await codeDiscountPercent(db, input.discountCode)))
+    : null;
+  const expected = percent === null ? basePrice : discountedPrice(basePrice, percent);
   if (amount !== expected) {
     throw new PaymentValidationError(
       `결제 금액이 주문 금액과 다릅니다 (요청 ${amount}원 / 주문 ${expected}원).`,

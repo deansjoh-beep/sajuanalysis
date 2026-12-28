@@ -1,4 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { couponPrice } from '../../../src/lib/partnerCoupon.js';
 import { currentPrice } from '../../../src/lib/diary/pricing.js';
 import { FORTUNE_KINDS, FORTUNE_PRODUCTS, type FortuneKind } from '../../../src/lib/diary/products.js';
 
@@ -43,10 +44,11 @@ export interface DiaryIntent {
   createdAt: Date;
 }
 
-/** 주문 생성 — 지금 가격으로 금액을 고정한 orderId 발급 */
-export function createDiaryIntent(kind: FortuneKind = 'PDF', now: Date = new Date()): DiaryIntent {
+/** 주문 생성 — 지금 가격(쿠폰이면 할인된 금액)으로 금액을 고정한 orderId 발급 */
+export function createDiaryIntent(kind: FortuneKind = 'PDF', now: Date = new Date(), withCoupon = false): DiaryIntent {
   const product = FORTUNE_PRODUCTS[kind];
-  const amount = currentPrice(product.schedule, now);
+  const price = currentPrice(product.schedule, now);
+  const amount = withCoupon ? couponPrice(price) : price;
   const nonce = randomBytes(6).toString('hex'); // 12자
   const created = now.getTime().toString(36);
   const payload = `${nonce}${created}-${amount}`;
