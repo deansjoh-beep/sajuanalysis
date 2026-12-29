@@ -6,7 +6,7 @@
  * html2canvas 방식의 색상 파싱 크래시 문제가 근본적으로 해결됩니다.
  *
  * 환경변수:
- *   PDF_API_TOKEN      - 요청 인증 토큰 (Vercel 대시보드에서 설정)
+ *   ADMIN_ACCESS_TOKEN - 관리자 요청 확인(x-admin-token). 고객은 구매한 코드로 확인한다.
  *   CHROMIUM_BINARY_URL- Sparticuz Chromium 바이너리 URL (옵션, 기본값 내장)
  *
  * 로컬 개발:
@@ -17,8 +17,10 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import * as fs from 'fs';
 import * as path from 'path';
 import { checkVercelRateLimit, pdfLimiter } from './_lib/rate-limit.js';
-import { setPdfContent } from './_lib/pdf-page.js';
-import { safeEqual } from './_lib/safe-compare.js';
+import { lockPdfPage, setPdfContent } from './_lib/pdf-page.js';
+import { isAdminRequest } from './_lib/report-access.js';
+import { getDb } from '../db/client.js';
+import { canMakePdf } from '../db/code.js';
 import { PDF_ALL_FONT_URLS, PDF_SERIF_STACK, buildFontLinkTags } from '../src/lib/pdfFonts.js';
 
 // --- Firebase Admin Utils (inlined) ---
@@ -70,14 +72,6 @@ const ALLOWED_ORIGINS = [
   'http://localhost:3000',
   'http://localhost:5173',
   'http://localhost:4173',
-];
-
-// 폰트 CDN 등 허용 호스트 (request interception 화이트리스트)
-const ALLOWED_RESOURCE_HOSTS = [
-  'fonts.googleapis.com',
-  'fonts.gstatic.com',
-  'cdn.jsdelivr.net',
-  'hangeul.pstatic.net',
 ];
 
 const ensureBucketExists = async (
@@ -209,23 +203,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.setHeader('Vary', 'Origin');
   }
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-PDF-Token');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Admin-Token');
   res.setHeader('Access-Control-Expose-Headers', 'X-PDF-Storage-URL, X-PDF-Storage-Error');
 
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   // ── Rate Limiting (인증 토큰이 있으면 스킵) ─────────────────────────
-  const PDF_TOKEN = process.env.PDF_API_TOKEN;
-  const providedToken = String(req.headers['x-pdf-token'] || '');
-  const isAuthenticated = Boolean(PDF_TOKEN) && safeEqual(providedToken, PDF_TOKEN);
-  if (!isAuthenticated && !checkVercelRateLimit(req, res, pdfLimiter)) return;
+  const isAdmin = isAdminRequest(req.headers);
+  if (!isAdmin && !checkVercelRateLimit(req, res, pdfLimiter)) return;
 
-  // ── 인증 ────────────────────────────────────────────────────────────
-  if (PDF_TOKEN) {
-    if (!safeEqual(providedToken, PDF_TOKEN)) {
-      return res.status(401).json({ error: 'Unauthorized' });
+  // ── 인증: 구매 이력이 있는 코드 또는 관리자 토큰 ───────────────────
+  try {
+    if (!isAdmin && !(await canMakePdf(await getDb(), req.body?.code))) {
+      return res.status(401).json({ error: 'UNAUTHORIZED', message: '구매한 코드 또는 관리자 토큰이 필요합니다.' });
     }
+  } catch (err) {
+    console.error('[generate-pdf] 주문 확인 실패:', err);
+    return res.status(503).json({ error: 'ORDER_CHECK_FAILED', message: '주문을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.' });
   }
 
   // ── 입력 검증 ────────────────────────────────────────────────────────
@@ -283,23 +278,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     try {
       const page = await browser.newPage();
 
-      // SSRF 방지: 외부 요청 차단 (폰트 CDN만 허용)
-      await page.setRequestInterception(true);
-      page.on('request', (request) => {
-        const url = request.url();
-        const type = request.resourceType();
-
-        // 문서 로딩 & data URI 항상 허용
-        if (type === 'document' || url.startsWith('data:')) {
-          return request.continue();
-        }
-        // 폰트 CDN 허용
-        if (ALLOWED_RESOURCE_HOSTS.some((host) => url.includes(host))) {
-          return request.continue();
-        }
-        // 나머지 차단 (SSRF 방지)
-        request.abort();
-      });
+      await lockPdfPage(page);
 
       // 한글·한자 폰트 링크를 서버에서도 주입한다 (클라이언트 HTML에 없더라도 최소한 한글은 나오도록).
       //

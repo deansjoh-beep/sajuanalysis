@@ -14,6 +14,7 @@ import { assemblePremiumReportPrompt, evaluatePremiumReportQuality, type Premium
 import { PDF_SERIF_FONT_LINKS } from '../../src/lib/pdfFonts.ts';
 import { buildReportPdfHtml, stripMarkers } from '../../src/lib/reportPdf.ts';
 import { buildReportInputFromBirth, type BirthFormInput } from '../../src/lib/runReportGeneration.ts';
+import { assertTestBudget, recordUsage } from '../ai/usage.ts';
 import { htmlToPdf, launchBrowser } from './engine/pdf.ts';
 
 const PRODUCT = 'yearly2027' as const;
@@ -28,6 +29,7 @@ export function anthropicReportLlm(): ReportLlm {
   const key = (process.env.ANTHROPIC_API_KEY || '').trim();
   return async (system, user) => {
     if (!key) throw new Error('ANTHROPIC_API_KEY 미설정');
+    assertTestBudget();
     const { status, data } = await claudeStreamAggregate(key, {
       model: MODEL,
       system,
@@ -35,6 +37,7 @@ export function anthropicReportLlm(): ReportLlm {
       max_tokens: MAX_TOKENS,
       thinking: { type: 'disabled' },
     });
+    if (data?.usage) recordUsage('신년운세', { model: MODEL, inputTokens: data.usage.input_tokens, outputTokens: data.usage.output_tokens });
     if (status !== 200) throw new Error(`신년운세 모델 오류 ${status}: ${String(data?.error?.message ?? '').slice(0, 120)}`);
     if (data.stop_reason !== 'end_turn') throw new Error(`신년운세 글이 끝까지 오지 않았어요(${data.stop_reason})`);
     return String(data.content?.[0]?.text ?? '');

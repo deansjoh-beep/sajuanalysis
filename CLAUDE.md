@@ -29,9 +29,9 @@ Node **24.x** is required (`engines` in package.json).
 ## Environment
 
 - `.env` / `.env.local` are loaded by `server.ts` via dotenv (`.env.local` does not override existing values).
-- `GEMINI_API_KEY` / `ANTHROPIC_API_KEY` — server-side only. The browser calls the `/api/gemini/generate` and `/api/claude/generate` proxies; no key is shipped to the client (`/api/runtime-config` now returns `{}`).
+- `GEMINI_API_KEY` / `ANTHROPIC_API_KEY` — server-side only. The browser calls the `/api/gemini/generate` and `/api/claude/generate` proxies; no key is shipped to the client (`/api/runtime-config` now returns `{}`). The proxies are guarded (`api/_lib/claude-guard.ts`, `gemini-guard.ts`): paid models or long output need an eligible order (`{ code, orderId }`) or `x-admin-token`; a new model must be added to the guard's list. `/api/generate-pdf` needs a purchased `code` or `x-admin-token`.
 - `service-account.json` at repo root enables Firebase Admin (Firestore DB id is hardcoded to `ai-studio-fbfb1881-9f6e-4c3b-9700-cb6640ef2eb9`). Without it, Firebase Admin features (PDF report upload to Storage, blog admin) degrade.
-- `FIREBASE_STORAGE_BUCKET`, `PDF_API_TOKEN`, `CHROME_PATH`, `KASI_API_KEY`, `APP_URL` — see server.ts and `.env.example`.
+- `FIREBASE_STORAGE_BUCKET`, `CHROME_PATH`, `KASI_API_KEY`, `APP_URL` — see server.ts and `.env.example`.
 - `DISABLE_HMR=true` disables Vite HMR (used inside AI Studio to stop file-watch flicker during agent edits — see `vite.config.ts`).
 
 ## Architecture

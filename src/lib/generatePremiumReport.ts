@@ -1,7 +1,7 @@
 import { getSajuData, calculateYongshin } from "../utils/saju";
 import { toLegacyYongshin } from './analysis/gyeokyongshin';
 import { assemblePremiumReportPrompt, evaluatePremiumReportQuality } from './premiumReportCore';
-import { claudeGenerateContent } from './claudeClient';
+import { claudeGenerateContent, storedAdminToken, type ClaudeOrder } from './claudeClient';
 import { estimateCostKrw, type CallUsage } from './modelPricing';
 import { ReportInputData, ReportSection } from "./premiumOrderStore";
 
@@ -12,7 +12,9 @@ import { ReportInputData, ReportSection } from "./premiumOrderStore";
 
 export const generateLifeNavReport = async (
   inputData: ReportInputData,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  /** 고객 주문 — 없으면 관리자 토큰으로 확인한다 */
+  order?: ClaudeOrder,
 ): Promise<{
   sections: ReportSection[];
   saju: any;
@@ -25,6 +27,11 @@ export const generateLifeNavReport = async (
   /** 추정 생성 원가(₩, 정수) — 보정 재생성·실패 과금분 포함. 사용량 미수집 시 null. */
   generationCostKrw: number | null;
 }> => {
+  const adminToken = order ? '' : storedAdminToken();
+  if (!order && !adminToken) {
+    throw new Error('관리자 화면의 "매출·검수"에서 관리자 토큰을 먼저 연결한 뒤, 같은 탭에서 다시 만들어 주세요.');
+  }
+
   // 1. 프롬프트 조립 — SajuAnalysis 단일 소스(코어 모듈, 벤치 하네스와 동일 경로).
   const { system, user, analysis, yearlyFacts, driveCheck, compatFacts, flowYears } = assemblePremiumReportPrompt(inputData);
 
@@ -61,13 +68,14 @@ export const generateLifeNavReport = async (
       try {
         const response = await fetch('/api/gemini/generate', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', ...(adminToken ? { 'x-admin-token': adminToken } : {}) },
             signal,
             body: JSON.stringify({
               model,
               systemInstruction: { parts: [{ text: systemText }] },
               contents: [{ role: 'user', parts: [{ text: userText }] }],
               generationConfig,
+              ...(order ? { order } : {}),
             }),
           });
 
@@ -137,6 +145,7 @@ export const generateLifeNavReport = async (
         stream: true,
         thinking: { type: 'disabled' },
         signal,
+        order,
       });
       if (usage) usages.push(usage); // 빈 응답이어도 과금은 발생 — 폴백 전에 집계.
       if (text) return text;

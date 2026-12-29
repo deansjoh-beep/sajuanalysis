@@ -33,6 +33,7 @@ import dotenv from 'dotenv';
 import { assemblePremiumReportPrompt, evaluatePremiumReportQuality } from '../src/lib/premiumReportCore';
 import { PRICING_USD_PER_M } from '../src/lib/modelPricing';
 import { claudeStreamAggregate } from '../api/_lib/claude-stream';
+import { assertTestBudget, recordUsage } from './ai/usage';
 import type { ReportInputData, ProductType } from '../src/lib/premiumOrderStore';
 
 dotenv.config();
@@ -207,6 +208,7 @@ const callClaude = async (systemText: string, userText: string): Promise<CallRes
     inputTokens: Number(data?.usage?.input_tokens ?? 0),
     outputTokens: Number(data?.usage?.output_tokens ?? 0),
   };
+  if (usage.outputTokens > 0) recordUsage('리포트 벤치', usage);
   if (status !== 200) {
     throw Object.assign(new Error(`Claude API error (${status}): ${data?.error?.message || 'Unknown'}`), { usage });
   }
@@ -269,6 +271,7 @@ const runCase = async (
   index: number,
   engine: YongshinEngine,
 ): Promise<{ result: CaseResult; reportText: string }> => {
+  assertTestBudget(); // 하루 시험 한도에 닿으면 남은 건을 돌리지 않고 멈춘다
   const started = Date.now();
   const allUsages: CallUsage[] = [];
   try {

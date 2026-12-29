@@ -103,7 +103,7 @@ export async function runReportGeneration(
 
   let generated: Awaited<ReturnType<typeof generateLifeNavReport>>;
   try {
-    generated = await generateLifeNavReport(input, signal);
+    generated = await generateLifeNavReport(input, signal, { code, orderId });
   } catch (e) {
     if (e instanceof Error && e.name === 'AbortError') {
       return { status: 'aborted' };

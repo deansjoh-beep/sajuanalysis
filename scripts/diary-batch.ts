@@ -23,6 +23,7 @@ import { isDiarySheetConfigured, orderTab, summaryTab } from '../api/_lib/diary/
 import { sendDiaryMail } from '../api/_lib/diary/email.ts';
 import { purgeOldDiaryPdfs, uploadDiaryPdfs } from '../api/_lib/diary/storage.ts';
 import { DIARY_STATUS, Ledger } from '../api/_lib/diary/ledger.ts';
+import { markBatchRun } from './ai/usage.ts';
 import { runBatch, summaryRows } from './diary/batchCore.ts';
 import { generateFortune } from './diary/generate.ts';
 import { SUMMARY_PREFIX } from './smartstore/syncCore.ts';
@@ -93,6 +94,7 @@ async function main() {
     process.exit(1);
   }
   writeFileSync(LOCK, String(process.pid));
+  markBatchRun(); // 고객 주문은 시험 비용 한도로 막지 않는다
   log('[시작] diary-batch run');
   try {
     syncSmartstore(log);

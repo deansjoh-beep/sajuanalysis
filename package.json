@@ -19,7 +19,8 @@
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "diary-batch": "tsx scripts/diary-batch.ts",
-    "smartstore-sync": "tsx scripts/smartstore-sync.ts"
+    "smartstore-sync": "tsx scripts/smartstore-sync.ts",
+    "ai-cost": "tsx scripts/ai/cost.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",

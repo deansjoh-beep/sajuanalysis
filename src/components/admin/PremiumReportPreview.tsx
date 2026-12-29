@@ -7,6 +7,7 @@ import {
 import { User as FirebaseUser } from 'firebase/auth';
 import { ReportInputData, ReportSection, DaeunBlock } from '../../lib/premiumOrderStore';
 import { elementMap, yinYangMap, hanjaToHangul } from '../../utils/saju';
+import { storedAdminToken } from '../../lib/claudeClient';
 import { PDF_SERIF_FONT_LINKS } from '../../lib/pdfFonts';
 import { getYearlyFortuneTargetYear } from '../../lib/yearlyFortuneProducts';
 import { getYearPillarsForRange } from '../../lib/seoulDateGanji';
@@ -931,16 +932,19 @@ ${printRef.current.outerHTML}
             ? `프리미엄_${yearlyProductYear}_운세_${safeName}_${inputData.birthDate}`
             : `인생네비게이션_${safeName}_${inputData.birthDate}`;
 
-      const pdfToken = import.meta.env.VITE_PDF_API_TOKEN ?? '';
+      const adminToken = storedAdminToken();
       const response = await fetch('/api/generate-pdf', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...(pdfToken ? { 'X-PDF-Token': pdfToken } : {}),
+          ...(adminToken ? { 'X-Admin-Token': adminToken } : {}),
         },
         body: JSON.stringify({ html: serializedHtml, fileName }),
       });
 
+      if (response.status === 401) {
+        throw new Error('관리자 화면의 "매출·검수"에서 관리자 토큰을 먼저 연결한 뒤, 같은 탭에서 다시 시도해 주세요.');
+      }
       if (!response.ok) {
         const detail = await response.text().catch(() => '');
         throw new Error(`API 오류 ${response.status}: ${detail}`);
