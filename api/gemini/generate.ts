@@ -1,6 +1,8 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { Readable } from 'node:stream';
 import { checkVercelRateLimit, generalLimiter } from '../_lib/rate-limit.js';
+import { guardGeminiRequest } from '../_lib/gemini-guard.js';
+import { reportAccess } from '../_lib/report-access.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!checkVercelRateLimit(req, res, generalLimiter)) return;
@@ -14,15 +16,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(500).json({ error: 'Gemini API key not configured' });
   }
 
-  const { model, ...body } = req.body || {};
+  const { model } = req.body || {};
   if (!model || typeof model !== 'string') {
     return res.status(400).json({ error: 'model field required' });
   }
 
-  const safeModel = model.replace(/[^a-zA-Z0-9._-]/g, '');
   const isStream = req.query?.stream === '1';
 
   try {
+    const guard = await guardGeminiRequest(req.body, reportAccess(req.headers));
+    if (guard.ok === false) return res.status(guard.status).json({ error: { message: guard.message, code: guard.status } });
+    const { model: safeModel, body } = guard;
+
     if (isStream) {
       // SSE — Gemini streamGenerateContent(alt=sse)를 그대로 파이프.
       const upstream = await fetch(

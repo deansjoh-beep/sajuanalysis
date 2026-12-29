@@ -694,7 +694,7 @@ export default function CodeLookupTab({
       const res = await fetch('/api/generate-pdf', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ html, fileName: `사주리포트_${code.replace(/[^A-Z0-9-]/g, '')}` }),
+        body: JSON.stringify({ code, html, fileName: `사주리포트_${code.replace(/[^A-Z0-9-]/g, '')}` }),
       });
       if (!res.ok) throw new Error('PDF 생성에 실패했습니다. 잠시 후 다시 시도해 주세요.');
       const blob = await res.blob();
@@ -740,7 +740,7 @@ export default function CodeLookupTab({
       const res = await fetch('/api/generate-pdf', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ html, fileName: `일진캘린더_${year}년_12개월_${code.replace(/[^A-Z0-9-]/g, '')}` }),
+        body: JSON.stringify({ code, html, fileName: `일진캘린더_${year}년_12개월_${code.replace(/[^A-Z0-9-]/g, '')}` }),
       });
       if (!res.ok) throw new Error('연간 일진 캘린더 생성에 실패했습니다. 잠시 후 다시 시도해 주세요.');
       const blob = await res.blob();
@@ -770,7 +770,7 @@ export default function CodeLookupTab({
       const res = await fetch('/api/generate-pdf', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ html, fileName: `일진캘린더_${year}년${month}월_${code.replace(/[^A-Z0-9-]/g, '')}` }),
+        body: JSON.stringify({ code, html, fileName: `일진캘린더_${year}년${month}월_${code.replace(/[^A-Z0-9-]/g, '')}` }),
       });
       if (!res.ok) throw new Error('일진 캘린더 생성에 실패했습니다. 잠시 후 다시 시도해 주세요.');
       const blob = await res.blob();

@@ -6,6 +6,8 @@
  * - 무료 화면(채팅·무료 리포트)의 예비 모델: 주문 없이 쓰되 길이를 제한한다.
  * - 그 밖의 모델: 거절.
  */
+import { checkOrder, type ReportAccess } from './report-access.js';
+
 const ORDER_MODELS = new Set(['claude-sonnet-5']);
 const OPEN_MODELS = new Set(['claude-sonnet-4-6', 'claude-haiku-4-5-20251001']);
 
@@ -20,7 +22,7 @@ const deny = (status: number, message: string): ClaudeGuardResult => ({ ok: fals
 
 export async function guardClaudeRequest(
   body: any,
-  deps: { isAdmin: boolean; canGenerate: (code: string, orderId: string) => Promise<boolean> },
+  access: ReportAccess,
 ): Promise<ClaudeGuardResult> {
   const model = String(body?.model ?? '');
   const maxTokens = Number(body?.max_tokens ?? 8192);
@@ -30,14 +32,15 @@ export async function guardClaudeRequest(
   const limit = needsOrder ? ORDER_MAX_TOKENS : OPEN_MAX_TOKENS;
   if (!Number.isInteger(maxTokens) || maxTokens < 1 || maxTokens > limit) return deny(400, '출력 길이 한도를 넘었습니다.');
 
+  // 글만 받는다 — 문서·그림 주소를 붙이면 입력 비용이 크게 늘어난다.
+  const textOnly = (body?.system === undefined || typeof body.system === 'string')
+    && Array.isArray(body?.messages) && body.messages.every((m: any) => typeof m?.content === 'string');
+  if (!textOnly) return deny(400, '글로 된 요청만 보낼 수 있습니다.');
+
   if (!needsOrder) {
     const chars = JSON.stringify([body?.system ?? '', body?.messages ?? []]).length;
     return chars > OPEN_MAX_CHARS ? deny(413, '요청이 너무 깁니다.') : { ok: true };
   }
-  if (deps.isAdmin) return { ok: true };
-
-  const code = String(body?.order?.code ?? '').trim();
-  const orderId = String(body?.order?.orderId ?? '').trim();
-  if (!code || !/^[0-9a-f-]{36}$/i.test(orderId)) return deny(401, '주문 확인이 필요합니다.');
-  return (await deps.canGenerate(code, orderId)) ? { ok: true } : deny(403, '리포트를 만들 수 있는 주문이 아닙니다.');
+  const denied = await checkOrder(body?.order, access);
+  return denied ? { ok: false, ...denied } : { ok: true };
 }

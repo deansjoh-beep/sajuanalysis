@@ -295,6 +295,18 @@ export async function canGenerateReport(db: Db, rawCode: string, orderId: string
   return (await findReportableOrder(db, rawCode.trim().toUpperCase(), orderId, new Date())).ok;
 }
 
+/** PDF 를 만들 수 있는 코드인지 — 환불되지 않은 주문이 하나라도 있으면 true (일진 캘린더와 같은 기준) */
+export async function canMakePdf(db: Db, rawCode: unknown): Promise<boolean> {
+  const code = typeof rawCode === 'string' ? rawCode.trim().toUpperCase() : '';
+  if (!code) return false;
+  const rows = await db
+    .select({ status: orders.status })
+    .from(orders)
+    .innerJoin(codes, eq(orders.codeId, codes.id))
+    .where(eq(codes.code, code));
+  return rows.some((o) => o.status !== 'refunded');
+}
+
 /**
  * 생성 완료된 리포트 본문을 저장하고 주문을 generated로 전이한다 (2-4 생성 파이프 연결).
  * - 코드-주문 소속 검증 (코드 소지 = 자격)

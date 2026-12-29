@@ -8,6 +8,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   canGenerateReport,
+  canMakePdf,
   consumeFollowup,
   FOLLOWUP_LIMIT,
   FREE_CODE_VALIDITY_DAYS,
@@ -266,6 +267,14 @@ describe('사주 코드 체계 — 조회·리딤·후속질문', () => {
     const { order: refunded } = await seed('NN-333446');
     await db.update(orders).set({ status: 'refunded' }).where(eq(orders.id, refunded.id));
     expect(await canGenerateReport(db, 'NN-333446', refunded.id)).toBe(false);
+  });
+
+  it('canMakePdf: 환불되지 않은 주문이 있는 코드만 true', async () => {
+    const { order } = await seed('NN-333447', { orderStatus: 'generated', withReport: true });
+    expect(await canMakePdf(db, 'nn-333447')).toBe(true);
+    for (const bad of ['NN-999999', '', undefined, { code: 'NN-333447' }]) expect(await canMakePdf(db, bad)).toBe(false);
+    await db.update(orders).set({ status: 'refunded' }).where(eq(orders.id, order.id));
+    expect(await canMakePdf(db, 'NN-333447')).toBe(false);
   });
 
   it('saveReport: 유효 리포트가 있으면 already_active (만료 전 중복 저장 차단)', async () => {

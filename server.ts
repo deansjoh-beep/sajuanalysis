@@ -21,7 +21,7 @@ import { getDb, isDbConfigured } from "./db/client.ts";
 import { CODE_PATTERN, normalizeCode, purgeByCode, purgeExpiredReports } from "./db/purge.ts";
 import { handleConsultStart, purgeExpiredConsultCodes } from "./db/consult.ts";
 import { handleConsultReply } from './db/consultReply.ts';
-import { canGenerateReport, consumeFollowup, lookupCode, redeemGiftCode, saveReport } from "./db/code.ts";
+import { canMakePdf, consumeFollowup, lookupCode, redeemGiftCode, saveReport } from "./db/code.ts";
 import { getAdminStats, sampleReportsForReview, saveReview } from "./db/admin.ts";
 import { getFeedbackStats, submitFeedback } from "./db/feedback.ts";
 import { getSalesDashboard } from "./api/_lib/salesDashboard.ts";
@@ -39,9 +39,11 @@ import { FREE_OPEN, isClosedProduct, isOpenProduct } from "./db/productAccess.ts
 import { assertNoPersonalKeys, PersonalDataError, type MyeongsikParams } from "./db/schema.ts";
 import { handleBlogPage, handleBlogView, handleSitemap } from "./api/_lib/blog.ts";
 import { serializeTimestamps } from "./api/_lib/serialize.ts";
-import { setPdfContent } from "./api/_lib/pdf-page.ts";
+import { lockPdfPage, setPdfContent } from "./api/_lib/pdf-page.ts";
 import { safeEqual } from "./api/_lib/safe-compare.ts";
 import { guardClaudeRequest } from "./api/_lib/claude-guard.ts";
+import { guardGeminiRequest } from "./api/_lib/gemini-guard.ts";
+import { isAdminRequest as hasAdminToken, reportAccess } from "./api/_lib/report-access.ts";
 import { resolveSiteUrl, sendCodeEmail } from "./api/_lib/code-email.ts";
 import { isLedgerDbProduct, handleDiaryConfirm, handleDiaryInfo, handleDiaryIntent, handleDiaryStatus, prepareIncludedCalendar } from "./api/_lib/diary/handlers.ts";
 import { skuOf, YEARLY_SOLO_PRICE, YEARLY_SOLO_SKU } from "./src/lib/diary/products.ts";
@@ -161,10 +163,16 @@ async function startServer() {
     const apiKey = String(process.env.GEMINI_API_KEY || '').trim();
     if (!apiKey) return res.status(500).json({ error: 'Gemini API key not configured' });
 
-    const { model, ...body } = req.body || {};
-    if (!model || typeof model !== 'string') return res.status(400).json({ error: 'model field required' });
+    if (!req.body?.model || typeof req.body.model !== 'string') return res.status(400).json({ error: 'model field required' });
 
-    const safeModel = model.replace(/[^a-zA-Z0-9._-]/g, '');
+    let guard;
+    try {
+      guard = await guardGeminiRequest(req.body, reportAccess(req.headers));
+    } catch (error: any) {
+      return res.status(502).json({ error: { message: `주문 확인 실패: ${error?.message || 'unknown'}`, code: 502 } });
+    }
+    if (guard.ok === false) return res.status(guard.status).json({ error: { message: guard.message, code: guard.status } });
+    const { model: safeModel, body } = guard;
 
     // 스트리밍(SSE) — Gemini streamGenerateContent(alt=sse)를 그대로 클라이언트로 파이프.
     if (req.query.stream === '1') {
@@ -353,13 +361,9 @@ async function startServer() {
     const { model, system, messages, max_tokens = 8192, temperature, thinking, stream } = req.body || {};
     if (!model || !messages) return res.status(400).json({ error: 'model and messages fields required' });
 
-    const adminToken = (process.env.ADMIN_ACCESS_TOKEN || '').trim();
     let guard;
     try {
-      guard = await guardClaudeRequest(req.body, {
-        isAdmin: Boolean(adminToken) && safeEqual(String(req.headers['x-admin-token'] || ''), adminToken),
-        canGenerate: async (code, orderId) => canGenerateReport(await getDb(), code, orderId),
-      });
+      guard = await guardClaudeRequest(req.body, reportAccess(req.headers));
     } catch (error: any) {
       return res.status(502).json({ error: { message: `주문 확인 실패: ${error?.message || 'unknown'}`, code: 502 } });
     }
@@ -390,24 +394,22 @@ async function startServer() {
     return res.status(claudeRes.status).json(data);
   });
 
-  app.post('/api/generate-pdf', expressRateLimit(pdfLimiter, (req) => {
-    // PDF_API_TOKEN 인증 성공 시 rate limit 스킵 (관리자 요청)
-    const pdfToken = String(process.env.PDF_API_TOKEN || '').trim();
-    return pdfToken !== '' && safeEqual(String(req.headers['x-pdf-token'] || ''), pdfToken);
-  }), async (req, res) => {
+  app.post('/api/generate-pdf', expressRateLimit(pdfLimiter, (req) => hasAdminToken(req.headers)), async (req, res) => {
+    // 구매 이력이 있는 코드 또는 관리자 토큰 (api/generate-pdf.ts 와 동일)
+    try {
+      if (!hasAdminToken(req.headers) && !(await canMakePdf(await getDb(), req.body?.code))) {
+        return res.status(401).json({ error: 'UNAUTHORIZED', message: '구매한 코드 또는 관리자 토큰이 필요합니다.' });
+      }
+    } catch (error) {
+      console.error('[generate-pdf] 주문 확인 실패:', error);
+      return res.status(503).json({ error: 'ORDER_CHECK_FAILED', message: '주문을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.' });
+    }
+
     const html = typeof req.body?.html === 'string' ? req.body.html : '';
     const fileName = typeof req.body?.fileName === 'string' ? req.body.fileName : 'report';
 
     if (!html) {
       return res.status(400).json({ error: 'html field required' });
-    }
-
-    const pdfToken = String(process.env.PDF_API_TOKEN || '').trim();
-    if (pdfToken) {
-      const provided = String(req.header('x-pdf-token') || '');
-      if (!safeEqual(provided, pdfToken)) {
-        return res.status(401).json({ error: 'Unauthorized' });
-      }
     }
 
     try {
@@ -436,6 +438,7 @@ async function startServer() {
       let pdfBuffer: Uint8Array;
       try {
         const page = await browser.newPage();
+        await lockPdfPage(page);
         await setPdfContent(page, html);
 
         pdfBuffer = await page.pdf({

@@ -9,6 +9,32 @@ const READY_TIMEOUT_MS = 60_000;
 /** 폰트 렌더링 안정화 대기 */
 const SETTLE_MS = 1500;
 
+/** 문서가 받아올 수 있는 외부 주소 — 폰트 CDN 뿐이다 */
+const ALLOWED_HOSTS = new Set(['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net', 'hangeul.pstatic.net']);
+
+export function isAllowedPdfResource(raw: string): boolean {
+  if (raw.startsWith('data:')) return true;
+  try {
+    const url = new URL(raw);
+    return url.protocol === 'https:' && ALLOWED_HOSTS.has(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 받은 HTML 로 서버 안팎의 다른 주소에 접속하지 못하게 한다(SSRF 방지). 내용을 넣기 전에 부를 것.
+ * - 스크립트를 끈다: 웹소켓은 요청 가로채기에 걸리지 않으므로 스크립트 자체를 막아야 한다.
+ * - iframe·새로고침 같은 문서 요청도 허용 주소가 아니면 막는다(본문은 setContent 라 요청이 없다).
+ */
+export async function lockPdfPage(page: Page): Promise<void> {
+  await page.setJavaScriptEnabled(false);
+  await page.setRequestInterception(true);
+  page.on('request', (request) => {
+    void (isAllowedPdfResource(request.url()) ? request.continue() : request.abort()).catch(() => {});
+  });
+}
+
 /**
  * ⚠️ waitUntil에 networkidle0/networkidle2를 쓰지 말 것.
  *    setContent는 about:blank 위에 document.write를 하는데, 이때 크롬이 load까지 마치고도

@@ -1,10 +1,8 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { checkVercelRateLimit, claudeLimiter } from '../_lib/rate-limit.js';
 import { guardClaudeRequest } from '../_lib/claude-guard.js';
-import { safeEqual } from '../_lib/safe-compare.js';
+import { reportAccess } from '../_lib/report-access.js';
 import { claudeStreamAggregate } from '../_lib/claude-stream.js';
-import { getDb } from '../../db/client.js';
-import { canGenerateReport } from '../../db/code.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!checkVercelRateLimit(req, res, claudeLimiter)) return;
@@ -24,11 +22,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    const adminToken = (process.env.ADMIN_ACCESS_TOKEN || '').trim();
-    const guard = await guardClaudeRequest(req.body, {
-      isAdmin: Boolean(adminToken) && safeEqual(String(req.headers['x-admin-token'] || ''), adminToken),
-      canGenerate: async (code, orderId) => canGenerateReport(await getDb(), code, orderId),
-    });
+    const guard = await guardClaudeRequest(req.body, reportAccess(req.headers));
     if (guard.ok === false) return res.status(guard.status).json({ error: { message: guard.message, code: guard.status } });
 
     // temperature는 명시된 경우에만 전달 — Sonnet 5·Opus 4.7+ 계열은 비기본 값을 400으로 거부.

@@ -38,7 +38,7 @@ export interface ClaudeOrder {
 }
 
 /** 관리자 화면(매출·검수)에서 넣은 토큰 — 주문 없이 만드는 관리자 리포트용 */
-const storedAdminToken = (): string => {
+export const storedAdminToken = (): string => {
   try {
     return sessionStorage.getItem('adminApiToken') || '';
   } catch {

@@ -29,6 +29,10 @@ describe('Claude 프록시 잠금', () => {
     expect((await run({ ...free, max_tokens: 32_000 })).r).toMatchObject({ ok: false, status: 400 });
     expect((await run({ ...free, system: 'x'.repeat(OPEN_MAX_CHARS) })).r).toMatchObject({ ok: false, status: 413 });
   });
+  it('글이 아닌 입력(문서·그림 주소)은 거절한다', async () => {
+    const messages = [{ role: 'user', content: [{ type: 'document', source: { type: 'url', url: 'https://x' } }] }];
+    expect((await run({ ...report, messages }, true)).r).toMatchObject({ ok: false, status: 400 });
+  });
   it('목록에 없는 모델은 관리자라도 거절한다', async () => {
     expect((await run({ ...report, model: 'claude-opus-5-6' }, true)).r).toMatchObject({ ok: false, status: 400 });
   });
