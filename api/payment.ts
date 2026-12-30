@@ -28,6 +28,9 @@ import { handleCharacterTrack, ledgerProductOf, recordCharacterPaid } from './_l
 import { isAdminRequest } from './code.js';
 import { resolveSiteUrl, sendCodeEmail } from './_lib/code-email.js';
 import { isLedgerDbProduct, handleDiaryConfirm, handleDiaryIntent, prepareIncludedCalendar } from './_lib/diary/handlers.js';
+import { FREE_ORDER_FAILED_MESSAGE } from '../src/lib/freeCoupon.js';
+import { handleFreeCouponAdmin } from './_lib/diary/freeCouponLedger.js';
+import { handleFreeCoupon } from './_lib/diary/freeCoupon.js';
 import { skuOf, YEARLY_SOLO_PRICE, YEARLY_SOLO_SKU } from '../src/lib/diary/products.js';
 
 /**
@@ -79,6 +82,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     } catch (error: unknown) {
       console.error('[api/payment:sales] error:', error);
       return res.status(500).json({ error: 'SALES_FAILED', message: '영업 현황을 불러오지 못했습니다.' });
+    }
+  }
+
+  // [관리자] 무료 쿠폰 발행 대장 — 목록(GET)·발행·취소(POST)
+  if (action === 'free-coupons' && (req.method === 'GET' || req.method === 'POST')) {
+    if (!isAdminRequest(req.headers)) {
+      return res.status(401).json({ error: 'UNAUTHORIZED', message: '관리자 토큰이 필요합니다.' });
+    }
+    try {
+      res.setHeader('Cache-Control', 'no-store');
+      const out = await handleFreeCouponAdmin(req.method, req.body, { db: await getDb() });
+      return res.status(out.status).json(out.body);
+    } catch (error: unknown) {
+      console.error('[api/payment:free-coupons] error:', error);
+      return res.status(500).json({ error: 'FREE_COUPONS_FAILED', message: '발행 대장을 처리하지 못했습니다. 새로고침해 대장을 확인해 주세요.' });
     }
   }
 
@@ -138,6 +156,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
       console.error('[api/payment:free] error:', error);
       return res.status(500).json({ error: 'FREE_ISSUE_FAILED', message: INTERNAL_ERROR_MESSAGE });
+    }
+  }
+
+  // 무료 쿠폰(신년운세 종합 묶음) — 토스 없이 주문 대장에 넣는다
+  if (action === 'diary-free') {
+    try {
+      const out = await handleFreeCoupon(req.body, { db: await getDb(), siteUrl: resolveSiteUrl(req.headers) });
+      return res.status(out.status).json(out.body);
+    } catch (error: unknown) {
+      if (error instanceof PersonalDataError) {
+        return res.status(400).json({ error: 'FORBIDDEN_PERSONAL_DATA', message: error.message });
+      }
+      console.error('[api/payment:diary-free] error:', error);
+      return res.status(500).json({ error: 'FREE_ORDER_FAILED', message: FREE_ORDER_FAILED_MESSAGE });
     }
   }
 

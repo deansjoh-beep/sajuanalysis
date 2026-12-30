@@ -121,14 +121,14 @@ function DailyChart({ orders, days }: { orders: SalesOrder[]; days: string[] }) 
   );
 }
 
-function TokenForm({ error, onSubmit }: { error: string; onSubmit: (token: string) => void }) {
+export function TokenForm({ title = '영업 현황', error, onSubmit }: { title?: string; error: string; onSubmit: (token: string) => void }) {
   const [value, setValue] = useState('');
   return (
     <form
       className={`${CARD} max-w-md space-y-4`}
       onSubmit={(event) => { event.preventDefault(); if (value.trim()) onSubmit(value.trim()); }}
     >
-      <h2 className="text-[16px] font-bold text-zinc-900">영업 현황</h2>
+      <h2 className="text-[16px] font-bold text-zinc-900">{title}</h2>
       <label className="block space-y-2 text-[13px] text-zinc-600">
         <span>관리자 토큰을 입력하세요. ‘매출·검수’ 화면과 같은 토큰이고, 이 창을 닫을 때까지 기억합니다.</span>
         <input type="password" autoComplete="off" value={value} onChange={(e) => setValue(e.target.value)} className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-[14px]" />

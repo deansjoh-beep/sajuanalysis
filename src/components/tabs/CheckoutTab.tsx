@@ -19,6 +19,7 @@ import { FORTUNE_PRODUCTS, includesFortuneCalendar, YEARLY_SOLO_ORDER_PREFIX, YE
 import { CATALOG_GROUPS, catalogItem as findCatalogItem, visibleCatalog, type CatalogId, type CatalogItem } from '../../lib/productCatalog';
 import { lookupCodeClient } from '../../lib/chatCodeClient';
 import { COUPON_EXPIRED_MESSAGE, couponPercent, couponPrice, isPartnerCoupon, PARTNER_COUPON } from '../../lib/partnerCoupon';
+import { FREE_COUPON_WRONG_PRODUCT_MESSAGE, looksLikeFreeCoupon } from '../../lib/freeCoupon';
 import { REPURCHASE_DISCOUNT_PERCENT, repurchasePrice } from '../../lib/repurchaseDiscount';
 import { trackCharacter, visitSource } from '../../lib/characterVisit';
 import { SUPPORT_EMAIL, SUPPORT_REPLY_TIME } from '../../constants/support';
@@ -360,6 +361,10 @@ export default function CheckoutTab({
       const usable = couponPercent(codeInput) !== null;
       setDiscountCode(usable ? PARTNER_COUPON.code : null);
       setCodeNotice(usable ? null : COUPON_EXPIRED_MESSAGE);
+      return;
+    }
+    if (looksLikeFreeCoupon(codeInput)) {
+      setCodeNotice(FREE_COUPON_WRONG_PRODUCT_MESSAGE);
       return;
     }
     setCodeBusy(true);

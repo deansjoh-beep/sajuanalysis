@@ -11,6 +11,7 @@ import type { UserData } from '../../types/app';
 import { PRODUCT_ACCESS } from '@/db/productAccess';
 import { KO } from '../../lib/diary/sajucal';
 import { COUPON_EXPIRED_MESSAGE, COUPON_INVALID_MESSAGE, couponPercent, couponPrice, isPartnerCoupon, PARTNER_COUPON } from '../../lib/partnerCoupon';
+import { FREE_COUPON_WRONG_PRODUCT_MESSAGE, looksLikeFreeCoupon, normalizeFreeCoupon } from '../../lib/freeCoupon';
 import { priceDisplay } from '../../lib/diary/pricing';
 import { DIARY_SOLO_SKU, FORTUNE_PRODUCTS, josa, type FortuneKind } from '../../lib/diary/products';
 import { trackCharacter, visitSource } from '../../lib/characterVisit';
@@ -139,6 +140,8 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
   const [couponInput, setCouponInput] = useState('');
   const [coupon, setCoupon] = useState<string | null>(null);
   const [couponNotice, setCouponNotice] = useState<string | null>(null);
+  const [couponBusy, setCouponBusy] = useState(false);
+  const isFree = coupon !== null && looksLikeFreeCoupon(coupon);
 
   const fields = useMemo(() => toDiaryFields(userData, name, phone, email), [userData, name, phone, email]);
   const myeongsik = useMemo(() => {
@@ -161,6 +164,9 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
       setStep('info');
       return;
     }
+    // 무료 쿠폰 안내 글의 주소 — 코드를 미리 넣어 둔다
+    const linked = hash.get('coupon') || '';
+    if (looksLikeFreeCoupon(linked)) setCouponInput(normalizeFreeCoupon(linked));
     const flag = params.get('diary');
     if (flag === 'fail') {
       setStep('error');
@@ -226,13 +232,61 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
   const goConfirm = () => {
     const err = formError();
     setError(err);
-    if (!err) setStep('confirm');
+    if (err) return;
+    setStep('confirm');
+    if (!coupon && looksLikeFreeCoupon(couponInput)) void applyCoupon();
   };
 
-  const applyCoupon = () => {
+  const postFree = async (body: object) => {
+    const res = await fetch('/api/payment/diary-free', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = (await res.json().catch(() => ({}))) as { code?: string; emailSent?: boolean; message?: string };
+    if (!res.ok) throw new Error(data.message || '주문을 접수하지 못했어요. 잠시 후 다시 시도해 주세요.');
+    return data;
+  };
+
+  const applyCoupon = async () => {
+    if (looksLikeFreeCoupon(couponInput)) {
+      if (couponBusy) return;
+      if (kind !== 'PDF') {
+        setCouponNotice(FREE_COUPON_WRONG_PRODUCT_MESSAGE);
+        return;
+      }
+      setCouponBusy(true);
+      setCouponNotice(null);
+      try {
+        await postFree({ coupon: couponInput, check: true });
+        setCoupon(normalizeFreeCoupon(couponInput));
+      } catch (e) {
+        setCouponNotice(e instanceof Error ? e.message : COUPON_INVALID_MESSAGE);
+      } finally {
+        setCouponBusy(false);
+      }
+      return;
+    }
     const usable = couponPercent(couponInput) !== null;
     setCoupon(usable ? PARTNER_COUPON.code : null);
     setCouponNotice(usable ? null : isPartnerCoupon(couponInput) ? COUPON_EXPIRED_MESSAGE : COUPON_INVALID_MESSAGE);
+  };
+
+  /** 무료 쿠폰 — 결제창 없이 바로 주문을 넣는다 */
+  const orderFree = async () => {
+    if (!myeongsik || busy) return;
+    setError(null);
+    setBusy(true);
+    try {
+      const data = await postFree({ coupon, diary: fields, myeongsik });
+      if (!data.code) throw new Error('주문을 접수하지 못했어요. 잠시 후 다시 시도해 주세요.');
+      setDone({ code: data.code, emailSent: Boolean(data.emailSent) });
+      setStep('done');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '주문을 접수하지 못했어요.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const requestPay = async () => {
@@ -335,6 +389,12 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
               {copy.subtitle}
             </p>
           </header>
+
+          {(step === 'intro' || step === 'form') && looksLikeFreeCoupon(couponInput) && (
+            <p className={`${PAPER_CARD} px-6 py-4 text-[14px] text-ink-900 leading-relaxed`}>
+              무료 쿠폰({couponInput})을 가지고 오셨네요. 주문 정보를 입력하시면 다음 화면에서 쿠폰이 적용돼요.
+            </p>
+          )}
 
           {/* 1) 상품 소개 */}
           {step === 'intro' && (
@@ -501,15 +561,15 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
                     </label>
                     {coupon ? (
                       <>
-                        <p className="text-[14px] text-ink-900">{coupon} 할인이 적용되었어요.</p>
-                        <p className="text-[12px] text-ink-500">첫 결제에만 쓸 수 있고 다른 할인과 함께 쓸 수 없어요.</p>
+                        <p className="text-[14px] text-ink-900">{isFree ? `${coupon} 무료 쿠폰이 적용되었어요.` : `${coupon} 할인이 적용되었어요.`}</p>
+                        <p className="text-[12px] text-ink-500">{isFree ? '한 번만 쓸 수 있는 쿠폰이에요. 주문하시면 바로 사용됩니다.' : '첫 결제에만 쓸 수 있고 다른 할인과 함께 쓸 수 없어요.'}</p>
                       </>
                     ) : (
                       <div className="flex gap-2">
                         <input id="fortune-coupon" value={couponInput} onChange={(e) => setCouponInput(e.target.value)} maxLength={20} className={FIELD} />
                         <button
-                          onClick={applyCoupon}
-                          disabled={!couponInput.trim()}
+                          onClick={() => void applyCoupon()}
+                          disabled={couponBusy || !couponInput.trim()}
                           className="shrink-0 px-4 py-2 rounded-xl border border-ink-300/40 text-ink-700 text-[14px] font-bold disabled:opacity-40"
                         >
                           적용
@@ -519,15 +579,16 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
                     {couponNotice && !coupon && <p className="text-[12px] text-red-600">{couponNotice}</p>}
                   </div>
                   <p className="text-[12px] text-ink-500 leading-relaxed border-t border-ink-300/20 pt-3">
-                    결제 당일 밤 9시 제작이 시작된 뒤에는 전자상거래법 제17조 제2항에 따라 청약철회가 제한돼요. 제작
-                    시작 전에는 전액 환불해 드려요. 결제하시면 위 취소·환불 규정에 동의한 것으로 봐요.
+                    {isFree
+                      ? '무료 쿠폰 주문은 결제 금액이 없어요. 위 정보가 맞는지 한 번 더 확인해 주세요.'
+                      : '결제 당일 밤 9시 제작이 시작된 뒤에는 전자상거래법 제17조 제2항에 따라 청약철회가 제한돼요. 제작 시작 전에는 전액 환불해 드려요. 결제하시면 위 취소·환불 규정에 동의한 것으로 봐요.'}
                   </p>
                   <button
-                    onClick={() => void requestPay()}
-                    disabled={busy}
+                    onClick={() => void (isFree ? orderFree() : requestPay())}
+                    disabled={busy || couponBusy}
                     className="w-full px-5 py-3 rounded-xl bg-ink-900 text-paper-50 text-[14px] font-bold disabled:opacity-40"
                   >
-                    {busy ? '결제창 여는 중...' : `맞아요, ${coupon ? `${couponPrice(price.amount).toLocaleString('ko-KR')}원 결제하기` : price.payLabel}`}
+                    {isFree ? (busy ? '주문 접수 중...' : '맞아요, 무료로 주문하기') : busy ? '결제창 여는 중...' : `맞아요, ${coupon ? `${couponPrice(price.amount).toLocaleString('ko-KR')}원 결제하기` : price.payLabel}`}
                   </button>
                 </>
               )}
