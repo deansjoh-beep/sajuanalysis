@@ -17,9 +17,11 @@ import {
   ShoppingBag,
   Star,
   BarChart3,
+  Ticket,
 } from 'lucide-react';
 import { ReviewsPanel } from './ReviewsPanel';
 import { SalesDashboardPanel } from './SalesDashboardPanel';
+import { FreeCouponPanel } from './FreeCouponPanel';
 import { SalesReviewPanel } from './SalesReviewPanel';
 import { User as FirebaseUser } from 'firebase/auth';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
@@ -64,12 +66,12 @@ const GUIDELINE_LABELS: Record<GuidelineKey, string> = {
   guideContact: '문의하기 (Contact)',
 };
 
-type AdminSection = 'dashboard' | 'guidelines' | 'blog' | 'guide_editor' | 'board' | 'report_maker' | 'reviews' | 'sales_review' | 'sales_dashboard';
+type AdminSection = 'dashboard' | 'guidelines' | 'blog' | 'guide_editor' | 'board' | 'report_maker' | 'reviews' | 'sales_review' | 'sales_dashboard' | 'free_coupons';
 
 const getInitialAdminSection = (): AdminSection => {
   if (typeof window === 'undefined') return 'dashboard';
   const section = new URLSearchParams(window.location.search).get('section');
-  const allowed: AdminSection[] = ['dashboard', 'guidelines', 'blog', 'guide_editor', 'board', 'report_maker', 'reviews', 'sales_review', 'sales_dashboard'];
+  const allowed: AdminSection[] = ['dashboard', 'guidelines', 'blog', 'guide_editor', 'board', 'report_maker', 'reviews', 'sales_review', 'sales_dashboard', 'free_coupons'];
   return allowed.includes(section as AdminSection) ? (section as AdminSection) : 'dashboard';
 };
 
@@ -550,6 +552,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const navItems: { section: AdminSection; icon: React.FC<any>; label: string }[] = [
     { section: 'dashboard', icon: Settings, label: '대시보드' },
     { section: 'sales_dashboard', icon: ShoppingBag, label: '영업 현황' },
+    { section: 'free_coupons', icon: Ticket, label: '무료쿠폰' },
     { section: 'sales_review', icon: BarChart3, label: '매출·검수' },
     { section: 'reviews', icon: Star, label: '고객 후기' },
     { section: 'guidelines', icon: BookOpen, label: '지침 관리' },
@@ -708,6 +711,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
           {activeSection === 'sales_dashboard' && (
             <SalesDashboardPanel />
+          )}
+
+          {activeSection === 'free_coupons' && (
+            <FreeCouponPanel />
           )}
 
           {activeSection === 'sales_review' && (

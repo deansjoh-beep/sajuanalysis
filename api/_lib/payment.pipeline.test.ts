@@ -25,7 +25,14 @@ const tab = {
   updateCells: async (n: number, c: Record<number, string>) => { for (const [i, v] of Object.entries(c)) h.rows[n - 1][Number(i)] = v; },
   overwrite: async () => {},
 };
-vi.mock('./diary/googleSheets.js', async (orig) => ({ ...(await orig<object>()), isDiarySheetConfigured: () => true, orderTab: async () => tab }));
+const couponRows: string[][] = [];
+const couponSheet = {
+  readAll: async () => couponRows.map((r) => [...r]),
+  append: async (r: string[]) => void couponRows.push([...r]),
+  updateCells: async (n: number, c: Record<number, string>) => { for (const [i, v] of Object.entries(c)) couponRows[n - 1][Number(i)] = v; },
+  overwrite: async () => {},
+};
+vi.mock('./diary/googleSheets.js', async (orig) => ({ ...(await orig<object>()), isDiarySheetConfigured: () => true, orderTab: async () => tab, couponTab: async () => couponSheet }));
 
 import handler from '../payment.ts';
 import { lookupCode } from '../../db/code.ts';
@@ -215,6 +222,111 @@ describe('구매 파이프라인', () => {
       } finally {
         vi.setSystemTime(before);
       }
+    });
+  });
+
+  describe('무료 쿠폰', () => {
+    const free = (coupon: string, over: object = {}) => call('diary-free', { coupon, diary: INFO, myeongsik, ...over });
+    const admin = async (method: string, body: object = {}, token = 'admin-test') => {
+      const out = { status: 0, body: {} as any };
+      const res: any = { setHeader() {}, status(c: number) { out.status = c; return res; }, json(b: any) { out.body = b; return res; } };
+      await handler({ method, query: { action: 'free-coupons' }, headers: { 'x-admin-token': token }, body } as any, res);
+      return out;
+    };
+    beforeEach(() => {
+      process.env.ADMIN_ACCESS_TOKEN = 'admin-test';
+      couponRows.splice(0, couponRows.length, ['쿠폰코드', '받는 분', '발행일시', '상태', '사용일시', '메모'],
+        ...['FREEAAAA2', 'FREEAAAA3', 'FREEAAAA4', 'FREEAAAA5', 'FREEAAAA6'].map((c) => [c, '시험', '', '발행', '', '']));
+    });
+    afterAll(() => { delete process.env.ADMIN_ACCESS_TOKEN; });
+
+    it('발행 — 코드를 만들어 대장에 적고, 그 코드로 주문하면 사용으로 바뀐다', async () => {
+      couponRows.length = 0;
+      expect((await admin('GET', {}, 'wrong')).status).toBe(401);
+      expect((await admin('POST', { op: 'issue', name: '친구' }, '')).status).toBe(401);
+      expect((await admin('GET')).body.coupons).toEqual([]);
+      expect((await admin('POST', { op: 'issue', name: '  ' })).body.error).toBe('NAME_REQUIRED');
+      const a = (await admin('POST', { op: 'issue', name: '친구', memo: '인스타' })).body.coupon;
+      const b = (await admin('POST', { op: 'issue', name: '이웃' })).body.coupon;
+      expect(a.code).toMatch(/^FREE[A-HJKMNP-Z2-9]{5}$/);
+      expect(couponRows).toHaveLength(3);
+      expect((await free(a.code)).status).toBe(200);
+      expect((await admin('POST', { op: 'cancel', code: a.code })).body.error).toBe('COUPON_USED');
+      expect((await admin('POST', { op: 'cancel', code: b.code })).status).toBe(200);
+      expect((await free(b.code)).body.error).toBe('COUPON_INVALID');
+      const list = (await admin('GET')).body.coupons;
+      expect(list.map((c: any) => [c.name, c.status, c.usedAt !== null])).toEqual([['친구', 'used', true], ['이웃', 'cancelled', false]]);
+      expect(couponRows[1][3]).toBe('사용');
+    });
+
+    it('10장까지만 발행하고, 취소한 만큼은 다시 발행한다', async () => {
+      couponRows.splice(1, couponRows.length, ...Array.from({ length: 10 }, (_, i) => [`FREEBB${100 + i}`, '시험', '', '발행', '', '']));
+      expect((await admin('POST', { op: 'issue', name: '친구' })).body.error).toBe('LIMIT_REACHED');
+      expect((await admin('POST', { op: 'cancel', code: 'FREEBB100' })).status).toBe(200);
+      expect((await admin('POST', { op: 'issue', name: '친구' })).status).toBe(200);
+      expect((await admin('POST', { op: 'issue', name: '친구' })).body.error).toBe('LIMIT_REACHED');
+    });
+
+    it('결제 없이 종합 묶음을 접수하고, 배치가 PDF 7개를 만들며, 두 번째는 거부한다', async () => {
+      expect((await free('freeaaaa2', { check: true })).body).toMatchObject({ ok: true, amount: 0 });
+      expect(h.rows).toHaveLength(1); // 확인만으로는 쓰이지 않는다
+      const out = await free(' freeaaaa2 ');
+      expect(out.status).toBe(200);
+      expect(h.confirmed).toEqual([]);
+      expect(h.mails).toHaveLength(1);
+      expect((await lookupCode(h.db, out.body.code)).orders.map((o) => [o.product, o.sku, o.amount, o.status])).toEqual([['diary2027', 'diary2027', 0, 'paid']]);
+      expect([col(h.rows[1], '상품'), col(h.rows[1], '상태'), col(h.rows[1], '금액'), col(h.rows[1], '사주코드')]).toEqual(['PDF', '접수', '0', out.body.code]);
+      const uploaded: string[] = [];
+      await runBatch({
+        tab,
+        generate: async (_j, kinds) => Object.fromEntries(kinds.map((k) => [k, { files: Object.fromEntries(FILES_BY_KIND[k].map((f) => [f, pdf(f === 'calendar' ? 14 : f === 'yearly' ? 10 : 32)])), issues: [] }])),
+        upload: async (_k, _c, _o, files) => { uploaded.push(...Object.keys(files)); return 'gs://b/x/'; },
+        sendMail: sendDiaryMail, siteUrl: 'https://site.test', log: () => {},
+      });
+      expect(uploaded).toEqual(EXPECT.diary2027.files);
+      for (const again of [await free('FREEAAAA2'), await free('FREEAAAA2', { check: true })]) expect([again.status, again.body.error]).toEqual([409, 'COUPON_USED']);
+      expect(h.rows).toHaveLength(2);
+    });
+
+    it('같은 쿠폰이 동시에 들어와도 한 건만 접수한다', async () => {
+      const outs = await Promise.all([1, 2, 3].map(() => free('FREEAAAA3')));
+      expect(outs.map((o) => o.status).sort()).toEqual([200, 409, 409]);
+      expect(h.rows).toHaveLength(2);
+    });
+
+    it('없는 쿠폰·다른 형식·정보 부족·기간 지남은 거부하고 쿠폰을 쓰지 않는다', async () => {
+      for (const bad of ['FREEZZZZ9', 'FREE00', '', 'MANGO20']) expect((await free(bad)).body.error).toBe('COUPON_INVALID');
+      expect((await free('FREEAAAA4', { diary: { ...INFO, birthDate: '' } })).body.error).toBe('INFO_INCOMPLETE');
+      expect((await free('FREEAAAA4', { myeongsik: undefined })).body.error).toBe('INFO_INCOMPLETE');
+      const before = Date.now();
+      try {
+        vi.setSystemTime(new Date('2027-02-01T00:00:01+09:00'));
+        expect((await free('FREEAAAA4')).body.error).toBe('COUPON_INVALID');
+        vi.setSystemTime(new Date('2027-01-31T23:59:00+09:00'));
+        expect((await free('FREEAAAA4')).status).toBe(200);
+      } finally {
+        vi.setSystemTime(before);
+      }
+    });
+
+    it('대장 기록이 실패하면 쿠폰을 되돌리고, 행이 들어갔으면 접수로 본다', async () => {
+      const append = tab.append;
+      try {
+        tab.append = async () => { throw new Error('sheet down'); };
+        expect((await free('FREEAAAA5')).status).toBe(500);
+        tab.append = async (r) => { await append(r); throw new Error('timeout'); };
+        expect((await free('FREEAAAA6')).status).toBe(200);
+      } finally {
+        tab.append = append;
+      }
+      expect((await free('FREEAAAA5')).status).toBe(200);
+      expect((await free('FREEAAAA6')).status).toBe(409);
+      expect(h.rows).toHaveLength(3);
+    });
+
+    it('무료 쿠폰 코드는 유료 주문의 할인 코드로 쓸 수 없다', async () => {
+      expect((await call('diary-intent', { kind: 'PDF', coupon: 'FREEAAAA5' })).body.error).toBe('COUPON_INVALID');
+      expect((await buy('premium', { amount: 0, discountCode: 'FREEAAAA5' })).body.error).toBe('AMOUNT_MISMATCH');
     });
   });
 

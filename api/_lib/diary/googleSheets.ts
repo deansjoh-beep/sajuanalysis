@@ -148,12 +148,21 @@ export async function orderTab(): Promise<SheetTab> {
   const explicit = (process.env.DIARY_SHEET_TAB || '').trim();
   if (explicit) return googleSheetTab(explicit);
   const titles = await sheetTitles();
-  const title = titles.find((t) => t !== SUMMARY_TAB);
+  const title = titles.find((t) => t !== SUMMARY_TAB && t !== COUPON_TAB);
   if (!title) throw new Error('주문 대장에 주문 탭이 없습니다');
   return googleSheetTab(title);
 }
 
 export const SUMMARY_TAB = '오늘';
+export const COUPON_TAB = '무료쿠폰';
+
+/** 무료 쿠폰 발행 대장 탭 — 없으면 맨 뒤에 만든다(배치가 첫 탭을 주문 탭으로 보므로 앞에 두지 않는다). */
+export async function couponTab(): Promise<SheetTab> {
+  if (!(await sheetTitles()).includes(COUPON_TAB)) {
+    await call(':batchUpdate', { method: 'POST', body: JSON.stringify({ requests: [{ addSheet: { properties: { title: COUPON_TAB } } }] }) });
+  }
+  return googleSheetTab(COUPON_TAB);
+}
 
 /** 요약 탭 — 없으면 만들어서 돌려준다(배치 전용). */
 export async function summaryTab(): Promise<SheetTab> {

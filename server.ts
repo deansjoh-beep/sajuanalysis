@@ -46,6 +46,9 @@ import { guardGeminiRequest } from "./api/_lib/gemini-guard.ts";
 import { isAdminRequest as hasAdminToken, reportAccess } from "./api/_lib/report-access.ts";
 import { resolveSiteUrl, sendCodeEmail } from "./api/_lib/code-email.ts";
 import { isLedgerDbProduct, handleDiaryConfirm, handleDiaryInfo, handleDiaryIntent, handleDiaryStatus, prepareIncludedCalendar } from "./api/_lib/diary/handlers.ts";
+import { handleFreeCouponAdmin } from "./api/_lib/diary/freeCouponLedger.ts";
+import { handleFreeCoupon } from "./api/_lib/diary/freeCoupon.ts";
+import { FREE_ORDER_FAILED_MESSAGE } from "./src/lib/freeCoupon.ts";
 import { skuOf, YEARLY_SOLO_PRICE, YEARLY_SOLO_SKU } from "./src/lib/diary/products.ts";
 import { handleReportCover } from "./api/_lib/report-cover.ts";
 import { FORTUNE_ADMIN_ACTIONS, handleFortuneAdmin } from "./api/_lib/diary/adminActions.ts";
@@ -588,6 +591,21 @@ async function startServer() {
     }
   });
 
+  // [관리자] 무료 쿠폰 발행 대장 — api/payment.ts `free-coupons`와 동일.
+  app.all("/api/payment/free-coupons", async (req, res) => {
+    try {
+      if (!isDbConfigured()) return res.status(503).json({ error: 'DB_NOT_CONFIGURED' });
+      if (!isAdminReq(req)) return res.status(401).json({ error: 'UNAUTHORIZED', message: '관리자 토큰이 필요합니다.' });
+      if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).json({ error: 'METHOD_NOT_ALLOWED' });
+      res.setHeader('Cache-Control', 'no-store');
+      const out = await handleFreeCouponAdmin(req.method, req.body, { db: await getDb() });
+      return res.status(out.status).json(out.body);
+    } catch (error) {
+      console.error('[payment:free-coupons] failed:', error);
+      return res.status(500).json({ error: 'FREE_COUPONS_FAILED', message: '발행 대장을 처리하지 못했습니다. 새로고침해 대장을 확인해 주세요.' });
+    }
+  });
+
   app.post("/api/code/review", async (req, res) => {
     try {
       if (!isDbConfigured()) return res.status(503).json({ error: 'DB_NOT_CONFIGURED' });
@@ -975,6 +993,21 @@ async function startServer() {
     if (!requirePaymentReady(res)) return;
     const out = handleDiaryIntent((req.body || {}).kind, undefined, (req.body || {}).coupon);
     return res.status(out.status).json(out.body);
+  });
+
+  // 무료 쿠폰(신년운세 종합 묶음) — api/payment.ts `diary-free`와 동일(공유 핸들러).
+  app.post("/api/payment/diary-free", expressRateLimit(paymentLimiter), async (req, res) => {
+    if (!isDbConfigured()) {
+      return res.status(503).json({ error: 'DB_NOT_CONFIGURED', message: '데이터베이스가 아직 구성되지 않았습니다.' });
+    }
+    try {
+      const out = await handleFreeCoupon(req.body, { db: await getDb(), siteUrl: resolveSiteUrl(req.headers) });
+      return res.status(out.status).json(out.body);
+    } catch (error) {
+      if (error instanceof PersonalDataError) return handlePaymentError(res, 'diary-free', error);
+      console.error('[payment:diary-free] error:', error);
+      return res.status(500).json({ error: 'FREE_ORDER_FAILED', message: FREE_ORDER_FAILED_MESSAGE });
+    }
   });
 
   // 운세 다이어리 승인 + 주문 대장 기록 — api/payment.ts `diary-confirm`과 동일(공유 핸들러).
