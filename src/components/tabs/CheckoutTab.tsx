@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { loadTossPayments, ANONYMOUS } from '@tosspayments/tosspayments-sdk';
 import { TAB_TRANSITION } from '../../constants/styles';
@@ -8,10 +8,14 @@ import { buildMyeongsikFromBirth } from '../../lib/buildMyeongsik';
 import { addSavedCode } from '../../lib/memberStore';
 import { BirthInputFields, userDataToBirthForm } from '../BirthInputFields';
 import { AgeConfirm } from '../AgeConfirm';
+import { BirthConfirm } from '../BirthConfirm';
+import { PaymentErrorCard } from '../PaymentErrorCard';
 import type { CheckoutAsk } from '../welcome/QnaHome';
 import { CompatInputFields, type CompatPartnerForm } from '../CompatInputFields';
 import { EMPTY_PARTNER, birthSummary, partnerProblem, partnerToAsk } from '../../lib/compatForm';
-import { isValidBirthDate } from '../../utils/birthDate';
+import { birthInputError } from '../../utils/birthDate';
+import { ConfirmError, retryAfterConfirmFailure, type PaymentRetry } from '../../lib/paymentRetry';
+import { clearPurchaseDraft, draftFields, markDraftResume, saveDraftFields, takeDraftResume } from '../../lib/purchaseDraft';
 import type { UserData } from '../../types/app';
 import { PRODUCT_ACCESS, FREE_OPEN } from '@/db/productAccess';
 import { priceDisplay } from '../../lib/diary/pricing';
@@ -22,7 +26,6 @@ import { COUPON_EXPIRED_MESSAGE, couponPercent, couponPrice, isPartnerCoupon, PA
 import { FREE_COUPON_WRONG_PRODUCT_MESSAGE, looksLikeFreeCoupon } from '../../lib/freeCoupon';
 import { REPURCHASE_DISCOUNT_PERCENT, repurchasePrice } from '../../lib/repurchaseDiscount';
 import { trackCharacter, visitSource } from '../../lib/characterVisit';
-import { SUPPORT_EMAIL, SUPPORT_REPLY_TIME } from '../../constants/support';
 import { PHONE_RE, toDiaryFields, type DiaryFormFields } from '../../lib/diary/orderFields';
 
 const LazyReportGenerationProgress = lazy(() => import('../report/ReportGenerationProgress'));
@@ -38,11 +41,38 @@ const TITLE = "font-['Song_Myung','Nanum_Myeongjo',serif] text-[#5b3a21]";
 // 상품 이름·구성·가격은 lib/productCatalog.ts (랜딩과 공용).
 
 const SESSION_KEY = 'sj_checkout_pending';
+const DRAFT_KEY = 'checkout';
+
+/** 결제창에 다녀오거나 처리방침을 보고 와도 유지하는 입력 내용 */
+interface CheckoutDraft {
+  interest: string;
+  concern: string;
+  email: string;
+  name: string;
+  phone: string;
+  agree: boolean;
+  age14: boolean;
+  discountCode: string | null;
+  partner: CompatPartnerForm;
+  folded: boolean;
+  partnerFolded: boolean;
+}
+
+function readPending(): PendingCheckout | null {
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY);
+    return raw ? (JSON.parse(raw) as PendingCheckout) : null;
+  } catch {
+    return null;
+  }
+}
 
 interface PendingCheckout {
   birth: BirthFormInput;
   product: CatalogId;
   ask?: ReportAskInput;
+  /** 궁합 상대 입력 — 결제를 다시 할 때 되살린다. */
+  partner?: CompatPartnerForm;
   /** 코드 안내 메일 수신 주소(선택). 서버는 발송 후 폐기하고 저장하지 않는다. */
   email?: string;
   /** 신년운세에 포함된 운세캘린더 제작 정보 — 동의를 받고 주문 대장에 남긴다. 승인되면 여기서 지운다. */
@@ -310,30 +340,35 @@ export default function CheckoutTab({
   const [step, setStep] = useState<Step>('select');
   const [product, setProduct] = useState<CatalogId | null>(null);
   // 가장 알고 싶은 것·가장 큰 고민 — 선택 입력, 리포트 프롬프트에만 사용.
-  const [interest, setInterest] = useState(initialAsk?.interest ?? '');
-  const [concern, setConcern] = useState('');
+  const [draft] = useState(() => draftFields<CheckoutDraft>(DRAFT_KEY));
+  const [interest, setInterest] = useState(initialAsk?.interest ?? draft.interest ?? '');
+  const [concern, setConcern] = useState(draft.concern ?? '');
   // 첫 화면에서 생일을 넣고 온 손님에게는 같은 칸을 다시 펼치지 않는다. '고치기'를 누르면 펼친다.
   const [fromAnswer] = useState(Boolean(initialAsk));
   // '입력 정보 지우기'처럼 밖에서 생일이 바뀌면 접어 둔 것을 풀어 다시 확인하게 한다
-  const [given, setGiven] = useState(initialAsk ? userData : null);
+  const [given, setGiven] = useState(initialAsk || draft.folded ? userData : null);
   const folded = given === userData;
-  const [partnerFolded, setPartnerFolded] = useState(Boolean(initialAsk?.partner));
+  const [partnerFolded, setPartnerFolded] = useState(initialAsk ? Boolean(initialAsk.partner) : draft.partnerFolded ?? false);
   // 궁합 리포트 전용 — 상대와의 관계·생년월일시. 전역 userData와 섞이지 않게 이 화면에만 둔다.
-  const [partner, setPartner] = useState<CompatPartnerForm>(initialAsk?.partner ? { ...EMPTY_PARTNER, birth: initialAsk.partner } : EMPTY_PARTNER);
+  const [partner, setPartner] = useState<CompatPartnerForm>(initialAsk?.partner ? { ...EMPTY_PARTNER, birth: initialAsk.partner } : draft.partner ?? EMPTY_PARTNER);
   // 코드 안내 메일 수신 주소 — 선택 입력. 서버는 발송 직후 폐기(저장·로그 없음).
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(draft.email ?? '');
   // 신년운세에 포함된 운세캘린더 — 밤에 개별 제작해 메일로 보내므로 이름·휴대폰·이메일과 동의를 받는다.
-  const [name, setName] = useState(initialAsk ? userData.name : '');
-  const [phone, setPhone] = useState('');
-  const [agree, setAgree] = useState(false);
-  const [age14, setAge14] = useState(false);
+  const [name, setName] = useState((initialAsk && userData.name) || draft.name || '');
+  const [phone, setPhone] = useState(draft.phone ?? '');
+  const [agree, setAgree] = useState(draft.agree ?? false);
+  const [age14, setAge14] = useState(draft.age14 ?? false);
   const [ageMissing, setAgeMissing] = useState(false);
   // 할인 — 제휴 쿠폰이나 구매 이력이 있는 사주 코드를 확인하면 할인된 금액으로 결제한다.
   const [codeInput, setCodeInput] = useState('');
-  const [discountCode, setDiscountCode] = useState<string | null>(null);
+  const [discountCode, setDiscountCode] = useState<string | null>(draft.discountCode ?? null);
   const [codeNotice, setCodeNotice] = useState<string | null>(null);
   const [codeBusy, setCodeBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 오류 화면 — 문의에 쓸 주문번호, 다음 행동, 승인 재확인에 쓸 결제 정보
+  const [failedOrder, setFailedOrder] = useState<string | null>(null);
+  const [retry, setRetry] = useState<PaymentRetry | null>(null);
+  const [payReturn, setPayReturn] = useState<{ paymentKey: string; orderId: string; amount: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{
     code: string;
@@ -344,6 +379,27 @@ export default function CheckoutTab({
     email?: string;
     emailSent?: boolean;
   } | null>(null);
+
+  useEffect(() => {
+    if (step === 'done') clearPurchaseDraft(DRAFT_KEY);
+    else saveDraftFields(DRAFT_KEY, { interest, concern, email, name, phone, agree, age14, discountCode, partner, folded, partnerFolded } satisfies CheckoutDraft);
+  }, [step, interest, concern, email, name, phone, agree, age14, discountCode, partner, folded, partnerFolded]);
+
+  // 단계가 바뀌면 맨 위부터 보인다 — 긴 입력 화면 아래에 머물면 사주 확인 카드를 못 보고 결제하게 된다.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0 });
+  }, [step]);
+
+  // 결제 직전 확인에 보일 사주
+  const myeongsik = useMemo(() => {
+    if (birthInputError(userData)) return null;
+    try {
+      return buildMyeongsikFromBirth(birthFromUserData(userData));
+    } catch {
+      return null;
+    }
+  }, [userData]);
 
   const catalogItem = findCatalogItem(product);
   const isCompat = product === 'compat';
@@ -396,6 +452,8 @@ export default function CheckoutTab({
     if (flag === 'fail') {
       setStep('error');
       setError(params.get('message') || '결제가 취소되었거나 실패했습니다.');
+      setFailedOrder(params.get('orderId'));
+      setRetry(readPending() ? 'pay' : null);
       cleanUrl();
       return;
     }
@@ -406,12 +464,20 @@ export default function CheckoutTab({
       void confirmReturn(paymentKey, orderId, Number(amount));
       return;
     }
+    const resume = takeDraftResume(DRAFT_KEY);
     const preset = findCatalogItem(initialProduct);
     if (preset && !preset.kind && isOpen(preset)) {
       setProduct(preset.id);
       setStep('birth');
       trackCharacter('visit', preset.id);
       onPreselectConsumed?.();
+      return;
+    }
+    // 처리방침을 보고 돌아온 경우 — 입력하던 상품과 단계에서 이어 간다
+    const resumed = findCatalogItem(resume?.product);
+    if (resume && resumed && isOpen(resumed)) {
+      setProduct(resumed.id);
+      setStep(resume.step === 'pay' ? 'pay' : 'birth');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -452,14 +518,12 @@ export default function CheckoutTab({
   // ── 토스 결제 승인 (정식 오픈 후 FREE_OPEN=false 시 활성화) ──
   const confirmReturn = async (paymentKey: string, orderId: string, amount: number) => {
     setStep('confirming');
-    let pending: PendingCheckout | null = null;
-    try {
-      const raw = sessionStorage.getItem(SESSION_KEY);
-      if (raw) pending = JSON.parse(raw) as PendingCheckout;
-    } catch {
-      pending = null;
-    }
+    setError(null);
+    setFailedOrder(orderId);
+    setPayReturn({ paymentKey, orderId, amount });
+    const pending = readPending();
     if (!pending) {
+      setRetry(null);
       setStep('error');
       setError('결제 정보를 찾을 수 없습니다. 결제창을 연 브라우저에서 다시 시도해 주세요. 결제 문자를 받으셨다면 아래 이메일로 알려 주세요.');
       cleanUrl();
@@ -483,7 +547,7 @@ export default function CheckoutTab({
         }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data?.message || '결제 승인에 실패했습니다.');
+      if (!res.ok) throw new ConfirmError(data?.message || '결제 승인에 실패했습니다.', retryAfterConfirmFailure(res.status, data?.error));
       sessionStorage.removeItem(SESSION_KEY);
       cleanUrl();
       setDone({
@@ -498,11 +562,47 @@ export default function CheckoutTab({
       });
       setStep('done');
     } catch (e) {
+      const next = e instanceof ConfirmError ? e.retry : 'confirm';
       setStep('error');
-      setError(e instanceof Error ? e.message : '결제 승인에 실패했습니다.');
-      cleanUrl();
+      setRetry(next);
+      setError(e instanceof ConfirmError ? e.message : '인터넷 연결이 끊겨 결제 결과를 받지 못했습니다.');
+      // 승인 여부가 불확실하면 주소를 남겨 새로고침으로도 다시 확인할 수 있게 한다.
+      if (next === 'pay') cleanUrl();
     }
   };
+
+  /** 결제창에서 돌아온 뒤 다시 결제 — 결제 전에 적은 내용을 되살려 결제 단계로 간다. */
+  const backToPay = () => {
+    const pending = readPending();
+    setError(null);
+    if (!pending) {
+      setStep('select');
+      return;
+    }
+    setProduct(pending.product);
+    setInterest(pending.ask?.interest ?? '');
+    setConcern(pending.ask?.concern ?? '');
+    setEmail(pending.email ?? '');
+    setDiscountCode(pending.discountCode ?? null);
+    if (pending.calendarInfo) {
+      setName(pending.calendarInfo.name);
+      setPhone(pending.calendarInfo.phone);
+      setAgree(true); // 동의해야만 결제창으로 넘어갈 수 있었다
+    }
+    setAge14(true); // 나이 확인도 마찬가지
+    const lostPartner = pending.product === 'compat' && (!pending.partner || partnerProblem(pending.partner) !== null);
+    if (pending.partner) setPartner(pending.partner);
+    // 보관된 생년월일이 결제 때와 다르면(저장이 막힌 브라우저 등) 입력 단계부터 다시 확인한다.
+    const sameBirth = JSON.stringify(birthFromUserData(userData)) === JSON.stringify(pending.birth);
+    setStep(sameBirth && myeongsik && !lostPartner ? 'pay' : 'birth');
+  };
+
+  const openPrivacy = onOpenPrivacy
+    ? () => {
+        markDraftResume(DRAFT_KEY, step, product);
+        onOpenPrivacy();
+      }
+    : undefined;
 
   const requestPay = async () => {
     if (!clientKey || !product || !catalogItem || busy || emailInvalid) return;
@@ -530,7 +630,7 @@ export default function CheckoutTab({
     // 신년운세 단품은 접두어로 구분한다 — 서버가 접두어를 보고 금액(4,900원)과 캘린더 포함 여부를 정한다
     const orderNo = `${product === YEARLY_SOLO_SKU ? YEARLY_SOLO_ORDER_PREFIX : 'sj-'}${crypto.randomUUID()}`;
     const sendTo = trimmedEmail || undefined;
-    const pending: PendingCheckout = { birth: birthFromUserData(userData), product, ask, email: sendTo, ...(withCalendar ? { calendarInfo: toDiaryFields(userData, name, phone, trimmedEmail) } : {}), ...(discountCode ? { discountCode } : {}) };
+    const pending: PendingCheckout = { birth: birthFromUserData(userData), product, ask, ...(isCompat ? { partner } : {}), email: sendTo, ...(withCalendar ? { calendarInfo: toDiaryFields(userData, name, phone, trimmedEmail) } : {}), ...(discountCode ? { discountCode } : {}) };
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(pending));
     trackCharacter('pay', product);
     try {
@@ -557,8 +657,9 @@ export default function CheckoutTab({
   const goPay = () => {
     setError(null);
     // 결제 전 최종 날짜 검증 — 잘못된 날짜로 결제 후 생성이 실패하는 사고를 막는다.
-    if (!isValidBirthDate(Number(userData.birthYear), Number(userData.birthMonth), Number(userData.birthDay), userData.calendarType)) {
-      setError(isCompat ? '내 생년월일이 없는 날짜입니다. 다시 확인해 주세요.' : '존재하지 않는 날짜입니다. 생년월일을 확인해 주세요.');
+    const birthError = birthInputError(userData) ?? (myeongsik ? null : '사주 계산에 실패했습니다. 입력을 확인해 주세요.');
+    if (birthError) {
+      setError(isCompat ? `내 정보: ${birthError}` : birthError);
       return;
     }
     const partnerIssue = isCompat ? partnerProblem(partner) : null;
@@ -579,6 +680,7 @@ export default function CheckoutTab({
 
   return (
     <motion.div
+      ref={scrollRef}
       key="checkout"
       initial={{ opacity: 0, x: 20 }}
       animate={{ opacity: 1, x: 0 }}
@@ -606,7 +708,7 @@ export default function CheckoutTab({
             </section>
           )}
 
-          {error && step !== 'error' && <p className="text-[12px] text-red-600 text-center">{error}</p>}
+          {error && step !== 'error' && step !== 'birth' && step !== 'pay' && <p className="text-[12px] text-red-600 text-center">{error}</p>}
 
           {/* 1) 상품 선택 — 개방(무료) 상품은 선택 가능, 준비중 상품은 배지 표시 */}
           {!paymentBlocked && step === 'select' && (
@@ -732,13 +834,14 @@ export default function CheckoutTab({
                 </p>
               </div>
 
+              {error && <p className="text-[12px] text-red-600">{error}</p>}
               <button onClick={goPay} className="w-full min-h-[52px] px-5 rounded-xl bg-[#5b3a21] text-paper-50 text-[16px] font-bold">
                 {FREE_OPEN ? '다음' : `결제 단계로 (${won(catalogItem.price)})`}
               </button>
               <p className="text-[12px] text-ink-500 leading-relaxed">
                 버튼을 누르면{' '}
-                {onOpenPrivacy ? (
-                  <button type="button" onClick={onOpenPrivacy} className="underline underline-offset-2 hover:text-ink-900">
+                {openPrivacy ? (
+                  <button type="button" onClick={openPrivacy} className="underline underline-offset-2 hover:text-ink-900">
                     개인정보 처리방침
                   </button>
                 ) : (
@@ -755,6 +858,14 @@ export default function CheckoutTab({
           )}
 
           {/* 3) 발급/결제 확인 */}
+          {!paymentBlocked && step === 'pay' && myeongsik && (
+            <section className={`${PAPER_CARD} p-6 space-y-4`}>
+              <BirthConfirm userData={userData} myeongsik={myeongsik} />
+              <button onClick={() => setStep('birth')} className="text-[14px] text-ink-700 underline">
+                다르면 다시 입력하기
+              </button>
+            </section>
+          )}
           {!paymentBlocked && step === 'pay' && catalogItem && (
             <section className={`${PAPER_CARD} p-6 space-y-4`}>
               <div className="flex items-center justify-between">
@@ -857,7 +968,7 @@ export default function CheckoutTab({
               )}
               {isCompat && (
                 <p className="text-[14px] text-ink-700 leading-relaxed whitespace-pre-line">
-                  {`나: ${birthSummary(userData)}\n상대: ${birthSummary(partner.birth)}\n관계: ${partner.relationship}`}
+                  {`상대: ${birthSummary(partner.birth)}\n관계: ${partner.relationship}`}
                 </p>
               )}
               <AgeConfirm checked={age14} onChange={setAge14} missing={ageMissing} />
@@ -895,12 +1006,13 @@ export default function CheckoutTab({
                     생성 후에도 재생성 또는 전액 환불해 드립니다. 결제 진행 시 위 내용에 동의한 것으로 봅니다.
                     자세한 내용은 하단 '취소·환불 정책'을 확인해 주세요.
                   </p>
+                  {error && <p className="text-[12px] text-red-600">{error}</p>}
                   <button
                     onClick={() => void requestPay()}
                     disabled={busy || codeBusy || emailInvalid}
                     className="w-full min-h-[52px] px-5 rounded-xl bg-[#5b3a21] text-paper-50 text-[16px] font-bold disabled:opacity-40"
                   >
-                    {busy ? '결제창 여는 중...' : `${won(payPrice)} 결제하기`}
+                    {busy ? '결제창 여는 중...' : `맞아요, ${won(payPrice)} 결제하기`}
                   </button>
                 </>
               )}
@@ -934,21 +1046,20 @@ export default function CheckoutTab({
 
           {/* 오류 */}
           {step === 'error' && (
-            <section className={`${PAPER_CARD} p-6 space-y-3`}>
-              <p className="text-[14px] text-red-600">{error}</p>
-              <p className="text-[14px] text-ink-700">
-                문의: <a href={`mailto:${SUPPORT_EMAIL}`} className="underline">{SUPPORT_EMAIL}</a> ({SUPPORT_REPLY_TIME})
-              </p>
-              <button
-                onClick={() => {
-                  setError(null);
-                  setStep('select');
-                }}
-                className="px-4 py-2 rounded-xl border border-ink-300/40 text-ink-700 text-[13px] font-bold"
-              >
-                처음으로
-              </button>
-            </section>
+            <PaymentErrorCard
+              message={error}
+              orderNo={failedOrder}
+              retry={retry}
+              onRetry={() => {
+                if (retry === 'confirm' && payReturn) void confirmReturn(payReturn.paymentKey, payReturn.orderId, payReturn.amount);
+                else backToPay();
+              }}
+              onHome={() => {
+                cleanUrl();
+                setError(null);
+                setStep('select');
+              }}
+            />
           )}
         </div>
       </div>

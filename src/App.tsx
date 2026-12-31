@@ -109,6 +109,8 @@ import type {
   SuggestionSource,
 } from "./types/app";
 import { DEFAULT_USER_DATA } from "./types/app";
+import { clearPurchaseDraft } from "./lib/purchaseDraft";
+import { birthInputError } from "./utils/birthDate";
 import { loadStoredUserData, saveStoredUserData, clearStoredUserData } from "./lib/userDataStorage";
 import type { TeaserInput } from "./lib/landingTeaser";
 import { renderChatPlainText } from "./components/chat/renderChatPlainText";
@@ -173,6 +175,16 @@ const App: React.FC = () => {
     window.addEventListener('popstate', back);
     return () => window.removeEventListener('popstate', back);
   }, [activeTab]);
+  // 구매 도중 처리방침을 열었을 때 되돌아갈 구매 탭
+  const [purchaseReturnTab, setPurchaseReturnTab] = useState<typeof activeTab | null>(null);
+  useEffect(() => {
+    if (activeTab !== 'guide') setPurchaseReturnTab(null);
+  }, [activeTab]);
+  const openPrivacyFromPurchase = () => {
+    setPurchaseReturnTab(activeTab);
+    setGuideSubPage('privacy');
+    setActiveTab('guide');
+  };
   const isDarkMode = false;
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
   // 후기 작성 진입점 — reviews.sourcePage로 저장돼 동선별 유입을 집계하는 근거가 된다.
@@ -411,6 +423,7 @@ const App: React.FC = () => {
       activeChatRequestIdRef.current += 1;
       setConsult(null);
       setActiveCode(null);
+      clearPurchaseDraft();
       setUserData({ ...DEFAULT_USER_DATA });
       setMessages([]);
       setSajuResult([]);
@@ -532,7 +545,7 @@ const App: React.FC = () => {
       }
 
       const dateStr = `${data.birthYear}-${data.birthMonth.padStart(2, '0')}-${data.birthDay.padStart(2, '0')}`;
-      const timeStr = `${data.birthHour.padStart(2, '0')}:${data.birthMinute.padStart(2, '0')}`;
+      const timeStr = data.unknownTime ? '12:00' : `${data.birthHour.padStart(2, '0')}:${data.birthMinute.padStart(2, '0')}`;
       const isLunar = data.calendarType !== 'solar';
       const isLeap = data.calendarType === 'leap';
 
@@ -658,6 +671,8 @@ const App: React.FC = () => {
 
   /** 상담 시작 — 생년월일시로. 실패하면 화면에 보일 문장을 돌려준다. */
   const handleConsultWithBirth = async (u: UserData): Promise<string | null> => {
+    const birthError = birthInputError(u);
+    if (birthError) return birthError;
     const res = await startConsultByBirth(u);
     if (res.ok === false) return res.message;
     setUserData(u);
@@ -1441,10 +1456,7 @@ const App: React.FC = () => {
                   currentSeoulYear={currentSeoulYear}
                   onBirthConfirmed={handleCheckoutBirthConfirmed}
                   onReportReady={handleReportReady}
-                  onOpenPrivacy={() => {
-                    setGuideSubPage('privacy');
-                    setActiveTab('guide');
-                  }}
+                  onOpenPrivacy={openPrivacyFromPurchase}
                   memberUid={user?.uid ?? null}
                   onOpenDiary={(kind) => setActiveTab(kind === 'CAL' ? 'calendar' : kind === 'DRY' ? 'diaryOnly' : 'diary')}
                 />
@@ -1460,10 +1472,7 @@ const App: React.FC = () => {
                 userData={userData}
                 setUserData={setUserData}
                 currentSeoulYear={currentSeoulYear}
-                onOpenPrivacy={() => {
-                  setGuideSubPage('privacy');
-                  setActiveTab('guide');
-                }}
+                onOpenPrivacy={openPrivacyFromPurchase}
                 onOpenLookup={handleReportReady}
               />
             </Suspense>
@@ -1481,7 +1490,7 @@ const App: React.FC = () => {
               sajuResult={chatSaju?.sajuResult ?? []}
               yongshinResult={chatSaju?.yongshinResult ?? null}
               userData={userData}
-              hasBirthInfo={JSON.stringify(userData) !== JSON.stringify(DEFAULT_USER_DATA)}
+              hasBirthInfo={birthInputError(userData) === null}
               currentSeoulYear={currentSeoulYear}
               onStartWithBirth={handleConsultWithBirth}
               onStartWithCode={handleConsultWithCode}
@@ -1551,6 +1560,7 @@ const App: React.FC = () => {
                 glassPanelStrongClass={GLASS_PANEL_STRONG_CLASS}
                 guideSubPage={guideSubPage}
                 setGuideSubPage={setGuideSubPage}
+                onReturnToPurchase={purchaseReturnTab ? () => setActiveTab(purchaseReturnTab) : undefined}
                 guideAboutContent={guideAboutContent}
                 guideTermsContent={guideTermsContent}
                 guidePrivacyContent={guidePrivacyContent}

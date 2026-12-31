@@ -3,8 +3,8 @@ import { PRODUCT_ACCESS } from '../../../db/productAccess';
 import type { Answer, Birth } from '../../lib/landing/answers';
 import { MORE_IDS, NEXT, TOPICS, TOPIC_IDS, classify, greeting, isCrisis, type TopicId } from '../../lib/landing/topics';
 import { catalogItem, type CatalogId } from '../../lib/productCatalog';
-import { DEFAULT_USER_DATA, type UserData } from '../../types/app';
-import { isValidBirthDate } from '../../utils/birthDate';
+import type { UserData } from '../../types/app';
+import { birthInputError, isValidBirthDate } from '../../utils/birthDate';
 import { userDataToBirthStrings } from '../BirthInputFields';
 import { InkLetter } from './InkLetter';
 import { QuestionInput } from './QuestionInput';
@@ -220,7 +220,7 @@ export function QnaHome({ userData, setUserData, currentSeoulYear, onBuy, footer
 }) {
   // 휴대폰의 뒤로 가기가 사이트를 나가지 않고 앞 단계로 가도록 단계마다 방문 기록을 하나씩 쌓는다.
   // 기록에는 순번만 넣는다(질문과 생년월일은 넣지 않는다).
-  const known = JSON.stringify(userData) !== JSON.stringify(DEFAULT_USER_DATA);
+  const known = birthInputError(userData) === null;
   // 입력 정보를 지웠으면 기억하던 대답도 버린다
   const [past] = useState(() => (known ? kept : null));
   const [{ views, at }, setFlow] = useState<{ views: View[]; at: number }>(() => {

@@ -1,3 +1,4 @@
+import { birthInputError } from '../utils/birthDate';
 import { TaekilCategory } from '../utils/taekilEngine';
 import { TaekilResultItem } from './useTaekilTabState';
 import { TaekilFieldConfig } from '../constants/taekil';
@@ -116,12 +117,18 @@ export const useTaekilTabActions = ({
   setSelectedTaekilDate
 }: UseTaekilTabActionsParams) => {
   const handleGenerateTaekil = async () => {
+    const birthError = birthInputError(userData);
+    if (birthError) {
+      setTaekilNotice(null);
+      setTaekilError('먼저 ‘간단 무료사주’에서 본인 생년월일시를 입력해 주세요.');
+      return;
+    }
     const padTwo = (value: string) => String(value).padStart(2, '0');
     const basePayload = {
       name: userData.name,
       gender: userData.gender,
       birthDate: `${userData.birthYear}-${padTwo(userData.birthMonth)}-${padTwo(userData.birthDay)}`,
-      birthTime: `${padTwo(userData.birthHour)}:${padTwo(userData.birthMinute)}`,
+      birthTime: userData.unknownTime ? '12:00' : `${padTwo(userData.birthHour)}:${padTwo(userData.birthMinute)}`,
       isLunar: userData.calendarType !== 'solar',
       isLeap: userData.calendarType === 'leap',
       unknownTime: userData.unknownTime

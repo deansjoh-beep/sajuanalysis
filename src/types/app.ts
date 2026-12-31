@@ -17,15 +17,16 @@ export interface UserData {
 }
 
 /**
- * 입력 폼 기본값 — 임의의 중립 명식(실존 인물 아님).
- * ⚠️ 개인 명식을 넣지 말 것 — 개인 생년월일시가 사이트 기본값으로 노출된다.
+ * 입력 폼 기본값 — 생년월일과 태어난 시는 빈칸이다.
+ * ⚠️ 날짜를 미리 채우지 말 것 — 고객이 고치지 않고 넘어가면 남의 사주로 결제된다.
+ * 제출 검증은 utils/birthDate.ts 의 birthInputError 를 쓴다.
  */
 export const DEFAULT_USER_DATA: UserData = {
   name: '',
-  birthYear: '1991',
-  birthMonth: '7',
-  birthDay: '23',
-  birthHour: '9',
+  birthYear: '',
+  birthMonth: '',
+  birthDay: '',
+  birthHour: '',
   birthMinute: '0',
   calendarType: 'solar',
   gender: 'M',

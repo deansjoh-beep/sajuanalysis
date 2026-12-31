@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { isValidBirthDate, maxDayOfBirthMonth } from './birthDate';
+import { DEFAULT_USER_DATA } from '../types/app';
+import { birthInputError, isValidBirthDate, maxDayOfBirthMonth } from './birthDate';
 
 describe('maxDayOfBirthMonth', () => {
   it('양력 — 달별 말일을 정확히 반환한다', () => {
@@ -40,5 +41,26 @@ describe('isValidBirthDate', () => {
     expect(isValidBirthDate(1991, 0, 1, 'solar')).toBe(false);
     expect(isValidBirthDate(1991, 1, 0, 'solar')).toBe(false);
     expect(isValidBirthDate(NaN, 1, 1, 'solar')).toBe(false);
+  });
+});
+
+describe('birthInputError', () => {
+  const filled = { ...DEFAULT_USER_DATA, birthYear: '1990', birthMonth: '5', birthDay: '17', birthHour: '0' };
+
+  it('아무것도 고르지 않은 기본값은 제출되지 않는다', () => {
+    expect(birthInputError(DEFAULT_USER_DATA)).toContain('해, 월, 일');
+  });
+  it('시를 비우면 막고, 생시를 모른다고 하면 통과한다', () => {
+    expect(birthInputError({ ...filled, birthHour: '' })).toContain('태어난 시');
+    expect(birthInputError({ ...filled, birthHour: '', unknownTime: true })).toBeNull();
+  });
+  it('0시도 고른 값으로 본다', () => {
+    expect(birthInputError(filled)).toBeNull();
+  });
+  it('달력에 없는 날짜를 막는다', () => {
+    expect(birthInputError({ ...filled, birthMonth: '2', birthDay: '30' })).toContain('달력에 없는');
+  });
+  it('연도를 고르기 전에는 2월 29일을 고를 수 있다', () => {
+    expect(maxDayOfBirthMonth(0, 2, 'solar')).toBe(29);
   });
 });
