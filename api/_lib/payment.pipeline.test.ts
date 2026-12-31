@@ -267,6 +267,21 @@ describe('구매 파이프라인', () => {
       expect((await admin('POST', { op: 'issue', name: '친구' })).body.error).toBe('LIMIT_REACHED');
     });
 
+    it('OJH 쿠폰은 FREE와 따로 10장까지 발행하고, 같은 방식으로 한 번만 쓴다', async () => {
+      couponRows.splice(1, couponRows.length, ...Array.from({ length: 10 }, (_, i) => [`FREEBB${100 + i}`, '시험', '', '발행', '', '']));
+      const made: string[] = [];
+      for (let i = 1; i <= 10; i += 1) made.push((await admin('POST', { op: 'issue', name: `전달 ${i}`, prefix: 'OJH' })).body.coupon.code);
+      expect(new Set(made).size).toBe(10);
+      for (const code of made) expect(code).toMatch(/^OJH[A-HJKMNP-Z2-9]{5}$/);
+      expect((await admin('POST', { op: 'issue', name: '전달', prefix: 'OJH' })).body.error).toBe('LIMIT_REACHED');
+      expect((await admin('POST', { op: 'issue', name: '전달', prefix: 'ABC' })).body.error).toBe('UNKNOWN_PREFIX');
+      expect(couponRows).toHaveLength(21);
+      expect((await free('OJHZZZZ1')).body.error).toBe('COUPON_INVALID');
+      expect((await free(made[0].toLowerCase(), { check: true })).body).toMatchObject({ ok: true, amount: 0 });
+      expect((await free(made[0])).status).toBe(200);
+      expect((await free(made[0])).body.error).toBe('COUPON_USED');
+    });
+
     it('결제 없이 종합 묶음을 접수하고, 배치가 PDF 7개를 만들며, 두 번째는 거부한다', async () => {
       expect((await free('freeaaaa2', { check: true })).body).toMatchObject({ ok: true, amount: 0 });
       expect(h.rows).toHaveLength(1); // 확인만으로는 쓰이지 않는다

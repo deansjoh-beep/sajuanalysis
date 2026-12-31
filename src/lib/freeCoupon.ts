@@ -1,13 +1,18 @@
 /**
  * 무료 쿠폰 — 2027 신년운세 종합 묶음, 코드당 한 번 (OWNER 확정 2026-12-28).
- * 쓰레드 신년 퀴즈 정답자에게 우선 10장만 준다 (OWNER 확정 2026-12-30). 더 줄 때는 FREE_COUPON_LIMIT 를 올린다(전체 계획 100장).
+ * 종류는 두 가지다: FREE(쓰레드 신년 퀴즈, 10장 — OWNER 확정 2026-12-30), OJH(직접 전달용, 10장 — OWNER 요청 2026-12-31).
+ * 더 줄 때는 FREE_COUPON_LIMITS 를 올린다(전체 계획 100장).
  *
  * 코드는 관리자 화면에서 발행할 때 만들어 발행 대장(구글 시트 '무료쿠폰' 탭)에 적는다 — 저장소에는 두지 않는다.
  * 여기에는 형식·기간·문구만 있다. 쓸 수 있는지는 항상 서버(/api/payment/diary-free)가 정한다.
  * 첫 결제가 아니어도 쓸 수 있다. 구매자를 식별하지 않으므로 한 사람이 여러 장을 쓰는 것은 막지 못한다.
  */
 export const FREE_COUPON_UNTIL = '2027-01-31T23:59:59+09:00';
-export const FREE_COUPON_LIMIT = 10;
+/** 앞자리별 발행 한도. 앞자리 뒤에는 무작위 5자리가 붙는다. */
+export const FREE_COUPON_LIMITS = { FREE: 10, OJH: 10 } as const;
+export type FreeCouponPrefix = keyof typeof FREE_COUPON_LIMITS;
+export const FREE_COUPON_PREFIXES = Object.keys(FREE_COUPON_LIMITS) as FreeCouponPrefix[];
+export const freeCouponPrefix = (code: string): FreeCouponPrefix => (code.startsWith('OJH') ? 'OJH' : 'FREE');
 
 export type FreeCouponStatus = 'issued' | 'used' | 'cancelled' | 'expired';
 export interface FreeCouponRow {
@@ -26,8 +31,9 @@ export const freeCouponLink = (origin: string, code: string): string => `${origi
 
 export const freeCouponMessage = (origin: string, code: string): string =>
   [
-    '축하해요! 유아이 신년 퀴즈 정답자 10명 안에 드셨어요 🎉',
-    '선물로 2027 신년운세 종합 묶음 무료 쿠폰을 드려요.',
+    ...(freeCouponPrefix(code) === 'FREE'
+      ? ['축하해요! 유아이 신년 퀴즈 정답자 10명 안에 드셨어요 🎉', '선물로 2027 신년운세 종합 묶음 무료 쿠폰을 드려요.']
+      : ['2027 신년운세 종합 묶음 무료 쿠폰을 선물로 드려요 🎁']),
     '신년운세 리포트, 운세다이어리 5권, 운세캘린더까지 PDF 7개예요.',
     '',
     `쿠폰 번호: ${code}`,
@@ -50,7 +56,7 @@ export const FREE_COUPON_WRONG_PRODUCT_MESSAGE = '2027 신년운세 종합 묶�
 
 export const normalizeFreeCoupon = (raw: string): string => raw.trim().toUpperCase();
 
-/** 형식만 본다(FREE + 5자리) — 실제로 있는 코드인지는 서버가 확인한다 */
-export const looksLikeFreeCoupon = (raw: string): boolean => /^FREE[A-Z0-9]{5}$/.test(normalizeFreeCoupon(raw));
+/** 형식만 본다(FREE 또는 OJH + 5자리) — 실제로 있는 코드인지는 서버가 확인한다 */
+export const looksLikeFreeCoupon = (raw: string): boolean => /^(FREE|OJH)[A-Z0-9]{5}$/.test(normalizeFreeCoupon(raw));
 
 export const isFreeCouponExpired = (now: Date = new Date()): boolean => now.getTime() > Date.parse(FREE_COUPON_UNTIL);

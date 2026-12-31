@@ -3,7 +3,15 @@ import { inArray } from 'drizzle-orm';
 import type { Db } from '../../../db/client.js';
 import { CODE_CHARSET } from '../../../db/code.js';
 import { orders } from '../../../db/schema.js';
-import { FREE_COUPON_LIMIT, isFreeCouponExpired, normalizeFreeCoupon, type FreeCouponRow, type FreeCouponStatus } from '../../../src/lib/freeCoupon.js';
+import {
+  FREE_COUPON_LIMITS,
+  FREE_COUPON_PREFIXES,
+  freeCouponPrefix,
+  isFreeCouponExpired,
+  normalizeFreeCoupon,
+  type FreeCouponRow,
+  type FreeCouponStatus,
+} from '../../../src/lib/freeCoupon.js';
 import { couponTab, isDiarySheetConfigured, type SheetTab } from './googleSheets.js';
 import type { HandlerResult } from './handlers.js';
 import { kstNowIso } from './ledger.js';
@@ -66,29 +74,32 @@ const text = (v: unknown, max: number) => String(v ?? '').replace(/\s+/g, ' ').t
 
 /**
  * [관리자] /api/payment/free-coupons — 호출하는 쪽이 관리자 토큰을 먼저 확인한다.
- * GET 목록 / POST { op: 'issue', name, memo } / POST { op: 'cancel', code }
+ * GET 목록 / POST { op: 'issue', name, memo, prefix? } / POST { op: 'cancel', code }
  */
 export async function handleFreeCouponAdmin(method: string, rawBody: unknown, deps: { db: Db; tab?: SheetTab }): Promise<HandlerResult> {
   if (!deps.tab && !isDiarySheetConfigured()) return reject(503, 'LEDGER_NOT_CONFIGURED', '발행 대장(구글 시트)이 연결되지 않았습니다.');
   const tab = deps.tab ?? (await couponTab());
   const rows = await listCoupons(deps.db, tab);
-  if (method === 'GET') return { status: 200, body: { ok: true, coupons: view(rows), limit: FREE_COUPON_LIMIT } };
+  if (method === 'GET') return { status: 200, body: { ok: true, coupons: view(rows) } };
 
   const body = (rawBody && typeof rawBody === 'object' ? rawBody : {}) as Record<string, unknown>;
   if (body.op === 'issue') {
     const name = text(body.name, 30);
     if (!name) return reject(400, 'NAME_REQUIRED', '받는 분을 적어 주세요. 별명도 괜찮습니다.');
     if (isFreeCouponExpired()) return reject(400, 'COUPON_EXPIRED', '쿠폰 사용 기간이 끝나 더 발행할 수 없습니다.');
-    if (rows.filter((r) => r.status !== 'cancelled').length >= FREE_COUPON_LIMIT) {
-      return reject(409, 'LIMIT_REACHED', `${FREE_COUPON_LIMIT}장을 모두 발행했습니다.`);
+    const prefix = FREE_COUPON_PREFIXES.find((p) => p === (body.prefix ?? 'FREE'));
+    if (!prefix) return reject(400, 'UNKNOWN_PREFIX', '쿠폰 종류를 확인해 주세요.');
+    const limit = FREE_COUPON_LIMITS[prefix];
+    if (rows.filter((r) => r.status !== 'cancelled' && freeCouponPrefix(r.code) === prefix).length >= limit) {
+      return reject(409, 'LIMIT_REACHED', `${prefix} 쿠폰 ${limit}장을 모두 발행했습니다.`);
     }
     const taken = new Set(rows.map((r) => r.code));
     let code: string;
-    do code = `FREE${Array.from({ length: 5 }, () => CODE_CHARSET[randomInt(CODE_CHARSET.length)]).join('')}`;
+    do code = `${prefix}${Array.from({ length: 5 }, () => CODE_CHARSET[randomInt(CODE_CHARSET.length)]).join('')}`;
     while (taken.has(code));
     const coupon: FreeCouponRow = { code, name, issuedAt: kstNowIso(new Date()), memo: text(body.memo, 100), usedAt: null, status: 'issued' };
     await tab.append([code, name, coupon.issuedAt, '발행', '', coupon.memo]);
-    return { status: 200, body: { ok: true, coupon, coupons: [...view(rows), coupon], limit: FREE_COUPON_LIMIT } };
+    return { status: 200, body: { ok: true, coupon, coupons: [...view(rows), coupon] } };
   }
   if (body.op === 'cancel') {
     const row = rows.find((r) => r.code === normalizeFreeCoupon(String(body.code ?? '')));
@@ -96,7 +107,7 @@ export async function handleFreeCouponAdmin(method: string, rawBody: unknown, de
     if (row.status === 'used') return reject(409, 'COUPON_USED', '이미 사용한 쿠폰은 취소할 수 없습니다.');
     await tab.updateCells(row.rowNumber, { [COL.status]: CANCELLED });
     row.status = 'cancelled';
-    return { status: 200, body: { ok: true, coupons: view(rows), limit: FREE_COUPON_LIMIT } };
+    return { status: 200, body: { ok: true, coupons: view(rows) } };
   }
   return reject(400, 'UNKNOWN_OP', '알 수 없는 요청입니다.');
 }
