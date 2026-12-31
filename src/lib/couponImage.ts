@@ -1,9 +1,12 @@
 /** 무료 쿠폰 이미지 — 사용방법이 적힌 바탕 그림(public/coupon)의 빈칸에 쿠폰 번호만 그려 PNG 파일로 만든다. */
-const TEMPLATE = '/coupon/free-diary2027.png';
+import { freeCouponPrefix } from './freeCoupon';
+
+/** FREE 는 신년 퀴즈 축하 문구가 있는 그림, OJH 는 문구가 없는 그림 */
+const TEMPLATE = { FREE: '/coupon/free-diary2027.png', OJH: '/coupon/free-diary2027-gift.png' } as const;
 
 export async function makeCouponImage(code: string): Promise<File> {
   const img = new Image();
-  img.src = TEMPLATE;
+  img.src = TEMPLATE[freeCouponPrefix(code)];
   await img.decode();
   const canvas = document.createElement('canvas');
   canvas.width = img.naturalWidth;
