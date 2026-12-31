@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SUPPORT_EMAIL } from '../../src/constants/support';
 import { buildCodeEmail, normalizeOptionalEmail, resolveSiteUrl, sendCodeEmail } from './code-email';
 
 describe('normalizeOptionalEmail', () => {
@@ -94,6 +95,10 @@ describe('sendCodeEmail', () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('https://api.resend.com/emails');
     const body = JSON.parse(init.body);
+    // 고객이 메일에 바로 답장하거나 적힌 주소로 문의할 수 있다
+    expect(body.reply_to).toBe(SUPPORT_EMAIL);
+    expect(body.text).toContain(SUPPORT_EMAIL);
+    expect(body.html).toContain(SUPPORT_EMAIL);
     expect(body.to).toEqual(['u@example.com']);
     expect(body.from).toBe('noreply@site.test');
     expect(body.text).toContain('ABC234');

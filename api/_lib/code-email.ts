@@ -10,6 +10,7 @@
  */
 
 import { includesFortuneCalendar } from '../../src/lib/diary/products.js';
+import { MAIL_SUPPORT_LINE, SUPPORT_EMAIL } from '../../src/constants/support.js';
 
 const PRODUCT_LABELS: Record<string, string> = {
   yearly2027: '2027 신년운세 리포트',
@@ -80,6 +81,8 @@ export function buildCodeEmail(params: { code: string; product: string; siteUrl:
     '이 코드는 다음 리포트를 받으실 때도 그대로 쓰이니 이 메일을 보관해 주세요.',
     calendarNote,
     '',
+    MAIL_SUPPORT_LINE,
+    '',
     privacyNote,
   ].join('\n');
   const html = `<div style="font-family:-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#1f1f1f">
@@ -91,6 +94,7 @@ export function buildCodeEmail(params: { code: string; product: string; siteUrl:
   <p style="font-size:14px;line-height:1.6;margin:0 0 16px">‘리포트 조회’ 화면에서 위 코드를 입력하면 생성 후 72시간 동안 리포트를 다시 볼 수 있습니다. 다음 리포트를 결제하실 때 이 코드를 넣으면 할인되니 이 메일을 보관해 주세요.</p>
   <p style="font-size:14px;line-height:1.6;margin:0 0 16px">${calendarNote}</p>
   ${lookupUrl ? `<p style="margin:0 0 24px"><a href="${lookupUrl}" style="display:inline-block;background:#1f1f1f;color:#fff;text-decoration:none;font-size:14px;font-weight:bold;padding:10px 20px;border-radius:10px">리포트 조회하러 가기</a></p>` : ''}
+  <p style="font-size:14px;line-height:1.6;margin:0 0 16px">${MAIL_SUPPORT_LINE}</p>
   <p style="font-size:12px;color:#777;line-height:1.6;margin:0">${privacyNote}</p>
 </div>`;
   return { subject, text, html };
@@ -120,7 +124,7 @@ export async function sendCodeEmail(params: {
         Authorization: `Bearer ${process.env.RESEND_API_KEY!.trim()}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ from: process.env.FROM_EMAIL!.trim(), to: [to], subject, text, html }),
+      body: JSON.stringify({ from: process.env.FROM_EMAIL!.trim(), to: [to], reply_to: SUPPORT_EMAIL, subject, text, html }),
       signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) {
