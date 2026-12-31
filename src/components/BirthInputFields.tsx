@@ -146,7 +146,7 @@ export function BirthInputFields<T extends BirthDraft>({
             className="w-4 h-4 rounded border-ink-500 text-ink-900 focus:ring-ink-500"
           />
           <label htmlFor={unknownTimeId} className="text-[13px] font-medium text-ink-500">
-            생시를 몰라요
+            생시 몰라요
           </label>
         </div>
 
@@ -226,7 +226,8 @@ export function userDataToBirthStrings(u: UserData): { dateStr: string; timeStr:
   const p = (s: string) => s.padStart(2, '0');
   return {
     dateStr: `${u.birthYear}-${p(u.birthMonth)}-${p(u.birthDay)}`,
-    timeStr: `${p(u.birthHour)}:${p(u.birthMinute)}`,
+    // 시각을 모르면 정오 기준 — 빈칸이 00:00 으로 읽혀 날짜 기둥이 밀리지 않게 한다.
+    timeStr: u.unknownTime ? '12:00' : `${p(u.birthHour)}:${p(u.birthMinute)}`,
   };
 }
 

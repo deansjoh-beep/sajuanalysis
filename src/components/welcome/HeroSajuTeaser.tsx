@@ -11,7 +11,7 @@ import { isRetryableModelError } from '../../lib/modelUtils';
 import { parseReport, type ParsedReport } from '../manse/reportSectionUtils';
 import { selectCoreHook, formatHookPct, type CoreHook } from '../../lib/hookEngine';
 import { buildMyeongsikFromBirth, type MyeongsikParams } from '../../lib/buildMyeongsik';
-import { isValidBirthDate, maxDayOfBirthMonth } from '../../utils/birthDate';
+import { birthInputError, maxDayOfBirthMonth } from '../../utils/birthDate';
 import { computeLifeIndices, summarizeLifeIndexPeaks } from '../../lib/analysis/lifeIndex';
 import { ReportAccordion } from './ReportAccordion';
 import { BirthTimeQuiz } from '../BirthTimeQuiz';
@@ -93,8 +93,9 @@ export function HeroSajuTeaser({ currentSeoulYear, initialBirth, onSubmitted, on
 
   const handleSubmit = () => {
     setError(null);
-    if (!isValidBirthDate(Number(input.birthYear), Number(input.birthMonth), Number(input.birthDay), input.calendarType)) {
-      setError('존재하지 않는 날짜입니다. 생년월일을 확인해 주세요.');
+    const birthError = birthInputError(input);
+    if (birthError) {
+      setError(birthError);
       return;
     }
     let built: TeaserSummary;
@@ -258,16 +259,19 @@ export function HeroSajuTeaser({ currentSeoulYear, initialBirth, onSubmitted, on
 
             <div className="grid grid-cols-3 gap-2">
               <select value={input.birthYear} onChange={(e) => set('birthYear', e.target.value)} className={FIELD} aria-label="년도">
+                <option value="" disabled>태어난 해</option>
                 {Array.from({ length: 100 }, (_, i) => currentSeoulYear - i).map((y) => (
                   <option key={y} value={y}>{y}년</option>
                 ))}
               </select>
               <select value={input.birthMonth} onChange={(e) => set('birthMonth', e.target.value)} className={FIELD} aria-label="월">
+                <option value="" disabled>월</option>
                 {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                   <option key={m} value={m}>{m}월</option>
                 ))}
               </select>
               <select value={input.birthDay} onChange={(e) => set('birthDay', e.target.value)} className={FIELD} aria-label="일">
+                <option value="" disabled>일</option>
                 {Array.from({ length: maxDay }, (_, i) => i + 1).map((d) => (
                   <option key={d} value={d}>{d}일</option>
                 ))}
@@ -282,6 +286,7 @@ export function HeroSajuTeaser({ currentSeoulYear, initialBirth, onSubmitted, on
                 className={`${FIELD} flex-1 disabled:opacity-40`}
                 aria-label="태어난 시"
               >
+                <option value="" disabled>태어난 시</option>
                 {Array.from({ length: 24 }, (_, i) => i).map((h) => (
                   <option key={h} value={h}>{h}시</option>
                 ))}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { loadTossPayments, ANONYMOUS } from '@tosspayments/tosspayments-sdk';
 import { TAB_TRANSITION } from '../../constants/styles';
@@ -6,10 +6,13 @@ import { PaperBackground } from '../welcome/PaperBackground';
 import { AGE_REQUIRED, AgeConfirm } from '../AgeConfirm';
 import { BirthInputFields, userDataToBirthForm } from '../BirthInputFields';
 import { buildMyeongsikFromBirth, type MyeongsikParams } from '../../lib/buildMyeongsik';
-import { isValidBirthDate } from '../../utils/birthDate';
+import { BirthConfirm } from '../BirthConfirm';
+import { PaymentErrorCard } from '../PaymentErrorCard';
+import { birthInputError } from '../../utils/birthDate';
+import { ConfirmError, retryAfterConfirmFailure, type PaymentRetry } from '../../lib/paymentRetry';
+import { clearPurchaseDraft, draftFields, markDraftResume, saveDraftFields, takeDraftResume } from '../../lib/purchaseDraft';
 import type { UserData } from '../../types/app';
 import { PRODUCT_ACCESS } from '@/db/productAccess';
-import { KO } from '../../lib/diary/sajucal';
 import { COUPON_EXPIRED_MESSAGE, COUPON_INVALID_MESSAGE, couponPercent, couponPrice, isPartnerCoupon, PARTNER_COUPON } from '../../lib/partnerCoupon';
 import { FREE_COUPON_WRONG_PRODUCT_MESSAGE, looksLikeFreeCoupon, normalizeFreeCoupon } from '../../lib/freeCoupon';
 import { priceDisplay } from '../../lib/diary/pricing';
@@ -99,10 +102,29 @@ const COPY: Record<FortuneKind, { subtitle: string; items: string[]; files: stri
 interface DiaryPending {
   diary: DiaryFormFields;
   myeongsik: MyeongsikParams;
+  /** 적용한 할인 쿠폰 — 결제를 다시 할 때 되살린다. */
+  coupon?: string;
 }
 
-/** 간지 한 기둥의 한글 읽기 — '庚午' → '경오' */
-const hangulReading = (gz: string) => [...gz].map((c) => KO[c] ?? c).join('');
+/** 처리방침을 보고 와도 유지하는 입력 내용 */
+interface DiaryDraft {
+  name: string;
+  phone: string;
+  email: string;
+  agree: boolean;
+  age14: boolean;
+  couponInput: string;
+  coupon: string | null;
+}
+
+function readPending(kind: FortuneKind): DiaryPending | null {
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY(kind));
+    return raw ? (JSON.parse(raw) as DiaryPending) : null;
+  } catch {
+    return null;
+  }
+}
 
 type Step = 'intro' | 'form' | 'confirm' | 'confirming' | 'done' | 'error' | 'info' | 'infoDone';
 
@@ -127,30 +149,47 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
   const [step, setStep] = useState<Step>('intro');
   // 가격은 날짜로 정해진다(출시 기념가 → 정가) — 화면 단계가 바뀔 때마다 다시 계산해 자정 경계를 넘겨도 맞게 보인다.
   const price = useMemo(() => priceDisplay(product.schedule), [step, product]);
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
-  const [agree, setAgree] = useState(false);
-  const [age14, setAge14] = useState(false);
+  const [draft] = useState(() => draftFields<DiaryDraft>(kind));
+  const [name, setName] = useState(draft.name ?? '');
+  const [phone, setPhone] = useState(draft.phone ?? '');
+  const [email, setEmail] = useState(draft.email ?? '');
+  const [agree, setAgree] = useState(draft.agree ?? false);
+  const [age14, setAge14] = useState(draft.age14 ?? false);
   const [ageMissing, setAgeMissing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 오류 화면 — 문의에 쓸 주문번호, 다음 행동, 승인 재확인에 쓸 결제 정보
+  const [failedOrder, setFailedOrder] = useState<string | null>(null);
+  const [retry, setRetry] = useState<PaymentRetry | null>(null);
+  const [payReturn, setPayReturn] = useState<{ paymentKey: string; orderId: string; amount: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ code: string; emailSent: boolean } | null>(null);
   const [infoCode, setInfoCode] = useState('');
-  const [couponInput, setCouponInput] = useState('');
-  const [coupon, setCoupon] = useState<string | null>(null);
+  const [couponInput, setCouponInput] = useState(draft.couponInput ?? '');
+  const [coupon, setCoupon] = useState<string | null>(draft.coupon ?? null);
   const [couponNotice, setCouponNotice] = useState<string | null>(null);
   const [couponBusy, setCouponBusy] = useState(false);
   const isFree = coupon !== null && looksLikeFreeCoupon(coupon);
 
   const fields = useMemo(() => toDiaryFields(userData, name, phone, email), [userData, name, phone, email]);
   const myeongsik = useMemo(() => {
+    if (birthInputError(userData)) return null;
     try {
       return buildMyeongsikFromBirth(userDataToBirthForm(userData));
     } catch {
       return null;
     }
   }, [userData]);
+
+  useEffect(() => {
+    if (step === 'done') clearPurchaseDraft(kind);
+    else saveDraftFields(kind, { name, phone, email, agree, age14, couponInput, coupon } satisfies DiaryDraft);
+  }, [step, kind, name, phone, email, agree, age14, couponInput, coupon]);
+
+  // 단계가 바뀌면 맨 위부터 보인다 — 긴 입력 화면 아래에 머물면 사주 확인 카드를 못 보고 결제하게 된다.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0 });
+  }, [step]);
 
   const cleanUrl = () => window.history.replaceState({}, '', product.path);
 
@@ -171,26 +210,31 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
     if (flag === 'fail') {
       setStep('error');
       setError(params.get('message') || '결제가 취소되었거나 실패했어요.');
+      setFailedOrder(params.get('orderId'));
+      setRetry(readPending(kind) ? 'pay' : null);
       cleanUrl();
       return;
     }
     const paymentKey = params.get('paymentKey');
     const orderId = params.get('orderId');
     const amount = params.get('amount');
-    if (flag === 'return' && paymentKey && orderId && amount) void confirmReturn(paymentKey, orderId, Number(amount));
+    if (flag === 'return' && paymentKey && orderId && amount) {
+      void confirmReturn(paymentKey, orderId, Number(amount));
+      return;
+    }
+    // 처리방침을 보고 돌아온 경우 — 입력하던 단계에서 이어 간다
+    if (takeDraftResume(kind)) setStep('form');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const confirmReturn = async (paymentKey: string, orderId: string, amount: number) => {
     setStep('confirming');
-    let pending: DiaryPending | null = null;
-    try {
-      const raw = sessionStorage.getItem(SESSION_KEY(kind));
-      if (raw) pending = JSON.parse(raw) as DiaryPending;
-    } catch {
-      pending = null;
-    }
+    setError(null);
+    setFailedOrder(orderId);
+    setPayReturn({ paymentKey, orderId, amount });
+    const pending = readPending(kind);
     if (!pending) {
+      setRetry(null);
       setStep('error');
       setError('주문 정보를 찾을 수 없어요. 결제가 끝났다면 결제 확인 메일을 확인하시고, 문제가 있으면 문의해 주세요.');
       cleanUrl();
@@ -203,24 +247,53 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
         body: JSON.stringify({ paymentKey, orderId, amount, diary: pending.diary, myeongsik: pending.myeongsik, source: visitSource() }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data?.message || '결제 승인에 실패했어요.');
+      if (!res.ok) throw new ConfirmError(data?.message || '결제 승인에 실패했어요.', retryAfterConfirmFailure(res.status, data?.error));
       // 개인정보가 담긴 임시 보관분은 승인 즉시 지운다.
       sessionStorage.removeItem(SESSION_KEY(kind));
       cleanUrl();
       setDone({ code: data.code, emailSent: Boolean(data.emailSent || data.alreadyProcessed) });
       setStep('done');
     } catch (e) {
+      const next = e instanceof ConfirmError ? e.retry : 'confirm';
       setStep('error');
-      setError(e instanceof Error ? e.message : '결제 승인에 실패했어요.');
-      cleanUrl();
+      setRetry(next);
+      setError(e instanceof ConfirmError ? e.message : '인터넷 연결이 끊겨 결제 결과를 받지 못했어요.');
+      // 승인 여부가 불확실하면 주소를 남겨 새로고침으로도 다시 확인할 수 있게 한다.
+      if (next === 'pay') cleanUrl();
     }
   };
 
+  /** 결제창에서 돌아온 뒤 다시 결제 — 결제 전에 적은 내용을 되살려 확인 단계로 간다. */
+  const backToPay = () => {
+    const pending = readPending(kind);
+    setError(null);
+    if (!pending) {
+      setStep('intro');
+      return;
+    }
+    const d = pending.diary;
+    setName(d.name);
+    setPhone(d.phone);
+    setEmail(d.email);
+    setAgree(true); // 동의와 나이 확인을 해야만 결제창으로 넘어갈 수 있었다
+    setAge14(true);
+    setCoupon(pending.coupon ?? null);
+    // 보관된 생년월일이 결제 때와 다르면(저장이 막힌 브라우저 등) 입력 단계부터 다시 확인한다.
+    const now = toDiaryFields(userData, d.name, d.phone, d.email);
+    setStep(myeongsik && JSON.stringify(now) === JSON.stringify(d) ? 'confirm' : 'form');
+  };
+
+  const openPrivacy = onOpenPrivacy
+    ? () => {
+        markDraftResume(kind, step);
+        onOpenPrivacy();
+      }
+    : undefined;
+
   const formError = (): string | null => {
     if (!fields.name) return '이름을 입력해 주세요.';
-    if (!isValidBirthDate(Number(userData.birthYear), Number(userData.birthMonth), Number(userData.birthDay), userData.calendarType)) {
-      return '존재하지 않는 날짜예요. 생년월일을 확인해 주세요.';
-    }
+    const birthError = birthInputError(userData);
+    if (birthError) return birthError;
     if (!PHONE_RE.test(fields.phone)) return '휴대폰 번호를 확인해 주세요.';
     if (!EMAIL_RE.test(fields.email)) return '이메일 주소를 확인해 주세요.';
     if (!agree) return '개인정보 수집·이용에 동의해 주세요.';
@@ -293,7 +366,7 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
     if (!clientKey || !myeongsik || busy) return;
     setError(null);
     setBusy(true);
-    const pending: DiaryPending = { diary: fields, myeongsik };
+    const pending: DiaryPending = { diary: fields, myeongsik, ...(coupon ? { coupon } : {}) };
     sessionStorage.setItem(SESSION_KEY(kind), JSON.stringify(pending));
     trackCharacter('pay', kind === 'DRY' ? DIARY_SOLO_SKU : product.dbProduct);
     try {
@@ -327,12 +400,14 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
 
   const submitInfo = async () => {
     if (busy) return;
-    if (!age14) {
-      setAgeMissing(true);
+    const birthError = birthInputError(userData);
+    if (birthError) {
+      setError(birthError);
       return;
     }
-    if (!isValidBirthDate(Number(userData.birthYear), Number(userData.birthMonth), Number(userData.birthDay), userData.calendarType)) {
-      setError('존재하지 않는 날짜예요. 생년월일을 확인해 주세요.');
+    if (!age14) {
+      setError(null);
+      setAgeMissing(true);
       return;
     }
     if (!myeongsik) {
@@ -359,8 +434,8 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
     }
   };
 
-  const privacyLink = onOpenPrivacy ? (
-    <button type="button" onClick={onOpenPrivacy} className="underline underline-offset-2 hover:text-ink-900">
+  const privacyLink = openPrivacy ? (
+    <button type="button" onClick={openPrivacy} className="underline underline-offset-2 hover:text-ink-900">
       개인정보 처리방침
     </button>
   ) : (
@@ -369,6 +444,7 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
 
   return (
     <motion.div
+      ref={scrollRef}
       key={kind}
       initial={{ opacity: 0, x: 20 }}
       animate={{ opacity: 1, x: 0 }}
@@ -525,27 +601,7 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
           {/* 3) 명식 확인 → 결제 */}
           {step === 'confirm' && myeongsik && (
             <section className={`${PAPER_CARD} p-6 space-y-5`}>
-              <h3 className="font-serif text-[18px] font-bold text-ink-900">이 사주가 맞나요?</h3>
-              <p className="text-[14px] text-ink-700 leading-relaxed">
-                {fields.birthDate.replace(/-/g, '. ')}. ({fields.calendar}) · 태어난 시각 {fields.birthTime} ·{' '}
-                {fields.gender === '남' ? '남성' : '여성'}
-              </p>
-              <div className="grid grid-cols-4 gap-2 text-center">
-                {(
-                  [
-                    ['태어난 시', myeongsik.pillars.hour],
-                    ['태어난 날', myeongsik.pillars.day],
-                    ['태어난 달', myeongsik.pillars.month],
-                    ['태어난 해', myeongsik.pillars.year],
-                  ] as Array<[string, string | null]>
-                ).map(([label, gz]) => (
-                  <div key={label} className="rounded-xl border border-ink-300/40 px-2 py-3 space-y-1">
-                    <p className="text-[12px] text-ink-500">{label}</p>
-                    <p className="font-serif text-[18px] font-bold text-ink-900">{gz ?? '—'}</p>
-                    <p className="text-[12px] text-ink-500">{gz ? hangulReading(gz) : '모름'}</p>
-                  </div>
-                ))}
-              </div>
+              <BirthConfirm userData={userData} myeongsik={myeongsik} />
               <p className="text-[12px] text-ink-500 leading-relaxed">
                 만세력으로 계산한 네 기둥이에요. 생년월일이나 시각이 다르면 ‘다시 입력’을 눌러 고쳐 주세요. 결제 뒤
                 입력 정보가 잘못된 것을 아시면 1회에 한해 무료로 다시 만들어 드려요.
@@ -671,18 +727,20 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
           )}
 
           {step === 'error' && (
-            <section className={`${PAPER_CARD} p-6 space-y-3`}>
-              <p className="text-[14px] text-red-600">{error}</p>
-              <button
-                onClick={() => {
-                  setError(null);
-                  setStep('intro');
-                }}
-                className="px-4 py-2 rounded-xl border border-ink-300/40 text-ink-700 text-[13px] font-bold"
-              >
-                처음으로
-              </button>
-            </section>
+            <PaymentErrorCard
+              message={error}
+              orderNo={failedOrder}
+              retry={retry}
+              onRetry={() => {
+                if (retry === 'confirm' && payReturn) void confirmReturn(payReturn.paymentKey, payReturn.orderId, payReturn.amount);
+                else backToPay();
+              }}
+              onHome={() => {
+                cleanUrl();
+                setError(null);
+                setStep('intro');
+              }}
+            />
           )}
         </div>
       </div>

@@ -21,6 +21,8 @@ interface GuideTabContentProps {
   setGuideSubPage: React.Dispatch<
     React.SetStateAction<'main' | 'privacy' | 'terms' | 'refund' | 'about' | 'contact' | 'taekil'>
   >;
+  /** 구매 도중 처리방침을 열었을 때만 있다 — 입력하던 구매 화면으로 돌아간다 */
+  onReturnToPurchase?: () => void;
   guideAboutContent?: string;
   guideTermsContent?: string;
   guidePrivacyContent?: string;
@@ -159,6 +161,7 @@ export const GuideTabContent: React.FC<GuideTabContentProps> = ({
   tabTransition,
   guideSubPage,
   setGuideSubPage,
+  onReturnToPurchase,
   guideAboutContent,
   guideTermsContent,
   guidePrivacyContent,
@@ -179,11 +182,11 @@ export const GuideTabContent: React.FC<GuideTabContentProps> = ({
       <div className="relative max-w-5xl mx-auto px-4 py-16 md:py-24 space-y-20 md:space-y-28">
         {guideSubPage !== 'main' && (
           <button
-            onClick={() => setGuideSubPage('main')}
+            onClick={onReturnToPurchase ?? (() => setGuideSubPage('main'))}
             className="inline-flex items-center gap-2 text-[13px] font-bold text-ink-500 hover:text-ink-900 transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
-            가이드 메인으로 돌아가기
+            {onReturnToPurchase ? '입력하던 구매 화면으로 돌아가기' : '가이드 메인으로 돌아가기'}
           </button>
         )}
 

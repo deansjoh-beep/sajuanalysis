@@ -19,7 +19,7 @@ import { AgeConfirm } from '../AgeConfirm';
 import { CompatInputFields, type CompatPartnerForm } from '../CompatInputFields';
 import { EMPTY_PARTNER, birthSummary, partnerProblem, partnerToAsk } from '../../lib/compatForm';
 import { DEFAULT_USER_DATA, type UserData } from '../../types/app';
-import { isValidBirthDate } from '../../utils/birthDate';
+import { birthInputError } from '../../utils/birthDate';
 import { getSeoulTodayParts } from '../../lib/seoulDateGanji';
 import type { ReviewSource } from '../ReviewModal';
 import { DiaryStatusCard } from '../diary/DiaryStatusCard';
@@ -217,12 +217,14 @@ function GiftRedeemForm({ code, onRedeemed }: { code: string; onRedeemed: (birth
   const [ageMissing, setAgeMissing] = useState(false);
 
   const submit = async () => {
-    if (!age14) {
-      setAgeMissing(true);
+    const birthError = birthInputError(birth);
+    if (birthError) {
+      setError(birthError);
       return;
     }
-    if (!isValidBirthDate(Number(birth.birthYear), Number(birth.birthMonth), Number(birth.birthDay), birth.calendarType)) {
-      setError('존재하지 않는 날짜입니다. 생년월일을 확인해 주세요.');
+    if (!age14) {
+      setError(null);
+      setAgeMissing(true);
       return;
     }
     // 등록은 되돌릴 수 없으므로(코드당 1회) 선택값을 한 번 확인받는다 — 셀렉트 폼은 기본값 그대로 제출될 수 있다.
@@ -278,19 +280,22 @@ function GiftRedeemForm({ code, onRedeemed }: { code: string; onRedeemed: (birth
   );
 }
 
-// ─── 미생성 주문 복구 폼 (결제 후 생성 중 이탈 복구) ─────────────────────────
+// ─── 리포트 다시 만들기 폼 (생성 중 이탈 복구 · 72시간 만료 뒤 재생성) ─────────
 
 /**
  * status='paid'인데 리포트가 없는 주문 — 결제 확정 직후 브라우저 이탈 등으로 생성이
  * 완료되지 못한 경우다. 서버에 생년월일 원문이 없으므로(개인정보 무저장) 재입력을 받아
  * 등록된 명식(간지)과 일치하는지 검증한 뒤, 추가 결제 없이 생성을 다시 시작한다.
+ * expired: 72시간이 지나 본문이 파기된 주문 — 같은 절차로 고객이 직접 다시 만든다.
  */
 function RecoverGenerationForm({
   order,
+  expired = false,
   storedMyeongsik,
   onVerified,
 }: {
-  order: LookupOrder;
+  order: { product: string };
+  expired?: boolean;
   storedMyeongsik: MyeongsikParams;
   onVerified: (birth: BirthFormInput, ask?: ReportAskInput) => void;
 }) {
@@ -301,8 +306,9 @@ function RecoverGenerationForm({
   const [error, setError] = useState<string | null>(null);
 
   const submit = () => {
-    if (!isValidBirthDate(Number(birth.birthYear), Number(birth.birthMonth), Number(birth.birthDay), birth.calendarType)) {
-      setError('존재하지 않는 날짜입니다. 생년월일을 확인해 주세요.');
+    const birthError = birthInputError(birth);
+    if (birthError) {
+      setError(birthError);
       return;
     }
     setError(null);
@@ -334,11 +340,13 @@ function RecoverGenerationForm({
   return (
     <section className={`${PAPER_CARD} p-6 space-y-4`}>
       <h3 className="font-serif text-[18px] font-bold text-ink-900">
-        {PRODUCT_LABEL[order.product] ?? order.product} — 리포트가 아직 생성되지 않았습니다
+        {PRODUCT_LABEL[order.product] ?? order.product} — {expired ? '다시 만들기' : '리포트가 아직 생성되지 않았습니다'}
       </h3>
       <p className="text-[14px] text-ink-500 leading-relaxed">
-        결제는 정상 완료되었지만, 생성 도중 창이 닫히는 등의 이유로 리포트가 만들어지지 않았습니다.
-        추가 결제 없이 지금 바로 생성할 수 있습니다. 개인정보를 저장하지 않는 원칙 때문에 생년월일을
+        {expired
+          ? '추가 결제 없이 새로 만들어 드립니다. 새로 쓰는 글이라 전에 보신 내용과 표현이 조금 다를 수 있고, 다시 72시간 동안 볼 수 있습니다. '
+          : '결제는 정상 완료되었지만, 생성 도중 창이 닫히는 등의 이유로 리포트가 만들어지지 않았습니다. 추가 결제 없이 지금 바로 생성할 수 있습니다. '}
+        개인정보를 저장하지 않는 원칙 때문에 생년월일을
         한 번 더 입력해 주세요. 등록된 명식과 일치하는지 확인한 뒤 생성이 시작됩니다.
       </p>
       {isCompat && <p className="text-[14px] font-bold text-ink-900">내 생년월일시</p>}
@@ -353,7 +361,7 @@ function RecoverGenerationForm({
         onClick={submit}
         className="px-5 py-2.5 rounded-xl bg-ink-900 text-paper-50 text-[14px] font-bold"
       >
-        확인하고 리포트 생성하기
+        {expired ? '확인하고 다시 만들기' : '확인하고 리포트 생성하기'}
       </button>
     </section>
   );
@@ -535,6 +543,8 @@ export default function CodeLookupTab({
   const [saveBusy, setSaveBusy] = useState(false);
   // 리딤/복구 직후 생성 대기 상태 — 생년월일이 메모리에 있는 세션에서만 유효.
   const [pendingGen, setPendingGen] = useState<{ birth: BirthFormInput; ask?: ReportAskInput; orderId: string; product: ProductType; autoStart?: boolean } | null>(null);
+  // 만료된 리포트 중 고객이 다시 만들기로 고른 주문
+  const [regenOrderId, setRegenOrderId] = useState<string | null>(null);
   // 생성 직후 자동 진입(initialCode) 시 조회가 끝나면 리포트 섹션으로 바로 스크롤한다.
   // 뷰포트가 페이지 상단(코드 입력·명식 카드)에 머물면 리포트가 안 보여 "한 번 더 눌러야
   // 나온다"로 느껴지기 때문. 수동 조회에는 적용하지 않는다.
@@ -547,6 +557,7 @@ export default function CodeLookupTab({
     setLoading(true);
     setError(null);
     setResult(null);
+    setRegenOrderId(null);
     try {
       const res = await fetch(`/api/code?code=${encodeURIComponent(target)}`);
       const data = await res.json();
@@ -660,6 +671,8 @@ export default function CodeLookupTab({
       ) ?? null
     );
   }, [result]);
+
+  const regenTarget = result?.regenerable.find((r) => r.orderId === regenOrderId) ?? null;
 
   const activeReport = result?.reports[activeReportIdx] ?? null;
   // 표지(cover)·빈 섹션은 화면 열람에서 제외한다(표지는 PDF 전용).
@@ -1018,15 +1031,44 @@ export default function CodeLookupTab({
                 />
               )}
 
-              {/* 만료 → 재생성 안내 */}
-              {result.regenerable.length > 0 && (
-                <section className={`${PAPER_CARD} p-6`}>
+              {/* 만료 → 고객이 직접 무료로 다시 만들기 */}
+              {result.regenerable.length > 0 && !pendingGen && (
+                <section className={`${PAPER_CARD} p-6 space-y-3`}>
                   <p className="text-[14px] text-ink-700 leading-relaxed">
-                    {result.regenerable.map((r) => PRODUCT_LABEL[r.product] ?? r.product).join(', ')}의 열람 기간(72시간)이
-                    지나 본문이 파기되었습니다. 동일 상품은 추가 결제 없이 재생성해 드립니다. 사주 코드를 적어{' '}
-                    <a href={`mailto:${SUPPORT_EMAIL}`} className="underline">{SUPPORT_EMAIL}</a>로 요청해 주세요 ({SUPPORT_REPLY_TIME}).
+                    열람 기간(72시간)이 지나 본문이 파기된 리포트입니다. 추가 결제 없이 다시 만들 수 있습니다. 잘 되지 않으면{' '}
+                    <a href={`mailto:${SUPPORT_EMAIL}`} className="underline">{SUPPORT_EMAIL}</a>로 알려 주세요 ({SUPPORT_REPLY_TIME}).
                   </p>
+                  {result.regenerable.map((r) => (
+                    <div key={r.orderId} className="flex items-center justify-between gap-3 border-t border-ink-300/20 pt-3">
+                      <p className="text-[14px] text-ink-900">{PRODUCT_LABEL[r.product] ?? r.product}</p>
+                      {result.myeongsik && regenOrderId !== r.orderId && (
+                        <button
+                          onClick={() => setRegenOrderId(r.orderId)}
+                          className="shrink-0 px-4 py-2 rounded-xl bg-ink-900 text-paper-50 text-[14px] font-bold"
+                        >
+                          무료로 다시 만들기
+                        </button>
+                      )}
+                    </div>
+                  ))}
                 </section>
+              )}
+              {regenTarget && !pendingGen && result.myeongsik && (
+                <RecoverGenerationForm
+                  key={regenTarget.orderId}
+                  order={regenTarget}
+                  expired
+                  storedMyeongsik={result.myeongsik}
+                  onVerified={(birth, ask) =>
+                    setPendingGen({
+                      birth,
+                      ask,
+                      orderId: regenTarget.orderId,
+                      product: regenTarget.product as ProductType,
+                      autoStart: true,
+                    })
+                  }
+                />
               )}
 
               {/* 리포트 열람 */}
