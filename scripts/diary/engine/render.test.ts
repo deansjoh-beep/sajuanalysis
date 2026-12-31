@@ -136,6 +136,15 @@ describe('운세 캘린더(CAL) — 14쪽', () => {
     expect(issues[0]).toContain(`해설 누락: ${first}`);
   });
 
+  it('넘친 쪽만 촘촘하게 그리고, 나머지 쪽은 그대로 둔다', () => {
+    const plain = renderCalendarHtml(cal());
+    expect(plain).not.toContain('tight');
+    const html = renderCalendarHtml(cal(), new Set([3]));
+    expect(html.match(/<section class="page tight">/g)).toHaveLength(1);
+    expect(html.split('<section class="page tight">')[1]).toContain('2027년 1월 ');
+    expect(html.match(/<section class="page">/g)).toHaveLength(13);
+  });
+
   it('이름·글은 이스케이프하고 **굵게**만 살린다', () => {
     const html = renderCalendarHtml(cal());
     expect(html).not.toContain('<script>');
