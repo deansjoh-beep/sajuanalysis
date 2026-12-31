@@ -13,6 +13,7 @@ import { PersonalDataError, type MyeongsikParams } from '../db/schema.js';
 import { handleDiaryInfo, handleDiaryStatus } from './_lib/diary/handlers.js';
 import { handleReportCover } from './_lib/report-cover.js';
 import { handleFortuneAdmin, isFortuneAdminAction } from './_lib/diary/adminActions.js';
+import { CODE_ERROR_MESSAGE } from '../src/constants/support.js';
 
 /**
  * 사주 코드 통합 엔드포인트 (Hobby 함수 12개 한도 — 코드 생애주기 전체를 한 함수로).
@@ -276,8 +277,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (error instanceof PersonalDataError) {
       return res.status(400).json({ error: 'FORBIDDEN_PERSONAL_DATA', message: error.message });
     }
-    const message = error instanceof Error ? error.message : 'request failed';
+    // 내부 오류(DB 쿼리 원문 등)는 고객 화면에 보이지 않게 하고 상세는 서버 로그에만 남긴다.
     console.error(`[api/code:${req.method}:${action}] error:`, error);
-    return res.status(500).json({ error: 'CODE_API_FAILED', message });
+    return res.status(500).json({ error: 'CODE_API_FAILED', message: CODE_ERROR_MESSAGE });
   }
 }

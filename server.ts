@@ -54,6 +54,7 @@ import { handleReportCover } from "./api/_lib/report-cover.ts";
 import { FORTUNE_ADMIN_ACTIONS, handleFortuneAdmin } from "./api/_lib/diary/adminActions.ts";
 import { generateDailyFortuneForSaju } from "./api/_lib/dailyFortune.ts";
 import { claudeStreamAggregate } from "./api/_lib/claude-stream.ts";
+import { CODE_ERROR_MESSAGE } from "./src/constants/support.ts";
 import { getSeoulTodayYmd } from "./src/lib/seoulDateGanji.ts";
 import { initializeApp, getApps, cert, App } from "firebase-admin/app";
 import { getStorage as getAdminStorage, Storage } from 'firebase-admin/storage';
@@ -625,7 +626,7 @@ async function startServer() {
       return res.status(200).json({ ok: true });
     } catch (error: any) {
       console.error('[code:review] failed:', error);
-      return res.status(500).json({ error: 'CODE_API_FAILED', message: error?.message || 'review failed' });
+      return res.status(500).json({ error: 'CODE_API_FAILED', message: CODE_ERROR_MESSAGE });
     }
   });
 
@@ -732,7 +733,7 @@ async function startServer() {
       return res.status(200).json(result);
     } catch (error: any) {
       console.error('[code:lookup] failed:', error);
-      return res.status(500).json({ error: 'CODE_API_FAILED', message: error?.message || 'lookup failed' });
+      return res.status(500).json({ error: 'CODE_API_FAILED', message: CODE_ERROR_MESSAGE });
     }
   });
 
@@ -745,7 +746,7 @@ async function startServer() {
       return res.status(out.status).json(out.body);
     } catch (error: any) {
       console.error('[code:consult] failed:', error);
-      return res.status(500).json({ error: 'CODE_API_FAILED', message: error?.message || 'consult failed' });
+      return res.status(500).json({ error: 'CODE_API_FAILED', message: CODE_ERROR_MESSAGE });
     }
   });
 
@@ -758,7 +759,7 @@ async function startServer() {
       return res.status(out.status).json(out.body);
     } catch (error: any) {
       console.error('[code:consult-reply] failed:', error);
-      return res.status(500).json({ error: 'CODE_API_FAILED', message: error?.message || 'consult failed' });
+      return res.status(500).json({ error: 'CODE_API_FAILED', message: CODE_ERROR_MESSAGE });
     }
   });
 
@@ -792,7 +793,7 @@ async function startServer() {
         return res.status(400).json({ error: 'FORBIDDEN_PERSONAL_DATA', message: error.message });
       }
       console.error('[code:redeem] failed:', error);
-      return res.status(500).json({ error: 'CODE_API_FAILED', message: error?.message || 'redeem failed' });
+      return res.status(500).json({ error: 'CODE_API_FAILED', message: CODE_ERROR_MESSAGE });
     }
   });
 
@@ -820,7 +821,7 @@ async function startServer() {
       return res.status(200).json({ ok: true, remaining: outcome.remaining });
     } catch (error: any) {
       console.error('[code:followup] failed:', error);
-      return res.status(500).json({ error: 'CODE_API_FAILED', message: error?.message || 'followup failed' });
+      return res.status(500).json({ error: 'CODE_API_FAILED', message: CODE_ERROR_MESSAGE });
     }
   });
 
@@ -854,7 +855,7 @@ async function startServer() {
       return res.status(200).json({ ok: true });
     } catch (error: any) {
       console.error('[code:feedback] failed:', error);
-      return res.status(500).json({ error: 'CODE_API_FAILED', message: error?.message || 'feedback failed' });
+      return res.status(500).json({ error: 'CODE_API_FAILED', message: CODE_ERROR_MESSAGE });
     }
   });
 
@@ -894,7 +895,7 @@ async function startServer() {
       return res.status(200).json({ ok: true, reportId: outcome.reportId, expiresAt: outcome.expiresAt });
     } catch (error: any) {
       console.error('[code:save-report] failed:', error);
-      return res.status(500).json({ error: 'CODE_API_FAILED', message: error?.message || 'save-report failed' });
+      return res.status(500).json({ error: 'CODE_API_FAILED', message: CODE_ERROR_MESSAGE });
     }
   });
 

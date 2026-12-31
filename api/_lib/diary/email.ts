@@ -6,6 +6,7 @@
  * - 절대 throw 하지 않는다. 로그에 주소를 남기지 않는다.
  */
 import { FORTUNE_PRODUCTS, josa, type FortuneKind } from '../../../src/lib/diary/products.js';
+import { MAIL_SUPPORT_LINE, SUPPORT_EMAIL } from '../../../src/constants/support.js';
 
 export type DiaryMailKind = 'received' | 'infoRequest' | 'delivered';
 
@@ -111,7 +112,8 @@ export async function sendDiaryMail(kind: DiaryMailKind, to: string, p: DiaryMai
     if (to) console.warn('[diary-email] RESEND_API_KEY/FROM_EMAIL 미설정 — 메일 생략');
     return false;
   }
-  const { subject, lines } = buildDiaryMail(kind, p);
+  const { subject, lines: body } = buildDiaryMail(kind, p);
+  const lines = [...body, MAIL_SUPPORT_LINE];
   const text = lines.join('\n');
   const html = `<div style="font-family:-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#1f1f1f">${lines
     .map((l) => {
@@ -123,7 +125,7 @@ export async function sendDiaryMail(kind: DiaryMailKind, to: string, p: DiaryMai
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY!.trim()}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: fromAddress(), to: [to], subject, text, html }),
+      body: JSON.stringify({ from: fromAddress(), to: [to], reply_to: SUPPORT_EMAIL, subject, text, html }),
       signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) {
