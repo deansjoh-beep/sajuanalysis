@@ -86,6 +86,13 @@ table.cal td { border:0.6pt solid #ddd; vertical-align:top; padding:1mm 1.4mm; p
 .card p { max-height: 27.5mm; overflow: hidden; }
 `;
 
+/** 넘친 달력 쪽에만 덧붙이는 촘촘한 배치 — 간지를 날짜 줄로 올리고 해설 줄 간격만 좁힌다(글자 크기는 그대로). */
+const TIGHT_CSS = `
+.tight .gz { display:inline; font-size:9.5pt; margin:0 0 0 0.6mm; line-height:1; }
+.tight .nt { line-height:1.26; padding:0.4mm 0.8mm; margin-top:0.5mm; }
+.tight table.cal td { padding:0.7mm 1.1mm; }
+`;
+
 const BG: Record<string, string> = { '◎◎': '#c9e4c1', '◎': '#e1efda', '○': '#f4f0e2', '△': '#f0f0f0', '▲': '#f9e3e3', '▲▲': '#f3bcbc' };
 const RC: Record<string, string> = { '◎◎': '#2e7d32', '◎': '#2e7d32', '○': '#7a7a7a', '△': '#999', '▲': '#b0282d', '▲▲': '#b0282d' };
 const BAR_COLORS: Record<number, string> = { 5: '#2e7d32', 4: '#8fc48a', 3: '#dcc79a', 2: '#dc8b8b', 1: '#dc8b8b' };
@@ -215,7 +222,7 @@ function sundayWeeks(year: number, m: number): number[][] {
   return Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
 }
 
-function calPage(input: CalendarInput, Y: SajuYear, m: number): string {
+function calPage(input: CalendarInput, Y: SajuYear, m: number, tight = false): string {
   const { year, content: C, days: D, natal } = input;
   const j = Y.jeol[m - 1];
   const { start, mp } = newMonthPillar(Y, m);
@@ -270,7 +277,7 @@ function calPage(input: CalendarInput, Y: SajuYear, m: number): string {
   const t = ymd(j.time.date);
   const ilju = `${hg(natal.day)}일주(${natal.day}日柱)`;
   const sub = `${ilju} · ${daeun} · ${seun} · ${j.name}(${j.hanja}) ${t.m}/${t.d} ${j.time.iso.slice(11, 16)} 절입${res} · ${sipsin(natal.day[0], mp)}`;
-  return `<section class="page"><div class="ch"><div class="t1">${md(C.person.name)} ${year}년 ${m}월 ${hg(mp)}월(${mp}月)<br>일진 캘린더</div><div class="sub">${sub}</div></div>
+  return `<section class="page${tight ? ' tight' : ''}"><div class="ch"><div class="t1">${md(C.person.name)} ${year}년 ${m}월 ${hg(mp)}월(${mp}月)<br>일진 캘린더</div><div class="sub">${sub}</div></div>
  <table class="cal"><tr>${heads}</tr>${body}</table>
  <div class="legend"><span class="g">◎ 대길일</span><span style="color:#777">○ 길일</span><span style="color:#999">△ 평</span><span class="b">▲ 주의</span><span class="b">▲▲ 최대주의</span></div>
  <div class="foot">${monthFoot(C, year, D, m)}</div></section>`;
@@ -291,8 +298,9 @@ export function calendarIssues(input: CalendarInput): string[] {
   return out;
 }
 
-export function renderCalendarHtml(input: CalendarInput): string {
+/** tightPages: 촘촘하게 다시 그릴 쪽 번호(3~14 = 1~12월) — renderCalendar 가 넘친 쪽만 넘긴다 */
+export function renderCalendarHtml(input: CalendarInput, tightPages: ReadonlySet<number> = new Set()): string {
   const Y = new SajuYear(input.year, input.jeolOverride);
-  const pages = [page1(input, Y), page2(input, Y), ...Array.from({ length: 12 }, (_, i) => calPage(input, Y, i + 1))];
-  return `<html><head><meta charset="utf-8"><style>${CSS}</style></head><body>${pages.join('')}</body></html>`;
+  const pages = [page1(input, Y), page2(input, Y), ...Array.from({ length: 12 }, (_, i) => calPage(input, Y, i + 1, tightPages.has(i + 3)))];
+  return `<html><head><meta charset="utf-8"><style>${CSS}${tightPages.size ? TIGHT_CSS : ''}</style></head><body>${pages.join('')}</body></html>`;
 }

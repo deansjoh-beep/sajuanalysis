@@ -35,7 +35,11 @@ export async function renderCalendar(input: CalendarInput, browser?: Browser): P
   const own = browser ? null : await launchBrowser();
   const b = browser ?? own!;
   try {
-    const r = await htmlToPdf(b, renderCalendarHtml(input), { contentWidthMm: 273, families: ['Noto Sans CJK KR'] });
+    const opts = { contentWidthMm: 273, families: ['Noto Sans CJK KR'] };
+    let r = await htmlToPdf(b, renderCalendarHtml(input), opts);
+    // 6주짜리 달(1·5·10월 등)은 해설이 길면 넘친다 — 넘친 달력 쪽만 촘촘하게 한 번 더 그린다. 그래도 넘치면 issues 로 남는다.
+    const over = r.issues.map((x) => Number(/^(\d+)쪽: 글이 쪽 높이를 넘쳐요$/.exec(x)?.[1])).filter((n) => n >= 3);
+    if (over.length) r = await htmlToPdf(b, renderCalendarHtml(input, new Set(over)), opts);
     return { files: { calendar: r.pdf }, issues: [...calendarIssues(input), ...r.issues.map((x) => `calendar ${x}`)] };
   } finally {
     await own?.close();
