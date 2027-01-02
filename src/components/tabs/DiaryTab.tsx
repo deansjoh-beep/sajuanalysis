@@ -4,6 +4,8 @@ import { loadTossPayments, ANONYMOUS } from '@tosspayments/tosspayments-sdk';
 import { TAB_TRANSITION } from '../../constants/styles';
 import { PaperBackground } from '../welcome/PaperBackground';
 import { AGE_REQUIRED, AgeConfirm } from '../AgeConfirm';
+import { DiaryStatusCard } from '../diary/DiaryStatusCard';
+import { DELIVERY_TIME_NOTE } from '../../lib/diary/timing';
 import { BirthInputFields, userDataToBirthForm } from '../BirthInputFields';
 import { buildMyeongsikFromBirth, type MyeongsikParams } from '../../lib/buildMyeongsik';
 import { isValidBirthDate } from '../../utils/birthDate';
@@ -42,7 +44,7 @@ export const refundPolicy = (kind: FortuneKind) => [
     title: kind === 'CAL' ? '[PDF 운세캘린더]' : kind === 'DRY' ? '[PDF 운세다이어리]' : '[PDF 신년운세 종합 묶음]',
     lines: [
       '고객님의 생년월일시로 개별 제작되는 디지털 상품입니다.',
-      `결제 당일 밤 9시 ${FORTUNE_PRODUCTS[kind].noun} 제작이 시작된 뒤에는 전자상거래법 제17조 제2항에 따라 청약철회가 제한됩니다.`,
+      `결제가 끝나면 바로 ${FORTUNE_PRODUCTS[kind].noun} 제작이 시작되며, 제작이 시작된 뒤에는 전자상거래법 제17조 제2항에 따라 청약철회가 제한됩니다.`,
       '제작 시작 전에는 전액 환불해 드립니다. 파일이 열리지 않거나 내용에 오류가 있으면 다시 만들어 드립니다.',
     ],
   },
@@ -131,6 +133,8 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [agree, setAgree] = useState(false);
+  const [refundAgree, setRefundAgree] = useState(false);
+  const [refundMissing, setRefundMissing] = useState(false);
   const [age14, setAge14] = useState(false);
   const [ageMissing, setAgeMissing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -290,6 +294,10 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
   };
 
   const requestPay = async () => {
+    if (!refundAgree) {
+      setRefundMissing(true);
+      return;
+    }
     if (!clientKey || !myeongsik || busy) return;
     setError(null);
     setBusy(true);
@@ -417,9 +425,8 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
               <section className={`${PAPER_CARD} p-6 space-y-3`}>
                 <h3 className="font-serif text-[18px] font-bold text-ink-900">받으시는 때</h3>
                 <p className="text-[14px] text-ink-700 leading-relaxed">
-                  매일 밤 9시까지 결제하신 주문은 그날 밤에 만들어, 다음 날 아침까지 메일로 보내 드려요. 밤 9시
-                  이후 결제분은 다음 날 밤에 만들어요. 진행 상황은 결제 뒤 받으시는 사주 코드로 ‘리포트 조회’에서
-                  언제든 볼 수 있어요.
+                  결제가 끝나면 바로 만들기 시작해요. {DELIVERY_TIME_NOTE} 완성되면 메일로 알려 드리고, 메일을 기다리지
+                  않아도 사주 코드로 ‘리포트 조회’에서 바로 내려받으실 수 있어요.
                 </p>
                 <p className="text-[12px] text-ink-500 leading-relaxed">
                   완성된 PDF 파일은 90일 동안 보관된 뒤 자동으로 지워져요. 그 전에 내려받아 두세요.
@@ -581,8 +588,17 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
                   <p className="text-[12px] text-ink-500 leading-relaxed border-t border-ink-300/20 pt-3">
                     {isFree
                       ? '무료 쿠폰 주문은 결제 금액이 없어요. 위 정보가 맞는지 한 번 더 확인해 주세요.'
-                      : '결제 당일 밤 9시 제작이 시작된 뒤에는 전자상거래법 제17조 제2항에 따라 청약철회가 제한돼요. 제작 시작 전에는 전액 환불해 드려요. 결제하시면 위 취소·환불 규정에 동의한 것으로 봐요.'}
+                      : '고객님의 사주로 하나씩 만드는 상품이라 결제가 끝나면 바로 제작이 시작되고, 시작된 뒤에는 전자상거래법 제17조 제2항에 따라 청약철회(환불)가 제한돼요. 파일이 열리지 않거나 내용에 오류가 있으면 다시 만들어 드려요.'}
                   </p>
+                  {!isFree && (
+                    <label className="flex items-start gap-2 min-h-[44px] py-2 text-[14px] text-ink-900 leading-relaxed">
+                      <input type="checkbox" className="mt-1 w-4 h-4 shrink-0" checked={refundAgree} onChange={(e) => setRefundAgree(e.target.checked)} />
+                      결제 후 바로 제작이 시작되어 환불이 제한되는 것에 동의해요. (필수)
+                    </label>
+                  )}
+                  {refundMissing && !refundAgree && !isFree && (
+                    <p role="alert" className="text-[12px] text-red-600">환불 제한 안내에 동의해 주세요.</p>
+                  )}
                   <button
                     onClick={() => void (isFree ? orderFree() : requestPay())}
                     disabled={busy || couponBusy}
@@ -609,8 +625,7 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
             <section className={`${PAPER_CARD} p-6 space-y-4`}>
               <h3 className="font-serif text-[18px] font-bold text-ink-900">주문이 접수됐어요</h3>
               <p className="text-[14px] text-ink-700 leading-relaxed">
-                매일 밤 9시(화·목은 11시)에 만들기 시작해요. 그 전에 주문하셨으면 내일 아침까지, 지나서 주문하셨으면 모레 아침까지 {josa(noun, '을', '를')} 메일로 보내 드릴게요. 아래 사주
-                코드로 ‘리포트 조회’에서 진행 상황을 볼 수 있고, {copy.doneFiles}
+                지금 바로 {josa(noun, '을', '를')} 만들기 시작해요. 아래 사주 코드로 ‘리포트 조회’에서 진행 상황을 볼 수 있고, {copy.doneFiles}
               </p>
               <div className="rounded-2xl border border-ink-300/40 bg-paper-50 px-5 py-4 text-center">
                 <p className="text-[12px] text-ink-500">사주 코드</p>
@@ -632,13 +647,17 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
             </section>
           )}
 
+          {/* 완성되면 이 화면에서 바로 내려받는다 */}
+          {step === 'done' && done && <DiaryStatusCard code={done.code} />}
+          {step === 'infoDone' && <DiaryStatusCard code={infoCode} />}
+
           {/* 정보 입력 (정보 대기 주문 — 입력 요청 메일 링크) */}
           {step === 'info' && (
             <section className={`${PAPER_CARD} p-6 space-y-5`}>
               <h3 className="font-serif text-[18px] font-bold text-ink-900">태어난 정보 입력</h3>
               <p className="text-[14px] text-ink-700 leading-relaxed">
                 사주 코드 <strong className="font-bold text-ink-900">{infoCode}</strong> 주문의 {josa(noun, '을', '를')} 만들려면 태어난
-                날짜와 시각이 필요해요. 입력해 주시면 그날 밤에 바로 만들어 드릴게요.
+                날짜와 시각이 필요해요. 입력해 주시면 바로 만들어 드릴게요.
               </p>
               <BirthInputFields value={userData} onChange={setUserData} currentSeoulYear={currentSeoulYear} />
               <AgeConfirm checked={age14} onChange={setAge14} missing={ageMissing} />
@@ -657,7 +676,7 @@ export default function DiaryTab({ userData, setUserData, currentSeoulYear, onOp
             <section className={`${PAPER_CARD} p-6 space-y-3`}>
               <h3 className="font-serif text-[18px] font-bold text-ink-900">정보가 접수됐어요</h3>
               <p className="text-[14px] text-ink-700 leading-relaxed">
-                매일 밤 9시(화·목은 11시)에 만들기 시작해요. 그 전에 주문하셨으면 내일 아침까지, 지나서 주문하셨으면 모레 아침까지 {josa(noun, '을', '를')} 메일로 보내 드릴게요.
+                지금 바로 {josa(noun, '을', '를')} 만들기 시작해요.
               </p>
               {onOpenLookup && (
                 <button

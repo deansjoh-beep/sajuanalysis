@@ -164,7 +164,8 @@ describe('안내 메일 문구', () => {
   it('운세 캘린더는 "다이어리" 자리를 "운세 캘린더"로', () => {
     const p = { name: '홍길동', code: 'CD-EFGHJK', siteUrl: 'https://yuai.kr', product: 'CAL' as const };
     expect(buildDiaryMail('received', p).subject).toBe('[유아이] 2027 운세캘린더 주문이 접수됐어요');
-    expect(buildDiaryMail('received', p).lines[1]).toBe('매일 밤 9시(화·목은 11시)에 만들기 시작해요. 완성되면 운세캘린더를 받으실 수 있게 메일로 알려 드릴게요.');
+    expect(buildDiaryMail('received', p).lines[1]).toMatch(/^지금 바로 운세캘린더를 만들기 시작해요\. 보통 10분 안에/);
+    expect(buildDiaryMail('received', p).lines[2]).toContain('https://yuai.kr/?tab=lookup#code=CD-EFGHJK');
     expect(buildDiaryMail('infoRequest', p).subject).toBe('[유아이] 운세캘린더를 만들려면 태어난 정보가 필요해요');
     expect(buildDiaryMail('infoRequest', p).link).toBe('https://yuai.kr/calendar#info=CD-EFGHJK');
     expect(buildDiaryMail('delivered', p).subject).toBe('[유아이] 홍길동님의 2027 운세캘린더가 도착했어요');
@@ -257,6 +258,10 @@ describe('승인 경로 (handleDiaryConfirm)', () => {
     expect(col('상태', 1)).toBe('접수');
     expect(col('양력음력', 1)).toBe('음력');
     expect(col('이름', 1)).toBe('홍길동'); // 기존 값 유지
+
+    const changed = Date.parse(col('상태변경일시', 1));
+    const delayedAt = async (min: number) => (await handleDiaryStatus(code, tab, new Date(changed + min * 60_000))).body.delayed;
+    expect([await delayedAt(5), await delayedAt(31)]).toEqual([false, true]); // 30분 넘으면 지연 안내
 
     const again = await handleDiaryInfo({ code, diary: FULL }, db, tab);
     expect(again.status).toBe(409);

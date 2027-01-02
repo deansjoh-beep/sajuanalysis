@@ -183,6 +183,8 @@ export interface DiaryStatusBody {
   stage?: DiaryPublicStage;
   /** 결제일(YYYY-MM-DD) */
   paidDate?: string;
+  /** 평소보다 늦어지는 중 — 30분 넘게 완성되지 않았거나 다시 만드는 중 */
+  delayed?: boolean;
   files?: Array<{ edition: string; label: string; url: string }>;
 }
 
@@ -190,7 +192,9 @@ export interface DiaryStatusBody {
  * GET /api/code/diary-status?code= — 사주 코드 페이지의 다이어리 진행 상태.
  * 개인정보(이름·생년월일·연락처)는 돌려주지 않는다. 완료면 권별 15분 서명 URL.
  */
-export async function handleDiaryStatus(code: string, tab?: SheetTab): Promise<HandlerResult> {
+const DELAYED_AFTER_MS = 30 * 60_000;
+
+export async function handleDiaryStatus(code: string, tab?: SheetTab, now = new Date()): Promise<HandlerResult> {
   if (!tab && !isDiarySheetConfigured()) {
     return { status: 503, body: { error: 'DIARY_LEDGER_NOT_CONFIGURED', message: '다이어리 주문 정보를 불러올 수 없어요.' } };
   }
@@ -201,6 +205,9 @@ export async function handleDiaryStatus(code: string, tab?: SheetTab): Promise<H
   const rawKind = row.get('상품');
   const kind: FortuneKind = isFortuneKind(rawKind) ? rawKind : 'PDF';
   const out: DiaryStatusBody = { found: true, kind, stage, paidDate: row.get('결제일시').slice(0, 10) };
+  if (stage === 'received' || stage === 'generating') {
+    out.delayed = Number(row.get('실패횟수')) > 0 || now.getTime() - Date.parse(row.get('상태변경일시')) > DELAYED_AFTER_MS;
+  }
   if (stage === 'ready') {
     try {
       out.files = await signDiaryLinks(row.get('PDF링크'));
