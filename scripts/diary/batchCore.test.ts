@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { SheetTab } from '../../api/_lib/diary/googleSheets.ts';
-import { LEDGER_COLUMNS } from '../../api/_lib/diary/ledger.ts';
+import { LEDGER_COLUMNS, Ledger } from '../../api/_lib/diary/ledger.ts';
 import type { DiaryMailParams } from '../../api/_lib/diary/email.ts';
 import { DIARY_EDITIONS } from '../../api/_lib/diary/storage.ts';
 import type { FortuneKind } from '../../src/lib/diary/products.ts';
 import {
   countPdfPages,
   EngineNotReadyError,
+  hasWork,
   qualityIssues,
   runBatch,
   summaryRows,
@@ -166,16 +167,37 @@ describe('diary-batch runBatch', () => {
     expect(mails[0].p.items).toEqual([{ product: 'PDF', code: 'AB-CDEFGH' }]);
   });
 
-  it('생성 실패 1회 → 접수로 되돌림·실패횟수 1, 2회째 → 예외', async () => {
+  it('생성 실패 → 접수로 되돌리고 10분·1시간 뒤 다시, 3회째 → 예외와 운영자 알림', async () => {
     const { tab, get } = memoryLedger([base]);
-    const failing = deps(tab, { generate: async () => { throw new Error('렌더 오류'); } }).d;
+    let t = Date.parse('2026-12-21T12:00:00Z');
+    let tries = 0;
+    const alerts: string[][] = [];
+    const failing = deps(tab, {
+      generate: async () => { tries++; throw new Error('렌더 오류'); },
+      now: () => new Date(t),
+      alertOwner: async (...a) => { alerts.push(a); },
+    }).d;
+    const due = async () => hasWork(await Ledger.load(tab), new Date(t));
     await runBatch(failing);
     expect(get(0, '상태')).toBe('접수');
     expect(get(0, '실패횟수')).toBe('1');
     expect(get(0, '메모')).toContain('렌더 오류');
+    t += 9 * 60_000;
+    expect(await due()).toBe(false);
+    await runBatch(failing);
+    expect(tries).toBe(1);
+    t += 60_000;
+    expect(await due()).toBe(true);
+    await runBatch(failing);
+    expect([tries, get(0, '상태'), alerts.length]).toEqual([2, '접수', 0]);
+    t += 59 * 60_000;
+    expect(await due()).toBe(false);
+    t += 60_000;
     const s = await runBatch(failing);
     expect(get(0, '상태')).toBe('예외');
-    expect(get(0, '실패횟수')).toBe('2');
+    expect(get(0, '실패횟수')).toBe('3');
+    expect(alerts).toEqual([['UI-20261221-0001', 'Error: 렌더 오류']]);
+    expect(await due()).toBe(false);
     expect(s.exceptions).toBe(1);
   });
 
@@ -208,6 +230,28 @@ describe('diary-batch runBatch', () => {
     expect(mails).toHaveLength(1);
   });
 
+  it('감시는 한 사람씩 만들고, 남은 주문이 있으면 할 일이 있다고 알린다', async () => {
+    const { tab, get } = memoryLedger([base, { ...calRow, 이름: '김철수' }]);
+    const { d, generateCalls } = deps(tab, { maxPeople: 1 });
+    await runBatch(d);
+    expect(generateCalls).toEqual([['PDF']]);
+    expect([get(0, '상태'), get(1, '상태')]).toEqual(['전달 완료', '접수']);
+    expect(hasWork(await Ledger.load(tab), d.now!())).toBe(true);
+    const s = await runBatch(d);
+    expect([s.delivered, s.deliveredToday]).toEqual([1, 2]);
+    expect(hasWork(await Ledger.load(tab), d.now!())).toBe(false);
+  });
+
+  it("중간에 끊겨 '생성 중'에 남은 주문은 실패 1회로 세고 10분 뒤 다시 만든다", async () => {
+    const { tab, get } = memoryLedger([{ ...base, 상태: '생성 중' }]);
+    const { d, generateCalls } = deps(tab);
+    expect(hasWork(await Ledger.load(tab), d.now!())).toBe(true);
+    await runBatch(d);
+    expect([get(0, '상태'), get(0, '실패횟수'), generateCalls.length]).toEqual(['접수', '1', 0]);
+    await runBatch({ ...d, now: () => new Date('2026-12-21T12:10:00Z') });
+    expect(get(0, '상태')).toBe('전달 완료');
+  });
+
   it('실물·알 수 없는 상품은 이 배치에서 건드리지 않는다', async () => {
     const { tab, get } = memoryLedger([{ ...base, 상품: '실물' }]);
     const { d, generateCalls } = deps(tab);
@@ -217,8 +261,9 @@ describe('diary-batch runBatch', () => {
   });
 
   it('요약 탭 행', () => {
-    const rows = summaryRows({ startedAt: 'x', delivered: 1, failed: 0, exceptions: 0, waitingInfo: 2, infoResent: 0, skippedEngineNotReady: 0, purgedFiles: 0 });
+    const rows = summaryRows({ startedAt: 'x', delivered: 1, deliveredToday: 4, failed: 0, exceptions: 0, waitingInfo: 2, infoResent: 0, skippedEngineNotReady: 0, purgedFiles: 0 });
     expect(rows[0]).toEqual(['항목', '값']);
+    expect(rows.find((r) => r[0] === '전달 완료')?.[1]).toBe('4');
     expect(rows.find((r) => r[0] === '정보 대기(전체)')?.[1]).toBe('2');
   });
 });

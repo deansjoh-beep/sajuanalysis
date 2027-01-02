@@ -6,6 +6,7 @@
  * - 절대 throw 하지 않는다. 로그에 주소를 남기지 않는다.
  */
 import { FORTUNE_PRODUCTS, josa, type FortuneKind } from '../../../src/lib/diary/products.js';
+import { DELIVERY_TIME_NOTE } from '../../../src/lib/diary/timing.js';
 import { MAIL_SUPPORT_LINE, SUPPORT_EMAIL } from '../../../src/constants/support.js';
 
 export type DiaryMailKind = 'received' | 'infoRequest' | 'delivered';
@@ -16,7 +17,7 @@ export interface DiaryMailParams {
   siteUrl: string;
   /** 접수·입력 요청 메일의 상품 — 없으면 다이어리 */
   product?: FortuneKind;
-  /** 도착 메일에 담을 상품들(같은 사람이 같은 밤에 받는 것) — 없으면 [{product, code}] */
+  /** 도착 메일에 담을 상품들(같은 사람이 한 번에 받는 것) — 없으면 [{product, code}] */
   items?: Array<{ product: FortuneKind; code: string }>;
 }
 
@@ -53,8 +54,8 @@ export function buildDiaryMail(kind: DiaryMailKind, p: DiaryMailParams): { subje
         lines: [
           `${p.name}님, 주문해 주셔서 감사해요.`,
           ...(product.kind === 'PDF' ? ['2027 신년운세, 운세다이어리, 운세캘린더를 PDF로 함께 보내 드려요.'] : []),
-          `매일 밤 9시(화·목은 11시)에 만들기 시작해요. 완성되면 ${josa(noun, '을', '를')} 받으실 수 있게 메일로 알려 드릴게요.`,
-          `진행 상황은 사주 코드 페이지에서 볼 수 있어요: ${codeLink}`,
+          `지금 바로 ${josa(noun, '을', '를')} 만들기 시작해요. ${DELIVERY_TIME_NOTE}`,
+          `완성되면 메일로도 알려 드리지만, 기다리지 않고 아래 사주 코드 페이지에서 바로 내려받으실 수 있어요: ${codeLink}`,
         ],
         link: codeLink,
       };
@@ -64,7 +65,7 @@ export function buildDiaryMail(kind: DiaryMailKind, p: DiaryMailParams): { subje
         subject: `[유아이] ${josa(noun, '을', '를')} 만들려면 태어난 정보가 필요해요`,
         lines: [
           `${p.name}님, ${josa(noun, '을', '를')} 만들려면 태어난 날짜와 시각이 필요해요.`,
-          `아래 링크에서 입력해 주시면 그날 밤에 바로 만들어 드릴게요: ${infoLink}`,
+          `아래 링크에서 입력해 주시면 바로 만들어 드릴게요: ${infoLink}`,
         ],
         link: infoLink,
       };
@@ -113,7 +114,21 @@ export async function sendDiaryMail(kind: DiaryMailKind, to: string, p: DiaryMai
     return false;
   }
   const { subject, lines: body } = buildDiaryMail(kind, p);
-  const lines = [...body, MAIL_SUPPORT_LINE];
+  return post(kind, to, subject, [...body, MAIL_SUPPORT_LINE]);
+}
+
+/** 세 번 실패해 멈춘 주문을 운영자에게 알린다 — 주문ID와 이유만(고객 정보 없음). */
+export async function sendOwnerAlert(orderId: string, reason: string): Promise<void> {
+  if (!isDiaryMailConfigured()) throw new Error('메일 미설정');
+  const sent = await post('ownerAlert', SUPPORT_EMAIL, `[유아이 운영] ${orderId} 제작이 멈췄어요`, [
+    `${orderId} 주문을 세 번 만들지 못해 멈췄어요. 고객에게는 '확인이 필요해요'로 보여요.`,
+    `이유: ${reason}`,
+    "고친 뒤 주문 대장에서 상태를 '접수'로 바꾸면 바로 다시 만들어요.",
+  ]);
+  if (!sent) throw new Error('발송 실패');
+}
+
+async function post(kind: string, to: string, subject: string, lines: string[]): Promise<boolean> {
   const text = lines.join('\n');
   const html = `<div style="font-family:-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#1f1f1f">${lines
     .map((l) => {

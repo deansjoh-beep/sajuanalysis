@@ -85,7 +85,7 @@ const countMark = (r: LedgerRow, mark: string) => r.get('메모').split(mark).le
 const oneLine = (e: unknown) => (e instanceof Error ? e.message : String(e)).replace(/\s+/g, ' ').slice(0, 120);
 
 export function infoSmsText(kind: FortuneKind, link: string): string {
-  return `[유아이] 주문하신 2027 ${FORTUNE_PRODUCTS[kind].noun} 제작에 필요한 정보가 비어 있거나 읽기 어려워요. 아래 링크에서 입력해 주시면 그날 밤 만들어 보내 드려요. ${link}`;
+  return `[유아이] 주문하신 2027 ${FORTUNE_PRODUCTS[kind].noun} 제작에 필요한 정보가 비어 있거나 읽기 어려워요. 아래 링크에서 입력해 주시면 바로 만들어 보내 드려요. ${link}`;
 }
 
 export async function runSync(deps: SyncDeps): Promise<SyncSummary> {

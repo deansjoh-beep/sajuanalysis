@@ -1,10 +1,13 @@
 /**
  * diary-batch 핵심 로직 — 의존성(대장·생성기·저장소·메일·시계)을 주입받아 테스트할 수 있게 분리했다.
  * 순서(HANDOFF_PHASE2 3-E): ① 정보 대기 재발송 ② 접수 → 생성 중 잠금 ③ 생성 ④ 자동 검사 ⑤ 업로드
- * ⑥ PDF 도착 메일 ⑦ 전달 완료. 실패하면 실패횟수 +1·메모 한 줄·접수로 되돌림, 2회째면 예외.
+ * ⑥ PDF 도착 메일 ⑦ 전달 완료. 실패하면 실패횟수 +1·메모 한 줄·접수로 되돌리고 10분·1시간 뒤 다시, 3회째면 예외 + 운영자 메일.
+ *
+ * 2027-01-02 부터 주문이 들어오는 대로 만든다(diary-batch watch). 밤 실행은 놓친 주문·입력 요청 재발송·오래된 파일 정리용.
+ * 대장을 바꾸는 실행은 잠금(runLock.ts)을 쥔 하나뿐이다.
  *
  * 상품(9절): 신년운세 종합 묶음(PDF — 신년운세 + A5 5권 + 운세 캘린더)·다이어리 단품(DRY — A5 5권)·운세 캘린더(CAL, A4 가로 정확히 14쪽). 채널(유아이·스마트스토어)과 상관없이
- * `접수` 주문을 처리한다. 같은 사람(이름·성별·생년월일·양력음력·시각·이메일)이 같은 밤에 두 상품을 받으면
+ * `접수` 주문을 처리한다. 같은 사람(이름·성별·생년월일·양력음력·시각·이메일)이 한 번에 두 상품을 기다리면
  * 생성기를 한 번만 부르고(profile·용신 판단 한 번) 도착 메일도 한 통으로 합친다.
  *
  * 로그·요약에는 주문ID만 쓴다(이름·생년월일·연락처는 남기지 않는다).
@@ -60,6 +63,10 @@ export interface BatchDeps {
   markGenerated?: (code: string, kind: FortuneKind) => Promise<void>;
   /** 90일 지난 PDF 삭제. 없으면 생략. */
   purgeOld?: () => Promise<number>;
+  /** 예외(더 시도하지 않음)가 된 주문을 운영자에게 알린다. 없으면 생략. */
+  alertOwner?: (orderId: string, reason: string) => Promise<void>;
+  /** 이번 실행에서 만들 사람 수 — 감시는 1명씩 하고 대장을 다시 읽는다. 없으면 모두. */
+  maxPeople?: number;
   siteUrl: string;
   now?: () => Date;
   log: (line: string) => void;
@@ -68,6 +75,8 @@ export interface BatchDeps {
 export interface BatchSummary {
   startedAt: string;
   delivered: number;
+  /** 오늘(한국 날짜) 전달 완료한 주문 수 — 주문마다 따로 실행되므로 하루치는 대장에서 센다 */
+  deliveredToday: number;
   failed: number;
   exceptions: number;
   waitingInfo: number;
@@ -78,7 +87,9 @@ export interface BatchSummary {
 
 const RESEND_AFTER_MS = 48 * 3_600_000;
 const RESEND_MARK = '[입력요청 재발송]';
-const MAX_FAILURES = 2;
+const MAX_FAILURES = 3;
+/** n번 실패한 주문을 다시 만들기까지 기다리는 시간 — 잠깐의 장애로 바로 예외가 되지 않게 */
+const RETRY_DELAY_MS = [0, 10 * 60_000, 60 * 60_000];
 /** 운세 캘린더는 정확히 14쪽(9절) */
 export const CALENDAR_PAGES = 14;
 
@@ -95,6 +106,20 @@ const kindOfRow = (r: LedgerRow): FortuneKind | null => {
   const v = r.get('상품');
   return isFortuneKind(v) ? v : null;
 };
+
+/** 지금 만들 주문 — 접수 상태이고 실패 뒤 기다리는 시간이 지난 것 */
+function isDue(r: LedgerRow, now: Date): boolean {
+  if (r.get('상태') !== DIARY_STATUS.received) return false;
+  const failures = Number(r.get('실패횟수')) || 0;
+  const wait = RETRY_DELAY_MS[Math.min(failures, RETRY_DELAY_MS.length - 1)];
+  const since = Date.parse(r.get('상태변경일시'));
+  return !wait || !Number.isFinite(since) || now.getTime() - since >= wait;
+}
+
+/** 감시가 할 일이 있는가 — 만들 주문 또는 지난 실행이 중간에 끊겨 '생성 중'에 남은 주문 */
+export function hasWork(ledger: Ledger, now = new Date()): boolean {
+  return ledger.all().some((r) => kindOfRow(r) && (isDue(r, now) || r.get('상태') === DIARY_STATUS.generating));
+}
 
 function jobOf(r: LedgerRow, product: FortuneKind): DiaryJob {
   return {
@@ -145,6 +170,7 @@ export async function runBatch(deps: BatchDeps): Promise<BatchSummary> {
   const summary: BatchSummary = {
     startedAt: kstNowIso(now()),
     delivered: 0,
+    deliveredToday: 0,
     failed: 0,
     exceptions: 0,
     waitingInfo: 0,
@@ -179,10 +205,16 @@ export async function runBatch(deps: BatchDeps): Promise<BatchSummary> {
     await ledger.setStatus(r, next, { 실패횟수: String(failures), 메모: withMarks(r.get('메모'), oneLine(error)) }, now());
     summary.failed++;
     deps.log(`[실패] ${r.get('주문ID')} ${failures}회째 → ${next}: ${oneLine(error)}`);
+    if (next === DIARY_STATUS.exception && deps.alertOwner) {
+      await deps.alertOwner(r.get('주문ID'), oneLine(error)).catch((e) => deps.log(`[경고] ${r.get('주문ID')} 운영자 알림 실패: ${oneLine(e)}`));
+    }
   };
 
+  // 잠금을 쥔 실행은 하나뿐이므로, 시작할 때 '생성 중'인 주문은 지난 실행이 중간에 끊긴 것이다.
+  for (const r of ledger.all().filter((x) => kindOfRow(x) && x.get('상태') === DIARY_STATUS.generating)) await fail(r, new Error('제작이 중간에 끊김'));
+
   // ②~⑦ 접수 주문 처리 — 사람 단위로 묶어 잠그고(접수 → 생성 중) 작업한다.
-  const queue = ledger.all().filter((x) => x.get('상태') === DIARY_STATUS.received);
+  const queue = ledger.all().filter((x) => isDue(x, now()));
   const groups = new Map<string, LedgerRow[]>();
   for (const r of queue) {
     if (!kindOfRow(r)) {
@@ -194,7 +226,7 @@ export async function runBatch(deps: BatchDeps): Promise<BatchSummary> {
     groups.set(key, [...(groups.get(key) ?? []), r]);
   }
 
-  for (const rows of groups.values()) {
+  for (const rows of [...groups.values()].slice(0, deps.maxPeople)) {
     for (const r of rows) await ledger.setStatus(r, DIARY_STATUS.generating, {}, now());
     const ids = rows.map((r) => r.get('주문ID')).join(', ');
     const kinds = [...new Set(rows.map((r) => kindOfRow(r)!))];
@@ -265,6 +297,8 @@ export async function runBatch(deps: BatchDeps): Promise<BatchSummary> {
     }
   }
 
+  const today = kstNowIso(now()).slice(0, 10);
+  summary.deliveredToday = ledger.all().filter((x) => x.get('상태') === DIARY_STATUS.delivered && x.get('상태변경일시').startsWith(today)).length;
   summary.waitingInfo = ledger.all().filter((x) => x.get('상태') === DIARY_STATUS.waitingInfo).length;
   summary.exceptions = ledger.all().filter((x) => x.get('상태') === DIARY_STATUS.exception).length;
   return summary;
@@ -275,7 +309,7 @@ export function summaryRows(s: BatchSummary): string[][] {
   return [
     ['항목', '값'],
     ['마지막 실행', s.startedAt],
-    ['전달 완료', String(s.delivered)],
+    ['전달 완료', String(s.deliveredToday)],
     ['생성 실패(이번 실행)', String(s.failed)],
     ['엔진 준비 전 대기', String(s.skippedEngineNotReady)],
     ['정보 대기(전체)', String(s.waitingInfo)],
