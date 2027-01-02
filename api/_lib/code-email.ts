@@ -48,13 +48,13 @@ export function resolveSiteUrl(headers: Record<string, string | string[] | undef
   return null;
 }
 
-/** 신년운세에 포함된 운세 캘린더는 밤 배치가 만들어 따로 메일로 보낸다. 그 주문은 연락처를 주문 대장에 보관한다. */
+/** 신년운세에 포함된 운세 캘린더는 노트북(diary-batch)이 만들어 따로 메일로 보낸다. 그 주문은 연락처를 주문 대장에 보관한다. */
 const keepsContact = (product: string) => includesFortuneCalendar(product);
 
 /** 상품별 일진 캘린더 안내 — 조회 화면에서 같은 코드로 내려받는 무료 부가 서비스(CodeLookupTab). */
 function iljinCalendarNote(product: string): string {
   if (includesFortuneCalendar(product)) {
-    return '함께 드리는 2027 운세 캘린더 PDF(A4 가로 14쪽)는 매일 밤 9시(화·목은 11시)에 만들기 시작합니다. 완성되면 이 주소로 메일을 보내 드리며, 같은 코드로 조회 화면에서 내려받을 수 있습니다.';
+    return '함께 드리는 2027 운세 캘린더 PDF(A4 가로 14쪽)는 지금 바로 만들기 시작합니다. 보통 10분 안에 완성되며, 메일을 기다리지 않아도 같은 코드로 조회 화면에서 바로 내려받을 수 있습니다. 완성되면 이 주소로도 알려 드립니다.';
   }
   const yearMatch = /^yearly(\d{4})$/.exec(product);
   return yearMatch

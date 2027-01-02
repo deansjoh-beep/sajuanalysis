@@ -8,6 +8,7 @@ import { buildMyeongsikFromBirth } from '../../lib/buildMyeongsik';
 import { addSavedCode } from '../../lib/memberStore';
 import { BirthInputFields, userDataToBirthForm } from '../BirthInputFields';
 import { AgeConfirm } from '../AgeConfirm';
+import { DELIVERY_TIME_NOTE_FORMAL } from '../../lib/diary/timing';
 import type { CheckoutAsk } from '../welcome/QnaHome';
 import { CompatInputFields, type CompatPartnerForm } from '../CompatInputFields';
 import { EMPTY_PARTNER, birthSummary, partnerProblem, partnerToAsk } from '../../lib/compatForm';
@@ -168,8 +169,8 @@ function CheckoutDone({
         <CodeWithCopy code={code} />
         {includesFortuneCalendar(product) && (
           <p className="text-[14px] text-ink-700 leading-relaxed">
-            함께 드리는 <strong className="font-bold text-ink-900">2027 운세캘린더 PDF</strong>는 매일 밤 9시(화·목은 11시)에
-            만들기 시작해 다음 날 아침까지 메일로 보내 드립니다. 같은 코드로 ‘리포트 조회’에서도 내려받을 수 있습니다.
+            함께 드리는 <strong className="font-bold text-ink-900">2027 운세캘린더 PDF</strong>는 지금 바로 만들기
+            시작합니다. {DELIVERY_TIME_NOTE_FORMAL} 메일을 기다리지 않아도 같은 코드로 ‘리포트 조회’에서 바로 내려받을 수 있습니다.
           </p>
         )}
         {email && (
@@ -322,7 +323,7 @@ export default function CheckoutTab({
   const [partner, setPartner] = useState<CompatPartnerForm>(initialAsk?.partner ? { ...EMPTY_PARTNER, birth: initialAsk.partner } : EMPTY_PARTNER);
   // 코드 안내 메일 수신 주소 — 선택 입력. 서버는 발송 직후 폐기(저장·로그 없음).
   const [email, setEmail] = useState('');
-  // 신년운세에 포함된 운세캘린더 — 밤에 개별 제작해 메일로 보내므로 이름·휴대폰·이메일과 동의를 받는다.
+  // 신년운세에 포함된 운세캘린더 — 리포트와 따로 개별 제작해 메일로 보내므로 이름·휴대폰·이메일과 동의를 받는다.
   const [name, setName] = useState(initialAsk ? userData.name : '');
   const [phone, setPhone] = useState('');
   const [agree, setAgree] = useState(false);
@@ -595,7 +596,7 @@ export default function CheckoutTab({
               {FREE_OPEN
                 ? '지금은 무료로 개방 중입니다. 발급되는 사주 코드로 리포트를 열람합니다.'
                 : withCalendar
-                  ? '결제 후 발급되는 사주 코드로 리포트를 열람합니다. 운세캘린더는 밤에 만들어 메일로 보내 드립니다.'
+                  ? '결제 후 발급되는 사주 코드로 리포트를 열람합니다. 운세캘린더도 바로 만들어 같은 코드로 내려받고 메일로도 받습니다.'
                   : '결제 후 발급되는 사주 코드로 리포트를 열람합니다. 코드가 유일한 열쇠입니다.'}
             </p>
           </header>
@@ -764,8 +765,8 @@ export default function CheckoutTab({
               {withCalendar && (
                 <>
                   <p className="text-[14px] text-ink-700 leading-relaxed">
-                    리포트와 함께 2027 운세캘린더 PDF(A4 가로 14쪽)를 드립니다. 캘린더는 매일 밤 9시(화·목은 11시)에 만들기 시작해
-                    다음 날 아침까지 메일로 보내 드리므로 아래 정보가 필요합니다.
+                    리포트와 함께 2027 운세캘린더 PDF(A4 가로 14쪽)를 드립니다. 캘린더는 결제가 끝나면 바로 만들기 시작합니다.
+                    {DELIVERY_TIME_NOTE_FORMAL} 완성 안내를 메일로 보내 드리므로 아래 정보가 필요합니다.
                   </p>
                   <label className="block space-y-1">
                     <span className="text-[12px] text-ink-500">이름</span>
